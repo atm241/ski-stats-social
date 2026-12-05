@@ -9,6 +9,8 @@
  * come in with `source: "measured"` and replace the simulated spin — see `Trick`.
  */
 
+import type { MeasuredTrick } from "../imu/tricks";
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -130,7 +132,7 @@ interface PipeGeom {
   total: number;
 }
 
-export function createParkTricks(features: ParkFeature[], ground: GroundSampler) {
+export function createParkTricks(features: ParkFeature[], ground: GroundSampler, measuredTricks: readonly MeasuredTrick[] = []) {
   const lines: LineGeom[] = [];
   const pipes: PipeGeom[] = [];
   for (const f of features) {
@@ -283,7 +285,38 @@ export function createParkTricks(features: ParkFeature[], ground: GroundSampler)
     };
   }
 
+  const measuredFrame = (tSec: number, x: number, z: number, heading: number): TrickFrame | null => {
+    for (const m of measuredTricks) {
+      if (tSec < m.tSec || tSec > m.tSec + m.airtimeS) continue;
+      const u = clamp01((tSec - m.tSec) / Math.max(0.2, m.airtimeS));
+      // Scale physical air height into diorama visibility while preserving real airtime & spin
+      const apex = Math.max(4.5, Math.min(22, m.airHeightM * 3.5));
+      const y = ground.yAt(x, z) + apex * 4 * u * (1 - u);
+      const spin = ((m.spinDeg * Math.PI) / 180) * smooth(0.05, 0.92, u);
+      return {
+        trick: { label: m.label, spinDeg: m.spinDeg, source: "measured" },
+        feature: "kicker",
+        park: null,
+        position: { x, y, z },
+        heading,
+        bodyYaw: spin,
+        roll: 0,
+        pose: "air",
+        grab: m.spinDeg === 0 ? Math.sin(Math.PI * u) * 0.7 : 0,
+        spread: 0,
+      };
+    }
+    return null;
+  };
+
+  const nearMeasured = (tSec: number): boolean =>
+    measuredTricks.some((m) => tSec >= m.tSec - 2.5 && tSec <= m.tSec + m.airtimeS + 1.5);
+
   return {
+    /** Measured IMU trick in progress at track elapsed seconds `tSec`, or null. */
+    measuredAt: measuredFrame,
+    /** Whether a measured IMU trick is approaching or in progress (for slow-mo zoom). */
+    nearMeasured,
     /** Trick in progress at skier position (x, z) moving along `heading`, or null. `seed` varies tricks per run. */
     at(x: number, z: number, heading: number, seed: number): TrickFrame | null {
       for (let i = 0; i < pipes.length; i++) {
@@ -316,6 +349,6 @@ export function createParkTricks(features: ParkFeature[], ground: GroundSampler)
       }
       return false;
     },
-    count: lines.length + pipes.length,
+    count: lines.length + pipes.length + measuredTricks.length,
   };
 }

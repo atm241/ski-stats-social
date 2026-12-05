@@ -3,10 +3,18 @@ import { Platform } from "react-native";
 
 /**
  * Talks to the Gapr web app's JSON API with a personal API token (the same kind the web's
- * Settings → iPhone sync issues). Set EXPO_PUBLIC_API_URL for a deployed server; the iOS simulator
- * reaches the Mac's localhost directly.
+ * Settings → iPhone sync issues). Resolution order:
+ *   1. EXPO_PUBLIC_API_URL — explicit override (set in eas.json for preview/production builds,
+ *      or in a local .env for testing against a specific host).
+ *   2. Dev builds: the Mac's dev server. The iOS simulator reaches localhost directly; the web
+ *      build uses the current LAN hostname so a phone/browser on the network can reach it.
+ *   3. Release builds with no override: the hosted Gapr server over Tailscale.
  */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3100").replace(/\/$/, "");
+const PRODUCTION_API_URL = "https://gapr.tail365bd6.ts.net";
+const devApiUrl = () =>
+  Platform.OS === "web" && typeof window !== "undefined" ? `http://${window.location.hostname}:3100` : "http://localhost:3100";
+
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? devApiUrl() : PRODUCTION_API_URL)).replace(/\/$/, "");
 
 const TOKEN_KEY = "gapr.token";
 

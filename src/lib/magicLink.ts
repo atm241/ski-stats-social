@@ -28,10 +28,17 @@ export async function requestLoginLink(email: string, opts: { app?: boolean; nex
   const token = newToken();
   await prisma.loginToken.create({ data: { email, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + LINK_TTL_MS) } });
   const link = `${appUrl()}/auth/verify?token=${token}${opts.app ? "&app=1" : ""}${opts.next ? `&next=${encodeURIComponent(opts.next)}` : ""}`;
+  const escapedLink = link.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const delivered = await sendEmail({
     to: email,
     subject: `Your ${APP_NAME} sign-in link`,
     text: `Tap to sign in to ${APP_NAME}:\n\n${link}\n\nThe link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.`,
+    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:24px auto;padding:24px;background:#0d1117;color:#e8edf5;border-radius:14px;border:1px solid #222938">
+      <h2 style="margin:0 0 12px;font-size:20px;color:#ffffff">Sign in to ${APP_NAME}</h2>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#9aa4b8">Tap the button below to sign in. This one-time link expires in 15 minutes.</p>
+      <a href="${escapedLink}" style="display:inline-block;padding:12px 22px;background:#5cc8ff;color:#08101c;font-weight:600;font-size:14px;text-decoration:none;border-radius:10px">Sign in to ${APP_NAME}</a>
+      <p style="margin:20px 0 0;font-size:12px;color:#6e788c;word-break:break-all">Or paste this link: ${escapedLink}</p>
+    </div>`,
   });
   // Without an email provider in dev, hand the link back so the page can show it.
   return { ok: true, devLink: !delivered && process.env.NODE_ENV !== "production" ? link : undefined };

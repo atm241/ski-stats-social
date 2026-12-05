@@ -1,8 +1,9 @@
-import { ArrowDownRight, CalendarDays, Gauge, Hash, MapPin, Route, Timer, TrendingUp, Armchair } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, Gauge, Globe2, Hash, MapPin, Route, Sparkles, Timer, TrendingUp, Armchair } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { DayCard } from "@/components/DayCard";
+import { FitBadge } from "@/components/FitBadge";
 import { FollowButton } from "@/components/FollowButton";
 import { MilestoneBar } from "@/components/MilestoneBar";
 import { PersonalBests } from "@/components/PersonalBests";
@@ -12,8 +13,13 @@ import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, Sectio
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { duration, feet, miles, mph } from "@/lib/format";
+import { buildSkiPassport } from "@/lib/passport";
+import { visibleDays } from "@/lib/privacy";
+import { userQuiver } from "@/lib/quiver";
 import { seasonLabel } from "@/lib/season";
+import { parseSkierKit } from "@/lib/skierKit";
 import { trailStats } from "@/lib/stats";
+import { formatDateRange } from "@/lib/tripCluster";
 import { loadProfile } from "@/lib/views";
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
@@ -25,18 +31,26 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
 export default async function ProfilePage({ params, searchParams }: { params: Promise<{ username: string }>; searchParams: Promise<{ season?: string }> }) {
   const { username } = await params;
   const sp = await searchParams;
-  const profile = await loadProfile(username, await currentUser(), sp.season);
+  const me = await currentUser();
+  const profile = await loadProfile(username, me, sp.season);
   if (!profile) notFound();
-  const { user, isMe, seasons, season, days, counted, totals: t, lifetime: allTime, following, completions } = profile;
+  const { user, isMe, seasons, season, days, allDays, counted, totals: t, lifetime: allTime, following, completions, trips } = profile;
   const counts = { followers: profile.followers, following: profile.followingCount };
   const runs = counted.reduce((a, d) => a + d.runCount, 0);
-  const lifts = counted.reduce((a, d) => a + d.liftCount, 0);
-  const liftWait = counted.reduce((a, d) => a + d.liftWaitS, 0);
   const topSpeed = Math.max(0, ...counted.map((d) => d.maxSpeedMps));
-  const trails = await trailStats({ userId: user.id, seasonKey: season });
+  const visibleCounted = days.filter((d) => !d.flagged);
+  const visibleLifts = visibleCounted.reduce((a, d) => a + d.liftCount, 0);
+  const visibleLiftWait = visibleCounted.reduce((a, d) => a + d.liftWaitS, 0);
+  const [trails, passport, quiver] = await Promise.all([
+    trailStats({ userId: user.id, seasonKey: season }, await visibleDays(me)),
+    buildSkiPassport(allDays),
+    userQuiver(user.id),
+  ]);
+  const activeQuiver = quiver.filter((g) => !g.retired);
+  const dueForWax = isMe ? activeQuiver.filter((g) => g.needsWax) : [];
 
   const resorts = new Map<string, { name: string; days: number; verticalM: number }>();
-  for (const d of counted) {
+  for (const d of visibleCounted) {
     if (!d.resortId || d.kind === "backcountry") continue;
     const r = resorts.get(d.resortId) ?? { name: d.resortName!, days: 0, verticalM: 0 };
     r.days++;
@@ -54,14 +68,40 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           <p className="num mt-1 text-sm text-ink-soft">
             @{user.username} · {feet(allTime.verticalM)} ft lifetime · {allTime.days} days · {counts.followers} followers · {counts.following} following
           </p>
+          {user.kit && <FitBadge kit={parseSkierKit(user.kit)} />}
         </div>
         {profile.canFollow && <FollowButton username={user.username} following={following} />}
-        {isMe && (
-          <Link href="/upload" className="btn-primary">
-            Upload days
+        {visibleCounted.length > 0 && (
+          <Link href={`/u/${user.username}/wrapped/${season}`} className="btn-ghost">
+            <Sparkles size={14} className="text-accent" aria-hidden /> {seasonLabel(season)} Wrapped
           </Link>
         )}
+        {isMe && (
+          <div className="flex items-center gap-2">
+            <Link href="/fit" className="btn-ghost">
+              3D Fit
+            </Link>
+            <Link href="/upload" className="btn-primary">
+              Upload days
+            </Link>
+          </div>
+        )}
       </header>
+
+      {isMe && dueForWax.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm">
+          <div className="flex items-center gap-2 text-warn">
+            <AlertTriangle size={15} className="shrink-0" aria-hidden />
+            <span>
+              <strong>Time for a wax:</strong>{" "}
+              {dueForWax.map((g) => `${g.name} (${feet(g.verticalSinceWaxM)} ft / ${g.daysSinceWax}d)`).join(", ")}
+            </span>
+          </div>
+          <Link href="/settings#quiver" className="text-xs font-medium text-ink hover:text-accent">
+            Log wax in Quiver →
+          </Link>
+        </div>
+      )}
 
       {seasons.length > 1 && (
         <nav className="flex gap-1 border-b border-line">
@@ -90,17 +130,46 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         </div>
       </section>
 
-      {counted.length > 0 && (
+      {visibleCounted.length > 0 && (
         <section className="card p-5">
           <SectionTitle right={t.days > 0 ? <span className="num">{feet(t.verticalM / t.days)} ft / day avg</span> : undefined}>Vertical by day</SectionTitle>
           <SeasonChart days={days.map((d) => ({ id: d.id, localDate: d.localDate, resortName: d.resortName, verticalM: d.verticalM, runCount: d.runCount, flagged: d.flagged }))} />
         </section>
       )}
 
-      {counted.length > 0 && (
+      {visibleCounted.length > 0 && (
         <section>
           <SectionTitle>Personal bests</SectionTitle>
-          <PersonalBests days={days.filter((d) => !d.flagged)} />
+          <PersonalBests days={visibleCounted} />
+        </section>
+      )}
+
+      {trips.length > 0 && (
+        <section>
+          <SectionTitle right={`${trips.length} ${trips.length === 1 ? "trip" : "trips"}`}>
+            <span className="inline-flex items-center gap-1.5">
+              <Compass size={13} aria-hidden /> Trip chapters
+            </span>
+          </SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {trips.slice(0, 6).map((tr) => (
+              <Link key={tr.id} href={`/trips/${tr.id}`} className="card p-4 transition-colors hover:border-line-strong hover:bg-raised">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{tr.title}</div>
+                    <div className="num mt-0.5 text-xs text-ink-soft">
+                      {formatDateRange(tr.startDate, tr.endDate)} · {tr.dayCount} {tr.dayCount === 1 ? "day" : "days"}
+                    </div>
+                  </div>
+                  {tr.mountain && <Box size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />}
+                </div>
+                <div className="num mt-3 flex items-baseline justify-between border-t border-line pt-2.5 text-xs">
+                  <span className="font-semibold text-vert">+{feet(tr.verticalM)} ft</span>
+                  <span className="text-ink-faint">{tr.runCount} runs</span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
@@ -108,6 +177,79 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         <section>
           <SectionTitle right="all seasons">Runs skied</SectionTitle>
           <CompletionList items={completions} />
+        </section>
+      )}
+
+      {activeQuiver.length > 0 && (
+        <section>
+          <SectionTitle
+            right={
+              isMe ? (
+                <Link href="/settings#quiver" className="text-accent hover:underline">
+                  Manage quiver →
+                </Link>
+              ) : (
+                `${activeQuiver.length} active`
+              )
+            }
+          >
+            Quiver
+          </SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {activeQuiver.map((g) => (
+              <div key={g.id} className="card flex flex-col justify-between gap-2 p-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{g.name}</span>
+                    {g.isDefault && <span className="chip text-[10px]! text-accent">Daily driver</span>}
+                  </div>
+                  <div className="mt-0.5 text-xs text-ink-soft capitalize">
+                    {g.kind}
+                    {g.lengthCm ? ` · ${g.lengthCm} cm` : ""}
+                    {g.waistMm ? ` · ${g.waistMm} mm` : ""}
+                  </div>
+                </div>
+                <div className="num flex items-baseline justify-between border-t border-line pt-2 text-xs">
+                  <span className="font-medium text-vert">{feet(g.totalVerticalM)} ft</span>
+                  <span className="text-ink-faint">{g.totalDays} {g.totalDays === 1 ? "day" : "days"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {passport.resortsVisited > 0 && (
+        <section className="card p-5">
+          <SectionTitle right={`${passport.resortsVisited} of ${passport.totalGlobalResorts.toLocaleString()} resorts · ${passport.countriesVisited} ${passport.countriesVisited === 1 ? "country" : "countries"}`}>
+            <span className="inline-flex items-center gap-1.5">
+              <Globe2 size={13} aria-hidden /> Global ski passport
+            </span>
+          </SectionTitle>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {passport.countries.map((c) => (
+              <div key={c.country} className="space-y-1.5">
+                <div className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                  {c.country} <span className="num text-ink-faint">({c.resorts.length})</span>
+                </div>
+                <ul className="space-y-1 text-sm">
+                  {c.resorts.map((r) => (
+                    <li key={r.name} className="flex items-center gap-2">
+                      {r.mountainSlug ? (
+                        <Link href={`/mountains/${r.mountainSlug}`} className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate text-ink hover:text-accent">
+                          <Box size={12} className="shrink-0 text-accent" aria-hidden />
+                          <span className="truncate">{r.name}</span>
+                        </Link>
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate text-ink-soft">{r.name}</span>
+                      )}
+                      <span className="num shrink-0 text-xs text-ink-faint">{r.days}d</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -145,7 +287,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
             </ol>
           </div>
           <div className="card p-5">
-            <SectionTitle right={<span className="num">{lifts} rides · {duration(liftWait * 1000)} in line</span>}>Lifts</SectionTitle>
+            <SectionTitle right={<span className="num">{visibleLifts} rides · {duration(visibleLiftWait * 1000)} in line</span>}>Lifts</SectionTitle>
             <ol className="space-y-2 text-sm">
               {trails.lifts.slice(0, 8).map((l) => (
                 <li key={l.mountain + l.name} className="flex items-center gap-2">

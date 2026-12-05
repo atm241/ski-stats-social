@@ -9,6 +9,25 @@ function createClient() {
 
 const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
 
-export const prisma = globalForPrisma.prisma ?? createClient();
+function getClient() {
+  const cached = globalForPrisma.prisma as (ReturnType<typeof createClient> & Record<string, unknown>) | undefined;
+  // In `next dev`, a schema migration + `prisma generate` can leave an older PrismaClient
+  // on `globalThis` missing newer model delegates (e.g. `tripPoll`). Recreate automatically.
+  if (
+    cached &&
+    cached.tripPoll &&
+    cached.tourPlan &&
+    cached.crewSession &&
+    cached.conditionPulse &&
+    cached.challenge &&
+    cached.mountainStoryPin
+  ) {
+    return cached;
+  }
+  if (cached && typeof cached.$disconnect === "function") void cached.$disconnect().catch(() => {});
+  const next = createClient();
+  if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = next;
+  return next;
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+export const prisma = getClient();

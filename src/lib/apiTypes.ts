@@ -54,8 +54,53 @@ export interface ApiLeaderboardRow {
   uphillM: number;
 }
 
+export interface ApiTripSummary {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  primaryResort: string | null;
+  mountain: string | null;
+  dayCount: number;
+  verticalM: number;
+  runCount: number;
+}
+
+export interface ApiTripDetail extends ApiTripSummary {
+  user: ApiUser;
+  isMine: boolean;
+  notes: string | null;
+  shareCode: string | null;
+  lifts: number;
+  maxSpeedMps: number;
+  distanceM: number;
+  skiTimeS: number;
+  days: ApiDaySummary[];
+  crew: { user: ApiUser; sharedDays: number; runs: number; lifts: number }[];
+  conquest: {
+    slug: string;
+    name: string;
+    skied: number;
+    total: number;
+    newlyUnlocked: string[];
+    liftsRidden: number;
+    totalLifts: number;
+  } | null;
+}
+
 export interface ApiProfile {
   user: ApiUser;
+  kit?: {
+    style: string;
+    stance: string;
+    headgear: string;
+    jacket: string;
+    pants: string;
+    headgearColor: string;
+    goggles: string;
+    boardTop: string;
+    boardBase: string;
+  };
   isMe: boolean;
   following: boolean;
   followers: number;
@@ -64,12 +109,17 @@ export interface ApiProfile {
   season: { key: string; verticalM: number; days: number; resorts: number };
   days: ApiDaySummary[];
   completions: { slug: string; name: string; skied: number; total: number }[];
+  trips: ApiTripSummary[];
 }
 
 export interface ApiDayDetail extends ApiDaySummary {
   /** "public" | "friends" | "private" (see @shared/visibility) */
   visibility: string;
   isMine: boolean;
+  /** Active /s/<code> share code, when the owner has created one */
+  shareCode: string | null;
+  /** Equipment used on this day (Digital Quiver), if assigned */
+  gear?: { id: string; name: string; kind: string } | null;
   timezone: string;
   startedAt: number;
   endedAt: number;
@@ -111,8 +161,11 @@ export interface ApiTrailBoard {
   trail: string;
   difficulty: string | null;
   totalRuns: number;
-  fastest: { dayId: string; user: ApiUser; localDate: string; maxSpeedMps: number }[];
+  /** Public board: skiers with the most laps down this trail (Local Legends). */
+  legends: { dayId: string; user: ApiUser; localDate: string; laps: number }[];
   liked: { dayId: string; user: ApiUser; localDate: string; likes: number }[];
+  /** Signed-in only: you and mutual friends' best runs on this trail (private to your crew). */
+  friends: { runId: string; dayId: string; user: ApiUser; localDate: string; maxSpeedMps: number; durationS: number }[];
 }
 
 export interface ApiPeople {

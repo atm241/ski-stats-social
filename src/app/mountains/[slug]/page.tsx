@@ -1,22 +1,33 @@
-import { Armchair, Heart } from "lucide-react";
+import { Armchair, Compass, Heart, Radio } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { CompletionCard } from "@/components/Completion";
 import { runCatalog } from "@/lib/completion";
 import { DayCard } from "@/components/DayCard";
-import { MountainViewer } from "@/components/MountainViewer";
+import { LiftWaitPanel } from "@/components/LiftWaitPanel";
+import { MountainIntelPanel } from "@/components/MountainIntelPanel";
+import { MountainViewer, type MountainPin } from "@/components/MountainViewer";
+import { NextRunPanel } from "@/components/NextRunPanel";
 import { Difficulty, SectionTitle } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { totals } from "@/lib/days";
-import { feet, mph } from "@/lib/format";
+import { feet } from "@/lib/format";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
+import { buildNextRunCandidates } from "@/lib/nextRun";
+import { mountainLineCards, mountainPulses } from "@/lib/pulses";
+import { PULSE_TAG_META } from "@/lib/pulsesShared";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
 import { currentUser } from "@/lib/auth";
+import { fetchAvalancheBulletin } from "@/lib/avalanche";
 import { friendIds } from "@/lib/social";
+import { liftWaitForecast } from "@/lib/liftWaitsServer";
 import { busiestTrails } from "@/lib/runs";
 import { mountainCompletions, trailStats } from "@/lib/stats";
-import { dayFilter } from "@/lib/privacy";
+import { mountainStoryPins } from "@/lib/storyPins";
+import { STORY_PIN_META } from "@/lib/storyPinsShared";
+import { visibleDays } from "@/lib/privacy";
+import { fetchAlpineWeather } from "@/lib/weather";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -39,47 +50,126 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   const vert = Math.round((hi - lo) * FT);
 
   // Who skis here: the most recent season with days at this mountain. The board shows people on
-  // the public leaderboard plus you and your friends; the days list only days you may see.
+  // the public leaderboard plus you and your friends; every other list respects day visibility.
   const me = await currentUser();
-  const crew = me ? [me.id, ...(await friendIds(me.id))] : [];
+  const [crew, visible] = await Promise.all([me ? friendIds(me.id).then((ids) => [me.id, ...ids]) : Promise.resolve<string[]>([]), visibleDays(me)]);
   const resorts = data.resorts ?? [data.name];
-  const days = await prisma.skiDay.findMany({ where: { resortName: { in: resorts }, flagged: false }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }] });
-  const canSee = await dayFilter(me);
-  const shownDays = days.filter(canSee);
-  const season = days.some((d) => d.seasonKey === currentSeasonKey()) ? currentSeasonKey() : days[0]?.seasonKey;
-  const seasonDays = days.filter((d) => d.seasonKey === season);
-  const byUser = new Map<string, { user: (typeof days)[number]["user"]; days: typeof days }>();
-  for (const d of seasonDays) if (d.user.globalBoard || crew.includes(d.userId)) byUser.set(d.userId, { user: d.user, days: [...(byUser.get(d.userId)?.days ?? []), d] });
-  const board = [...byUser.values()].map((u) => ({ user: u.user, ...totals(u.days) })).sort((a, b) => b.verticalM - a.verticalM);
-  const trails = season ? await trailStats({ mountain: slug, seasonKey: season }) : null;
-  const boards = await busiestTrails(slug, 12);
+  const curSeason = currentSeasonKey();
+  const [west, south, east, north] = data.bbox;
+  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche] = await Promise.all([
+    prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false, seasonKey: curSeason }, select: { id: true } }),
+    prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], select: { seasonKey: true } }),
+    prisma.skiDay.findMany({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], take: 8 }),
+    prisma.skiDay.count({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] } }),
+    busiestTrails(slug, 12),
+    liftWaitForecast(slug),
+    mountainPulses(slug, me),
+    mountainLineCards(slug, me),
+    mountainStoryPins(slug, me),
+    fetchAlpineWeather((south + north) / 2, (west + east) / 2, hi, { slug, baseEleM: lo, summitEleM: hi }),
+    fetchAvalancheBulletin((south + north) / 2, (west + east) / 2),
+  ]);
+  const season = hasCurSeason ? curSeason : latestDay?.seasonKey;
 
-  // "Ski every run": your progress here (all seasons), and your friends' for comparison
-  const crewUsers = new Map(days.filter((d) => crew.includes(d.userId)).map((d) => [d.userId, d.user]));
+  const [seasonDays, trails, crewDays] = await Promise.all([
+    season
+      ? prisma.skiDay.findMany({
+          where: {
+            resortName: { in: resorts },
+            flagged: false,
+            seasonKey: season,
+            OR: [{ user: { globalBoard: true } }, ...(crew.length ? [{ userId: { in: crew } }] : [])],
+          },
+          include: { user: true },
+        })
+      : Promise.resolve([]),
+    season ? trailStats({ mountain: slug, seasonKey: season }, visible) : Promise.resolve(null),
+    crew.length
+      ? prisma.skiDay.findMany({
+          where: { AND: [{ resortName: { in: resorts }, flagged: false, userId: { in: crew } }, visible] },
+          distinct: ["userId"],
+          select: { userId: true, user: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const byUser = new Map<string, { user: (typeof seasonDays)[number]["user"]; days: typeof seasonDays }>();
+  for (const d of seasonDays) byUser.set(d.userId, { user: d.user, days: [...(byUser.get(d.userId)?.days ?? []), d] });
+  const board = [...byUser.values()].map((u) => ({ user: u.user, ...totals(u.days) })).sort((a, b) => b.verticalM - a.verticalM);
+
+  // "Ski every run": your progress here (all seasons), and your friends' visible progress for comparison
   const progress = (
     await Promise.all(
-      [...crewUsers].map(async ([id, user]) => {
-        const c = (await mountainCompletions(id, slug))[0];
+      crewDays.map(async ({ userId, user }) => {
+        const c = (await mountainCompletions(userId, slug, visible))[0];
         return c ? { user, c } : null;
       }),
     )
   ).filter((x) => x !== null);
   const myProgress = progress.find((p) => p.user.id === me?.id)?.c;
   const friendsProgress = progress.filter((p) => p.user.id !== me?.id).sort((a, b) => b.c.skied - a.c.skied);
+  const catalog = runCatalog(data);
+  const zoneOptions = [...new Set([...data.peaks.map((p) => p.name), ...catalog.keys()])];
+  const nextRunCandidates = buildNextRunCandidates(data, liftWaits, new Set(myProgress?.skiedNames ?? []));
+  const pins: MountainPin[] = [
+    ...pulses.map((p) => ({
+      id: `p-${p.id}`,
+      lat: p.lat,
+      lon: p.lon,
+      label: PULSE_TAG_META[p.tag].label,
+      sub: p.zone,
+      color: PULSE_TAG_META[p.tag].color,
+      kind: "pulse" as const,
+    })),
+    ...lineCards.map((c) => ({
+      id: `l-${c.id}`,
+      lat: c.lat,
+      lon: c.lon,
+      label: c.name,
+      sub: `${c.maxPitchDeg}° ${c.aspect}`,
+      color: "#f59e0b",
+      kind: "line" as const,
+    })),
+    ...storyPins.map((s) => ({
+      id: `s-${s.id}`,
+      lat: s.lat,
+      lon: s.lon,
+      label: s.title,
+      sub: STORY_PIN_META[s.category].label,
+      color: STORY_PIN_META[s.category].color,
+      kind: "story" as const,
+    })),
+  ];
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
-        <p className="num mt-1 text-sm text-ink-soft">
-          {runCatalog(data).size} named runs · {data.lifts.filter((l) => l.name).length} lifts · ~{vert.toLocaleString()} ft of relief
-          {resorts.length > 1 && ` · ${resorts.join(" + ")}`}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
+          <p className="num mt-1 text-sm text-ink-soft">
+            {catalog.size} named runs · {data.lifts.filter((l) => l.name).length} lifts · ~{vert.toLocaleString()} ft of relief
+            {resorts.length > 1 && ` · ${resorts.join(" + ")}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/mountains/${slug}/planner`} className="btn-ghost text-sm">
+            <Compass size={14} className="text-accent" aria-hidden /> 3D Tour Planner
+          </Link>
+          <Link href={`/mountains/${slug}/radar`} className="btn-ghost text-sm">
+            <Radio size={14} className="text-good" aria-hidden /> Crew Radar
+          </Link>
+        </div>
       </div>
       <div className="space-y-2">
-        <MountainViewer slug={slug} skiedRuns={myProgress?.skiedNames} />
+        <MountainViewer slug={slug} skiedRuns={myProgress?.skiedNames} liftWaits={liftWaits} pins={pins} canDropPin={!!me} />
         <p className="text-xs text-ink-faint">{data.attribution} Terrain height exaggerated 1.25× for the low-poly look.</p>
       </div>
+
+      <MountainIntelPanel slug={slug} canPost={!!me} zoneOptions={zoneOptions} weather={weather} avalanche={avalanche} pulses={pulses} lineCards={lineCards} storyPins={storyPins} />
+
+      <NextRunPanel slug={slug} candidates={nextRunCandidates} hasSkied={!!myProgress?.skiedNames.length} />
+
+      <LiftWaitPanel lifts={liftWaits} />
 
       {myProgress && (
         <div className="grid gap-6 lg:grid-cols-3">
@@ -165,7 +255,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
 
       {boards.length > 0 && (
         <section>
-          <SectionTitle right="fastest and most liked runs">Trail leaderboards</SectionTitle>
+          <SectionTitle right="local legends and most liked runs">Trail leaderboards</SectionTitle>
           <ul className="card grid divide-line overflow-hidden sm:grid-cols-2 sm:[&>li:nth-child(odd)]:border-r">
             {boards.map((b) => (
               <li key={b.trail} className="border-b border-line">
@@ -173,8 +263,14 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
                   <Difficulty level={b.difficulty} size={10} />
                   <span className="min-w-0 flex-1 truncate">{b.trail}</span>
                   <span className="num text-xs text-ink-faint">{b.runs} runs</span>
-                  <span className="num w-16 text-right text-xs text-ink-soft">{mph(b.topSpeedMps)} mph</span>
-                  <span className="num flex w-10 items-center justify-end gap-1 text-xs text-[#f472b6]">{b.topLikes > 0 && <><Heart size={11} fill="currentColor" aria-hidden />{b.topLikes}</>}</span>
+                  <span className="num flex w-10 items-center justify-end gap-1 text-xs text-[#f472b6]">
+                    {b.topLikes > 0 && (
+                      <>
+                        <Heart size={11} fill="currentColor" aria-hidden />
+                        {b.topLikes}
+                      </>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -184,9 +280,9 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
 
       {shownDays.length > 0 && (
         <section>
-          <SectionTitle right={`${shownDays.length} total`}>Recent days here</SectionTitle>
+          <SectionTitle right={`${shownDaysCount} total`}>Recent days here</SectionTitle>
           <div className="card divide-y divide-line overflow-hidden">
-            {shownDays.slice(0, 8).map((d) => (
+            {shownDays.map((d) => (
               <DayCard key={d.id} day={d} user={d.user} />
             ))}
           </div>

@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { processGpx } from "./analysis/process";
 import type { MountainData } from "./mountain/types";
-import { runRows } from "./runRows";
+import { dayTypeFor, liftRows, runRows } from "./runRows";
 import { toGpx } from "./sample/generate";
 import { plannedDay } from "./sample/plannedDay";
 import { PLANS } from "./sample/plans";
+import { labelSegments } from "./trails";
 
 describe("run rows", () => {
   const plan = PLANS["park-city-jupiter-to-canyons"];
@@ -27,4 +28,15 @@ describe("run rows", () => {
     for (const r of rows) expect(r.onTrails.map((o) => o.trail)).toEqual(r.trails);
   });
 
+  it("captures per-lift wait seconds from run-to-lift gaps and classifies day types", () => {
+    const labels = labelSegments(day.track, day.stats.segments, data);
+    const lifts = liftRows(day.stats.segments, labels);
+    expect(lifts.length).toBeGreaterThan(3);
+    expect(lifts.some((l) => l.waitS !== null && l.waitS > 0 && l.waitS <= 1200)).toBe(true);
+    expect(dayTypeFor("2026-12-26")).toBe("holiday");
+    expect(dayTypeFor("2026-01-19")).toBe("holiday"); // MLK Day
+    expect(dayTypeFor("2026-02-15")).toBe("holiday"); // Presidents' Day weekend
+    expect(dayTypeFor("2026-03-14")).toBe("weekend"); // Saturday
+    expect(dayTypeFor("2026-03-11")).toBe("midweek"); // Wednesday
+  });
 });

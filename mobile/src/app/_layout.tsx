@@ -22,6 +22,7 @@ export default function RootLayout() {
         <Stack.Screen name="day/[id]" options={{ title: "Day" }} />
         <Stack.Screen name="u/[username]" options={{ title: "" }} />
         <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false }} />
+        <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false }} />
         <Stack.Screen name="trail/[mountain]/[trail]" options={{ title: "Trail" }} />
         <Stack.Screen name="people" options={{ title: "Find friends" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />

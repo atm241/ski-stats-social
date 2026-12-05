@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, Box, CalendarDays, Gauge, MapPin, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Box, CalendarDays, Compass, Gauge, Globe2, MapPin, Scale, Sparkles, Trophy } from "lucide-react";
 import Link from "next/link";
 import { DayCard } from "@/components/DayCard";
 import { LeaderboardList } from "@/components/LeaderboardList";
@@ -74,6 +74,45 @@ export default async function Home() {
         </section>
       )}
 
+      {/* Quick-launch studio hub */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Link href="/explore" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+          <Globe2 size={18} className="shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold group-hover:text-accent">Global 3D Atlas</div>
+            <div className="text-xs text-ink-soft">4,900+ resorts &amp; BC</div>
+          </div>
+        </Link>
+        <Link href="/challenges" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+          <Trophy size={18} className="shrink-0 text-warn" aria-hidden />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold group-hover:text-accent">Crew Challenges</div>
+            <div className="text-xs text-ink-soft">Season goals &amp; clubs</div>
+          </div>
+        </Link>
+        <Link href="/trips/plan" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+          <Compass size={18} className="shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold group-hover:text-accent">Crew Trip Planner</div>
+            <div className="text-xs text-ink-soft">Vote on 3D resorts</div>
+          </div>
+        </Link>
+        <Link href={me ? "/fit" : "/login?next=/fit"} className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+          <Sparkles size={18} className="shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold group-hover:text-accent">3D Fit Studio</div>
+            <div className="text-xs text-ink-soft">Exact hex ski fits</div>
+          </div>
+        </Link>
+        <Link href="/mountains/compare" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+          <Scale size={18} className="shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold group-hover:text-accent">Compare 3D</div>
+            <div className="text-xs text-ink-soft">Terrain DNA &amp; waits</div>
+          </div>
+        </Link>
+      </section>
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section>
           <SectionTitle right={everyone ? "Everyone" : "You and people you follow"}>Recent days</SectionTitle>
@@ -102,13 +141,21 @@ export default async function Home() {
 
           {mountains.length > 0 && (
             <section>
-              <SectionTitle>3D mountains</SectionTitle>
+              <SectionTitle
+                right={
+                  <Link href="/mountains" className="hover:text-ink">
+                    All {mountains.length} →
+                  </Link>
+                }
+              >
+                3D mountains
+              </SectionTitle>
               <ul className="card divide-y divide-line overflow-hidden">
-                {mountains.map((m) => (
+                {mountains.slice(0, 8).map((m) => (
                   <li key={m.slug}>
                     <Link href={`/mountains/${m.slug}`} className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-raised">
                       <Box size={15} className="shrink-0 text-accent" aria-hidden />
-                      <span className="flex-1">{m.name}</span>
+                      <span className="flex-1 truncate">{m.name}</span>
                       <MapPin size={13} className="text-ink-faint" aria-hidden />
                     </Link>
                   </li>

@@ -16,6 +16,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Feed", tabBarIcon: ({ color, size }) => <Ionicons name="pulse" size={size} color={String(color)} /> }} />
+      <Tabs.Screen name="mountains" options={{ title: "3D Maps", tabBarIcon: ({ color, size }) => <Ionicons name="cube" size={size} color={String(color)} /> }} />
+      <Tabs.Screen name="record" options={{ title: "Record", tabBarIcon: ({ color, size }) => <Ionicons name="radio-button-on" size={size} color={String(color)} /> }} />
       <Tabs.Screen name="leaderboard" options={{ title: "Leaderboard", tabBarIcon: ({ color, size }) => <Ionicons name="podium" size={size} color={String(color)} /> }} />
       <Tabs.Screen name="you" options={{ title: "You", tabBarIcon: ({ color, size }) => <Ionicons name="person-circle" size={size} color={String(color)} /> }} />
     </Tabs>

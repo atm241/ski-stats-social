@@ -1,29 +1,36 @@
-import { ArrowRight, Box } from "lucide-react";
+import { ArrowRight, Globe2, Scale } from "lucide-react";
 import Link from "next/link";
 import { listMountains } from "@/lib/mountain/registry";
+import { MountainsDirectory } from "./MountainsDirectory";
 
 export const metadata = { title: "3D mountains" };
 
 export default async function MountainsPage() {
   const mountains = await listMountains();
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-semibold tracking-tight">3D mountains</h1>
-      <p className="mt-1 text-sm text-ink-soft">Low-poly models built from elevation data, OpenStreetMap trails, satellite forest maps and lidar cliffs. Days skied here get a 3D replay.</p>
-      <ul className="card mt-6 divide-y divide-line overflow-hidden">
-        {mountains.map((m) => (
-          <li key={m.slug}>
-            <Link href={`/mountains/${m.slug}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-raised">
-              <Box size={18} className="text-accent" aria-hidden />
-              <div className="flex-1">
-                <div className="font-medium">{m.name}</div>
-                {m.resorts.length > 1 && <div className="text-xs text-ink-soft">{m.resorts.join(" + ")}</div>}
-              </div>
-              <ArrowRight size={16} className="text-ink-faint transition-colors group-hover:text-ink" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">3D mountains</h1>
+          <p className="mt-1 text-sm text-ink-soft">Low-poly Living Niehues models built from elevation data, OpenStreetMap trails, satellite forest maps and lidar cliffs. Days skied here get a 3D replay.</p>
+        </div>
+        <Link href="/mountains/compare" className="btn-ghost text-sm">
+          <Scale size={14} className="text-accent" aria-hidden /> Compare 2 mountains
+        </Link>
+      </div>
+
+      <Link href="/explore" className="card group flex items-center gap-4 border-accent/40 bg-accent/5 p-5 transition-colors hover:border-accent">
+        <Globe2 size={24} className="shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-ink">Global 3D Atlas &amp; Backcountry Explorer</div>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            Generate on-demand 3D terrain for all 4,900+ global resorts (Alps, Japan, BC, Andes) or any custom backcountry peak with X-Ray Slope shading &amp; 3D Tour Planning.
+          </p>
+        </div>
+        <ArrowRight size={16} className="shrink-0 text-accent transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </Link>
+
+      <MountainsDirectory mountains={mountains.map((m) => ({ slug: m.slug, name: m.name, resorts: m.resorts }))} />
     </div>
   );
 }

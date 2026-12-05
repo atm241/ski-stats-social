@@ -26,24 +26,26 @@ export async function POST(req: Request) {
   if (files.length > MAX_FILES) return NextResponse.json({ error: `Upload at most ${MAX_FILES} files at a time.` }, { status: 400 });
 
   const results: IngestResult[] = [];
-  for (const file of files) results.push(await ingestFile(user.id, file.name, await file.bytes(), source));
+  for (const file of files) results.push(await ingestFile(user.id, file.name, await file.bytes(), source, file.tricks));
   return NextResponse.json({ results });
 }
 
-type Upload = { name: string; bytes: () => Promise<Buffer> };
+type Upload = { name: string; bytes: () => Promise<Buffer>; tricks?: unknown };
 
-async function readFiles(req: Request): Promise<{ files: Upload[]; source: "health" | "web" }> {
+async function readFiles(req: Request): Promise<{ files: Upload[]; source: "health" | "recorder" | "web" }> {
   if (req.headers.get("content-type")?.startsWith("application/json")) {
-    const body = (await req.json().catch(() => null)) as { source?: string; files?: { name?: unknown; gpx?: unknown }[] } | null;
+    const body = (await req.json().catch(() => null)) as { source?: string; files?: { name?: unknown; gpx?: unknown; tricks?: unknown }[] } | null;
     const files = (Array.isArray(body?.files) ? body.files : [])
       .filter((f) => typeof f?.name === "string" && typeof f.gpx === "string")
-      .map((f) => ({ name: f.name as string, bytes: async () => Buffer.from(f.gpx as string, "utf8") }));
-    return { files, source: body?.source === "health" ? "health" : "web" };
+      .map((f) => ({ name: f.name as string, bytes: async () => Buffer.from(f.gpx as string, "utf8"), tricks: f.tricks }));
+    const src = body?.source === "health" ? "health" : body?.source === "recorder" ? "recorder" : "web";
+    return { files, source: src };
   }
   const form = await req.formData();
   const files = form
     .getAll("files")
     .filter((f): f is File => f instanceof File)
     .map((f) => ({ name: f.name, bytes: async () => Buffer.from(await f.arrayBuffer()) }));
-  return { files, source: form.get("source") === "health" ? "health" : "web" };
+  const rawSrc = form.get("source");
+  return { files, source: rawSrc === "health" ? "health" : rawSrc === "recorder" ? "recorder" : "web" };
 }

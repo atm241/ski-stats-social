@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import Link from "next/link";
 import { LeaderboardList, METRIC_BLURB, METRIC_LABEL } from "@/components/LeaderboardList";
 import { currentUser } from "@/lib/auth";
@@ -20,8 +21,15 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-semibold tracking-tight">Leaderboard</h1>
-      <p className="mt-1 text-sm text-ink-soft">{METRIC_BLURB[metric]}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Leaderboard</h1>
+          <p className="mt-1 text-sm text-ink-soft">{METRIC_BLURB[metric]}</p>
+        </div>
+        <Link href="/challenges" className="btn-ghost text-sm">
+          <Trophy size={14} className="text-warn" aria-hidden /> Crew Challenges →
+        </Link>
+      </div>
 
       <div className="mt-6 mb-4 flex flex-wrap items-center gap-3">
         <div className="flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label="Ranking">

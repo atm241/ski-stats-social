@@ -6,10 +6,12 @@ import { totals } from "./days";
 import { prisma } from "./db";
 import { loadMountain, mountainSlugForResort } from "./mountain/registry";
 import { currentSeasonKey } from "./season";
-import { followCounts, followingIds, isFollowing, skiedWith } from "./social";
+import { followCounts, followingIds, isFollowing, skiedWithSummary } from "./social";
 import { canSeeDay, dayFilter, trackFor, visibleDays } from "./privacy";
+import { activeShareCodeForDay } from "./shareLinks";
 import { mountainCompletions } from "./stats";
 import { labelSegments } from "./trails";
+import { userTrips } from "./trips";
 
 /**
  * What the day, profile and feed screens show. The web pages and the JSON API (the mobile app) both
@@ -18,16 +20,21 @@ import { labelSegments } from "./trails";
 
 /** A day with its track, trail labels, friends who skied it, comments and per-run likes. */
 export async function loadDay(id: string, me: User | null) {
-  const day = await prisma.skiDay.findUnique({ where: { id }, include: { user: true }, omit: WITH_TRACK });
+  const day = await prisma.skiDay.findUnique({
+    where: { id },
+    include: { user: true, gear: { select: { id: true, name: true, kind: true } } },
+    omit: WITH_TRACK,
+  });
   if (!day || !(await canSeeDay(day, me))) return null; // a day you can't see looks like one that doesn't exist
   const { track, segments, flagReasons } = dayDetail(day);
   const slug = await mountainSlugForResort(day.resortName);
   const labels = slug ? labelSegments(track, segments, await loadMountain(slug)) : segments.map(() => null);
   const isMine = me?.id === day.userId;
-  const [companions, comments, runs] = await Promise.all([
-    skiedWith(day, { track, segments }, await visibleDays(me)),
+  const [companions, comments, runs, shareCode] = await Promise.all([
+    skiedWithSummary(day, await visibleDays(me)),
     dayComments(day.id),
     prisma.run.findMany({ where: { dayId: day.id }, include: { likes: me ? { where: { userId: me.id }, select: { userId: true } } : false } }),
+    isMine ? activeShareCodeForDay(me!.id, day.id) : Promise.resolve(null),
   ]);
   return {
     day,
@@ -38,6 +45,7 @@ export async function loadDay(id: string, me: User | null) {
     slug,
     labels,
     isMine,
+    shareCode,
     companions,
     canComment: !!me,
     comments: comments.map((c) => ({ ...c, canDelete: !!me && (me.id === c.userId || isMine) })),
@@ -57,14 +65,15 @@ export async function loadProfile(username: string, me: User | null, season?: st
   if (!user) return null;
   const seasons = [...new Set(user.days.map((d) => d.seasonKey))];
   const key = season && seasons.includes(season) ? season : seasons.includes(currentSeasonKey()) ? currentSeasonKey() : (seasons[0] ?? currentSeasonKey());
-  const canSee = await dayFilter(me);
+  const [canSee, visible] = await Promise.all([dayFilter(me), visibleDays(me)]);
   const inSeason = user.days.filter((d) => d.seasonKey === key);
   /** every unflagged day, private ones too: totals count them */
   const counted = inSeason.filter((d) => !d.flagged);
-  const [counts, following, completions] = await Promise.all([
+  const [counts, following, completions, trips] = await Promise.all([
     followCounts(user.id),
     me && me.id !== user.id ? isFollowing(me.id, user.id) : false,
-    mountainCompletions(user.id), // all seasons
+    mountainCompletions(user.id, undefined, visible), // all seasons, visible days only
+    userTrips(user.id, me),
   ]);
   return {
     user,
@@ -83,6 +92,7 @@ export async function loadProfile(username: string, me: User | null, season?: st
     followingCount: counts.following,
     following,
     completions,
+    trips,
   };
 }
 

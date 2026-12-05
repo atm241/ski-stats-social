@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
 import { prisma } from "./db";
-import { friendIds, followingIds } from "./social";
+import { friendIds, followingIds, syncFriendshipCompanions } from "./social";
 import { newUploadToken } from "./tokens";
 
 /** Finding people: search, suggestions, and invite links that make two people friends in one tap. */
@@ -77,4 +77,5 @@ export async function becomeFriends(a: string, b: string) {
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: a, followingId: b } }, create: { followerId: a, followingId: b }, update: {} }),
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: b, followingId: a } }, create: { followerId: b, followingId: a }, update: {} }),
   ]);
+  await syncFriendshipCompanions(a, b);
 }

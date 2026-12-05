@@ -1,11 +1,21 @@
 import type { NextConfig } from "next";
 
-/** Baseline hardening for every response. A full script CSP would need per-request nonces; this covers clickjacking, MIME sniffing and referrer leaks. */
+const IS_PROD = process.env.NODE_ENV === "production";
+
+/** Baseline hardening for every response. Strict framing protection in prod; dev permits local Expo Web mobile preview iframe. */
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  ...(IS_PROD
+    ? [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ]
+    : [{ key: "Content-Security-Policy", value: "frame-ancestors 'self' http://localhost:8081 http://localhost:8082 http://192.168.4.29:8081 http://192.168.4.29:8082" }]),
   { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // Allow geolocation on our own origin for Crew Radar & GPS-verified Snow Pulses; block everywhere else
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }, // ignored over plain http (local dev)
 ];
 
@@ -15,7 +25,7 @@ const SECURITY_HEADERS = [
  */
 const DEV_API_CORS = [
   { key: "Access-Control-Allow-Origin", value: "*" },
-  { key: "Access-Control-Allow-Methods", value: "GET, POST, DELETE, OPTIONS" },
+  { key: "Access-Control-Allow-Methods", value: "GET, POST, PATCH, DELETE, OPTIONS" },
   { key: "Access-Control-Allow-Headers", value: "Authorization, Content-Type" },
 ];
 

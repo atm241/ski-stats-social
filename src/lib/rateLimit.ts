@@ -18,7 +18,12 @@ export async function rateLimit(key: string, limit: number, windowMs: number, no
   return row.count <= limit;
 }
 
-/** Best-effort client IP behind a proxy (Vercel, Fly, nginx all set x-forwarded-for). */
+/** Best-effort client IP behind a reverse proxy (Cloudflare Tunnel, Vercel, Fly, nginx/Caddy). */
 export function clientIp(headers: Headers): string {
-  return headers.get("x-forwarded-for")?.split(",")[0].trim() || headers.get("x-real-ip") || "unknown";
+  return (
+    headers.get("cf-connecting-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
 }

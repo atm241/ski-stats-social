@@ -4,9 +4,10 @@ import { HealthImport } from "./HealthImport";
 import { Uploader } from "./Uploader";
 
 const GUIDES = [
-  { app: "Slopes", steps: "Logbook → open a day → ••• → Export As → GPX (Active Time or All Day)." },
-  { app: "Garmin", steps: "Garmin Connect (web) → Activities → open the ski activity → settings → Export to GPX." },
-  { app: "Strava", steps: "strava.com → open the activity → ••• → Export GPX." },
+  { app: "Slopes", steps: "Logbook → open a day → ••• → Export As → Slopes (.slopes) or GPX." },
+  { app: "Ski Tracks", steps: "Open any day → Share / Export → choose .skiz or Google Earth .kmz (or zip a whole season folder)." },
+  { app: "Garmin", steps: "Garmin Connect (web) → Activities → open the ski activity → settings → Export to GPX or Original (.fit)." },
+  { app: "Strava", steps: "Settings → My Account → Download or Delete Your Account → Request Your Archive (.zip) — we auto-filter to ski & snowboard days." },
   { app: "Apple Watch", steps: "Use the Apple Health import above, or the Gapr iPhone app to sync automatically after each workout." },
 ];
 
@@ -22,13 +23,13 @@ export default async function UploadPage() {
         <div className="space-y-6">
           <HealthImport />
           <div>
-            <div className="label mb-3">Or any GPX file</div>
+            <div className="label mb-3">Or drop any ski file (.gpx, .fit, .slopes, .skiz, .kmz, Strava .zip)</div>
             <Uploader />
           </div>
         </div>
       </section>
       <aside>
-        <SectionTitle>Getting a GPX file</SectionTitle>
+        <SectionTitle>Exporting from other apps</SectionTitle>
         <ul className="card divide-y divide-line overflow-hidden">
           {GUIDES.map((g) => (
             <li key={g.app} className="p-4">

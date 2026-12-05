@@ -1,75 +1,96 @@
-import type { User } from "@/generated/prisma/client";
+import type { Prisma, User } from "@/generated/prisma/client";
 import type { ProcessedDay } from "./analysis/process";
 import { prisma } from "./db";
 import type { Day } from "./dayRecord";
-import { indexRuns } from "./runs";
+import type { MeasuredTrick } from "./imu/tricks";
+import { prepareRunIndex, writeRunIndex } from "./runs";
+import { syncDayCompanions } from "./social";
+import { autoClusterTrips } from "./trips";
 
 export { type Day, dayDetail, WITH_TRACK } from "./dayRecord";
 
 export type SaveOutcome = { status: "saved"; day: Day } | { status: "duplicate"; localDate: string };
 
-export async function saveDay(userId: string, d: ProcessedDay, source: string, fileName?: string): Promise<SaveOutcome> {
+export async function saveDay(userId: string, d: ProcessedDay, source: string, fileName?: string, tricks?: MeasuredTrick[]): Promise<SaveOutcome> {
   const startedAt = new Date(d.stats.startedAt);
   const endedAt = new Date(d.stats.endedAt);
 
-  // Same day uploaded twice (or from two apps) would double-count vertical.
-  const overlap = await prisma.skiDay.findFirst({ where: { userId, startedAt: { lt: endedAt }, endedAt: { gt: startedAt } } });
-  if (overlap) return { status: "duplicate", localDate: d.localDate };
+  // Compute trail/lift matches before opening the DB transaction so mountain JSON I/O doesn't hold a connection.
+  const prepared = await prepareRunIndex(d.resort?.name ?? null, d.localDate, d.track, d.stats.segments);
 
-  const owner = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultVisibility: true } });
-  const day = await prisma.skiDay.create({
-    data: {
-      userId,
-      visibility: owner.defaultVisibility,
-      localDate: d.localDate,
-      seasonKey: d.seasonKey,
-      timezone: d.timezone,
-      startedAt,
-      endedAt,
-      kind: d.stats.kind,
-      resortId: d.resort?.id,
-      resortName: d.resort?.name,
-      resortCountry: d.resort?.country,
-      verticalM: d.stats.verticalM,
-      uphillM: d.stats.uphillM,
-      distanceM: d.stats.distanceM,
-      maxSpeedMps: d.stats.maxSpeedMps,
-      runCount: d.stats.runCount,
-      liftCount: d.stats.liftCount,
-      skiTimeS: d.stats.skiTimeS,
-      liftTimeS: d.stats.liftTimeS,
-      liftWaitS: d.stats.liftWaitS,
-      skinTimeS: d.stats.skinTimeS,
-      driveTimeS: d.stats.driveTimeS,
-      longestRunM: d.stats.longestRunM,
-      tallestRunM: d.stats.tallestRunM,
-      peakEleM: d.stats.peakEleM,
-      flagged: d.stats.flags.length > 0,
-      flagReasons: d.stats.flags.length ? JSON.stringify(d.stats.flags) : null,
-      source,
-      fileName,
-      track: JSON.stringify(d.track),
-      segments: JSON.stringify(d.stats.segments),
-    },
+  const outcome = await prisma.$transaction(async (tx): Promise<SaveOutcome> => {
+    // Same day uploaded twice (or from two apps) would double-count vertical.
+    const overlap = await tx.skiDay.findFirst({ where: { userId, startedAt: { lt: endedAt }, endedAt: { gt: startedAt } } });
+    if (overlap) return { status: "duplicate", localDate: d.localDate };
+
+    const [owner, defaultGear] = await Promise.all([
+      tx.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultVisibility: true } }),
+      tx.gearItem.findFirst({ where: { userId, isDefault: true, retired: false }, select: { id: true } }),
+    ]);
+    const day = await tx.skiDay.create({
+      data: {
+        userId,
+        visibility: owner.defaultVisibility,
+        gearId: defaultGear?.id ?? null,
+        localDate: d.localDate,
+        seasonKey: d.seasonKey,
+        timezone: d.timezone,
+        startedAt,
+        endedAt,
+        kind: d.stats.kind,
+        resortId: d.resort?.id,
+        resortName: d.resort?.name,
+        resortCountry: d.resort?.country,
+        verticalM: d.stats.verticalM,
+        uphillM: d.stats.uphillM,
+        distanceM: d.stats.distanceM,
+        maxSpeedMps: d.stats.maxSpeedMps,
+        runCount: d.stats.runCount,
+        liftCount: d.stats.liftCount,
+        skiTimeS: d.stats.skiTimeS,
+        liftTimeS: d.stats.liftTimeS,
+        liftWaitS: d.stats.liftWaitS,
+        skinTimeS: d.stats.skinTimeS,
+        driveTimeS: d.stats.driveTimeS,
+        longestRunM: d.stats.longestRunM,
+        tallestRunM: d.stats.tallestRunM,
+        peakEleM: d.stats.peakEleM,
+        flagged: d.stats.flags.length > 0,
+        flagReasons: d.stats.flags.length ? JSON.stringify(d.stats.flags) : null,
+        source,
+        fileName,
+        track: JSON.stringify(d.track),
+        segments: JSON.stringify(d.stats.segments),
+        tricks: tricks?.length ? JSON.stringify(tricks) : null,
+      },
+    });
+    if (prepared) await writeRunIndex(tx, day, prepared);
+    await refreshSeasonTotal(userId, day.seasonKey, tx);
+    return { status: "saved", day };
   });
-  await indexRuns(day, d.track, d.stats.segments); // name its runs now so boards and stats are plain queries
-  await refreshSeasonTotal(userId, day.seasonKey);
-  return { status: "saved", day };
+
+  if (outcome.status === "saved") {
+    await syncDayCompanions(outcome.day, { track: d.track, segments: d.stats.segments });
+    await autoClusterTrips(userId);
+  }
+  return outcome;
 }
 
-/** Deletes a day and takes it off the leaderboards. */
+/** Deletes a day and takes it off the leaderboards atomically. */
 export async function deleteSkiDay(day: Pick<Day, "id" | "userId" | "seasonKey">) {
-  await prisma.skiDay.delete({ where: { id: day.id } });
-  await refreshSeasonTotal(day.userId, day.seasonKey);
+  await prisma.$transaction(async (tx) => {
+    await tx.skiDay.delete({ where: { id: day.id } });
+    await refreshSeasonTotal(day.userId, day.seasonKey, tx);
+  });
 }
 
 /** Recomputes one skier's stored season totals from their (unflagged) days; call after any change. */
-export async function refreshSeasonTotal(userId: string, seasonKey: string) {
-  const days = await prisma.skiDay.findMany({ where: { userId, seasonKey, flagged: false }, select: DAY_LIKE });
+export async function refreshSeasonTotal(userId: string, seasonKey: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
+  const days = await db.skiDay.findMany({ where: { userId, seasonKey, flagged: false }, select: DAY_LIKE });
   const key = { userId_seasonKey: { userId, seasonKey } };
-  if (!days.length) return void (await prisma.seasonTotal.deleteMany({ where: { userId, seasonKey } }));
+  if (!days.length) return void (await db.seasonTotal.deleteMany({ where: { userId, seasonKey } }));
   const t = totals(days);
-  await prisma.seasonTotal.upsert({ where: key, create: { userId, seasonKey, ...t }, update: t });
+  await db.seasonTotal.upsert({ where: key, create: { userId, seasonKey, ...t }, update: t });
 }
 
 /** Rebuilds every stored season total (after changing how totals are counted, or for old data). */

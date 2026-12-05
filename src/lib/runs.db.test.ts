@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { completion, runCatalog } from "./completion";
 import { prisma } from "./db";
 import { deleteSkiDay, leaderboard, rebuildSeasonTotals, refreshSeasonTotal, saveDay } from "./days";
-import { reindexDays, setRunLike, trailBoards } from "./runs";
+import { becomeFriends } from "./people";
+import { busiestTrails, reindexDays, setRunLike, trailBoards } from "./runs";
 import { mountainCompletions, trailStats } from "./stats";
 import { makeUser, parkCityData, parkCityDay, resetDb, saveParkCityDay } from "./test/db";
 import { labelSegments } from "./trails";
@@ -17,7 +18,10 @@ describe("saving a day", () => {
     expect(runs.length).toBeGreaterThan(5);
     expect(runs.every((r) => r.mountain === "park-city" && r.onTrails.length > 0)).toBe(true);
     expect(runs.flatMap((r) => r.onTrails.map((t) => t.trail))).toContain("McConkey's Bowl");
-    expect(await prisma.liftRide.count({ where: { dayId: day.id } })).toBeGreaterThan(3);
+    const lifts = await prisma.liftRide.findMany({ where: { dayId: day.id } });
+    expect(lifts.length).toBeGreaterThan(3);
+    expect(lifts.every((l) => l.dayType === "midweek")).toBe(true);
+    expect(lifts.some((l) => l.waitS !== null && l.waitS > 0)).toBe(true);
   });
 
   it("rejects the same day uploaded twice", async () => {
@@ -72,30 +76,44 @@ describe("stats from the run index", () => {
 });
 
 describe("run likes", () => {
-  it("count once per skier, can be taken back, and never on your own run", async () => {
+  it("count once per skier, can be taken back, survive concurrent double-taps, and never on your own run", async () => {
     const [owner, fan] = [await makeUser(), await makeUser()];
     const day = await saveParkCityDay(owner.id);
     const run = await prisma.run.findFirstOrThrow({ where: { dayId: day.id } });
     expect(await setRunLike(owner.id, run.id, true)).toBeNull();
+    const both = await Promise.all([setRunLike(fan.id, run.id, true), setRunLike(fan.id, run.id, true)]);
+    expect(both.every((r) => r?.liked && r.likeCount === 1)).toBe(true);
     expect(await setRunLike(fan.id, run.id, true)).toEqual({ liked: true, likeCount: 1 });
-    expect(await setRunLike(fan.id, run.id, true)).toEqual({ liked: true, likeCount: 1 });
-    expect(await setRunLike(fan.id, run.id, false)).toEqual({ liked: false, likeCount: 0 });
+    const unlikes = await Promise.all([setRunLike(fan.id, run.id, false), setRunLike(fan.id, run.id, false)]);
+    expect(unlikes.every((r) => r && !r.liked && r.likeCount === 0)).toBe(true);
   });
 });
 
 describe("trail boards", () => {
-  it("rank each skier once by their best speed on the trail, and skip flagged days", async () => {
+  it("rank public Local Legends by lap count, keep speeds private to mutual friends, and skip flagged days", async () => {
     const [a, b, c] = [await makeUser("ann"), await makeUser("ben"), await makeUser("cat")];
+    await becomeFriends(a.id, b.id);
     await saveParkCityDay(a.id, "2026-03-13T16:00:00Z", 5);
     await saveParkCityDay(a.id, "2026-03-14T16:00:00Z", 9);
     await saveParkCityDay(b.id, "2026-03-13T16:00:00Z", 7);
     const flagged = await saveParkCityDay(c.id, "2026-03-13T16:00:00Z", 11);
+    await prisma.skiDay.update({ where: { id: flagged.id }, data: { flagged: true } });
+    await prisma.run.updateMany({ where: { dayId: flagged.id }, data: { flagged: true } });
     await prisma.runTrail.updateMany({ where: { run: { dayId: flagged.id } }, data: { flagged: true } });
 
-    const { fastest, totalRuns } = await trailBoards("park-city", "McConkey's Bowl");
-    expect(fastest.map((r) => r.user.username).sort()).toEqual(["ann", "ben"]);
-    expect(fastest[0].maxSpeedMps).toBeGreaterThanOrEqual(fastest[1].maxSpeedMps);
-    expect(totalRuns).toBeGreaterThanOrEqual(4);
+    const pub = await trailBoards("park-city", "McConkey's Bowl");
+    expect(pub.legends.map((r) => r.user.username)).toEqual(["ann", "ben"]);
+    expect(pub.legends[0].laps).toBeGreaterThan(pub.legends[1].laps);
+    expect(pub.friends).toEqual([]); // signed out sees no crew speeds
+    expect(pub.totalRuns).toBe(pub.legends.reduce((s, r) => s + r.laps, 0));
+
+    const crew = await trailBoards("park-city", "McConkey's Bowl", a);
+    expect(crew.friends.map((r) => r.user.username).sort()).toEqual(["ann", "ben"]);
+    expect(crew.friends[0].maxSpeedMps).toBeGreaterThanOrEqual(crew.friends[1].maxSpeedMps);
+
+    const busy = await busiestTrails("park-city", 20);
+    const mc = busy.find((t) => t.trail === "McConkey's Bowl")!;
+    expect(mc.runs).toBe(pub.totalRuns); // flagged day excluded from busiestTrails too
   });
 });
 

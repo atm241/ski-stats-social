@@ -5,32 +5,60 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { UploadFileResult } from "../api/uploads/route";
 import { feet, prettyDate } from "@/lib/format";
+import { extractGpxFromBuffer, type ExtractedGpx } from "@/lib/import/migrator";
+
+const BATCH = 10;
 
 export function Uploader() {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [statusText, setStatusText] = useState<string | null>(null);
   const [results, setResults] = useState<UploadFileResult[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   async function upload(files: FileList | File[]) {
-    if (!files.length) return;
-    setBusy(true);
+    const list = Array.from(files);
+    if (!list.length) return;
     setError(null);
-    const body = new FormData();
-    for (const f of files) body.append("files", f);
+    setStatusText("Reading files…");
     try {
-      const res = await fetch("/api/uploads", { method: "POST", body });
-      const json = await res.json();
-      if (!res.ok) setError(json.error ?? "Upload failed.");
-      else setResults((prev) => [...json.results, ...prev]);
+      const extracted: ExtractedGpx[] = [];
+      const failedNotes: UploadFileResult[] = [];
+      for (const f of list) {
+        try {
+          const buf = new Uint8Array(await f.arrayBuffer());
+          const gpxs = extractGpxFromBuffer(f.name, buf);
+          if (!gpxs.length) failedNotes.push({ fileName: f.name, saved: [], notes: [], error: "No ski GPS tracks found in this file." });
+          else extracted.push(...gpxs);
+        } catch {
+          failedNotes.push({ fileName: f.name, saved: [], notes: [], error: "Couldn't unpack this file." });
+        }
+      }
+      if (failedNotes.length) setResults((prev) => [...failedNotes, ...prev]);
+      if (!extracted.length) return;
+
+      for (let i = 0; i < extracted.length; i += BATCH) {
+        const chunk = extracted.slice(i, i + BATCH);
+        setStatusText(extracted.length > BATCH ? `Analysing ${i + 1}–${Math.min(i + BATCH, extracted.length)} of ${extracted.length} tracks…` : "Analysing your tracks…");
+        const body = new FormData();
+        for (const item of chunk) body.append("files", new File([item.gpx], item.name, { type: "application/gpx+xml" }));
+        const res = await fetch("/api/uploads", { method: "POST", body });
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error ?? "Upload failed.");
+          break;
+        }
+        setResults((prev) => [...json.results, ...prev]);
+      }
     } catch {
       setError("Upload failed. Check your connection and try again.");
     } finally {
-      setBusy(false);
+      setStatusText(null);
       if (input.current) input.current.value = "";
     }
   }
+
+  const busy = statusText !== null;
 
   return (
     <div className="space-y-4">
@@ -52,10 +80,14 @@ export function Uploader() {
         }`}
       >
         {busy ? <Loader2 size={28} className="animate-spin text-accent" aria-hidden /> : <UploadCloud size={28} className="text-accent" aria-hidden />}
-        <span className="text-lg font-medium">{busy ? "Analysing your tracks…" : "Drop GPX files here"}</span>
-        <span className="text-sm text-ink-soft">or click to choose. Multi-day files are split into days automatically.</span>
+        <span className="text-lg font-medium">{statusText ?? "Drop ski tracks or exports here"}</span>
+        <span className="max-w-md text-sm text-ink-soft">
+          Supports <span className="text-ink">.gpx</span>, <span className="text-ink">.fit</span> (Garmin / Coros), <span className="text-ink">.slopes</span> (Slopes),{" "}
+          <span className="text-ink">.skiz / .kmz</span> (Ski Tracks), and <span className="text-ink">Strava bulk .zip</span> archives — unpacked in your browser.
+        </span>
       </button>
-      <input ref={input} type="file" accept=".gpx,application/gpx+xml" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+      {/* Omit `accept` so iOS Safari doesn't grey out custom UTIs like .slopes, .fit, .skiz, and .gpx in Files / iCloud Drive. */}
+      <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
 
       {error && <p className="rounded-lg border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
 

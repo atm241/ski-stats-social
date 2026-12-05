@@ -12,6 +12,7 @@ import { deleteUserAccount } from "@/lib/account";
 import { addComment, deleteComment } from "@/lib/comments";
 import { becomeFriends, inviterFor } from "@/lib/people";
 import { setRunLike } from "@/lib/runs";
+import { isFollowing, syncFriendshipCompanions } from "@/lib/social";
 import { APP_SCHEME } from "@/lib/brand";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { savePrivacy, setDayVisibility } from "@/lib/privacy";
@@ -105,8 +106,10 @@ export async function setFollow(username: string, follow: boolean) {
   const them = await prisma.user.findUnique({ where: { username } });
   if (!them || them.id === me.id) return;
   const key = { followerId: me.id, followingId: them.id };
-  if (follow) await prisma.follow.upsert({ where: { followerId_followingId: key }, create: key, update: {} });
-  else await prisma.follow.deleteMany({ where: key });
+  if (follow) {
+    await prisma.follow.upsert({ where: { followerId_followingId: key }, create: key, update: {} });
+    if (await isFollowing(them.id, me.id)) await syncFriendshipCompanions(me.id, them.id);
+  } else await prisma.follow.deleteMany({ where: key });
   revalidatePath(`/u/${username}`);
   revalidatePath("/");
   revalidatePath("/leaderboard");

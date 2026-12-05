@@ -1,5 +1,6 @@
+import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import type { ApiProfile } from "@shared/apiTypes";
 import { feet } from "@shared/format";
 import { Avatar, Card, DayRow, Loading, s, Section, Stat } from "@/components/ui";
@@ -19,6 +20,16 @@ export function ProfileView({ username, footer }: { username: string; footer?: R
           <Text style={{ color: C.inkSoft, fontSize: 13, marginTop: 2 }}>
             @{data.user.username} · {data.followers} followers · {data.followingCount} following
           </Text>
+          {data.kit && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
+              <Text style={{ color: C.inkSoft, fontSize: 11, fontWeight: "600" }}>
+                {data.kit.style === "snowboard" ? `Board (${data.kit.stance})` : "Skier"} · {data.kit.headgear}
+              </Text>
+              {[data.kit.jacket, data.kit.pants, data.kit.headgearColor, data.kit.goggles, data.kit.boardBase].map((hex, idx) => (
+                <View key={idx} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: hex, borderWidth: 0.5, borderColor: "rgba(255,255,255,0.25)" }} />
+              ))}
+            </View>
+          )}
         </View>
       </View>
 
@@ -33,6 +44,26 @@ export function ProfileView({ username, footer }: { username: string; footer?: R
           Lifetime {feet(data.lifetime.verticalM)} ft over {data.lifetime.days} days
         </Text>
       </Card>
+
+      {data.trips.length > 0 && (
+        <Section title="Trip chapters" right={<Text style={{ color: C.inkFaint, fontSize: 12 }}>{data.trips.length}</Text>}>
+          <Card>
+            {data.trips.slice(0, 6).map((tr) => (
+              <Pressable key={tr.id} onPress={() => router.push({ pathname: "/trip/[id]", params: { id: tr.id } })} style={s.row}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.title} numberOfLines={1}>
+                    {tr.title}
+                  </Text>
+                  <Text style={s.sub}>
+                    {tr.dayCount} {tr.dayCount === 1 ? "day" : "days"} · {tr.runCount} runs
+                  </Text>
+                </View>
+                <Text style={{ color: C.vert, fontWeight: "600", fontVariant: ["tabular-nums"] }}>+{feet(tr.verticalM)} ft</Text>
+              </Pressable>
+            ))}
+          </Card>
+        </Section>
+      )}
 
       {data.completions.length > 0 && (
         <Section title="Runs skied" right={<Text style={{ color: C.inkFaint, fontSize: 12 }}>all seasons</Text>}>

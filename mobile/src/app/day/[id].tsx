@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import type { ApiDayDetail } from "@shared/apiTypes";
 import { duration, feet, miles, mph, prettyDate } from "@shared/format";
 import { VISIBILITIES, VISIBILITY_LABEL } from "@shared/visibility";
@@ -64,8 +64,9 @@ export default function DayScreen() {
       </View>
 
       {data.mountain && (
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        <View style={{ paddingHorizontal: 16, marginTop: 16, gap: 8 }}>
           <Button title="▶  Watch the 3D replay" onPress={() => router.push({ pathname: "/replay/[id]", params: { id: data.id } })} />
+          {data.isMine && <ShareReplayRow dayId={data.id} initialCode={data.shareCode} />}
         </View>
       )}
 
@@ -209,6 +210,47 @@ function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }
         )}
       </Card>
     </Section>
+  );
+}
+
+/** Owner: mint or revoke a zero-install /s/<code> interactive 3D replay link. */
+function ShareReplayRow({ dayId, initialCode }: { dayId: string; initialCode: string | null }) {
+  const { token } = useAuth();
+  const [code, setCode] = useState<string | null>(initialCode);
+  const [busy, setBusy] = useState(false);
+
+  const share = async () => {
+    setBusy(true);
+    try {
+      const res = await api<{ code: string; url: string }>(`/api/days/${dayId}/share`, { method: "POST", token });
+      setCode(res.code);
+      await Share.share({ message: `Check out my 3D ski replay on Gapr: ${res.url}`, url: res.url });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revoke = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/days/${dayId}/share`, { method: "DELETE", token });
+      setCode(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flex: 1 }}>
+        <Button title={busy ? "Preparing link…" : code ? "Share 3D replay link" : "Create shareable 3D link"} onPress={share} disabled={busy} />
+      </View>
+      {code && (
+        <Pressable onPress={revoke} disabled={busy} style={[s.chip, { paddingHorizontal: 12, paddingVertical: 10 }]}>
+          <Text style={{ color: C.inkSoft, fontSize: 12 }}>Revoke</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 

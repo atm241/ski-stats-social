@@ -16,6 +16,10 @@ export function createTerrain(data: MountainData, exaggeration = 1.25) {
   }
 
   const toXZ = (lon: number, lat: number): [number, number] => [((lon - west) / (east - west) - 0.5) * widthM, ((north - lat) / (north - south) - 0.5) * depthM];
+  const toLonLat = (x: number, z: number): [number, number] => [
+    west + (x / widthM + 0.5) * (east - west),
+    north - (z / depthM + 0.5) * (north - south),
+  ];
 
   /** Real elevation in meters at a scene position, bilinearly interpolated and clamped to the grid. */
   const elevationAt = (x: number, z: number) => {
@@ -33,8 +37,10 @@ export function createTerrain(data: MountainData, exaggeration = 1.25) {
 
   const yForElevation = (ele: number) => (ele - minEle) * exaggeration;
   const yAt = (x: number, z: number) => yForElevation(elevationAt(x, z));
+  const centerLat = (south + north) / 2;
+  const centerLon = (west + east) / 2;
 
-  return { cols, rows, widthM, depthM, minEle, maxEle, exaggeration, toXZ, elevationAt, yAt, yForElevation };
+  return { cols, rows, widthM, depthM, minEle, maxEle, exaggeration, centerLat, centerLon, toXZ, toLonLat, elevationAt, yAt, yForElevation };
 }
 
 export type Terrain = ReturnType<typeof createTerrain>;

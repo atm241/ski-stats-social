@@ -54,11 +54,15 @@ export async function createApiToken(userId: string, name: string) {
   return secret;
 }
 
-/** The user an API token belongs to (and note that it was used), or null. */
+const TOKEN_TOUCH_MS = 10 * 60_000;
+
+/** The user an API token belongs to (throttling lastUsedAt writes to once per 10 minutes), or null. */
 async function userForToken(secret: string) {
   const row = await prisma.apiToken.findUnique({ where: { tokenHash: hashToken(secret) }, include: { user: true } });
   if (!row) return null;
-  await prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > TOKEN_TOUCH_MS) {
+    await prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
+  }
   return row.user;
 }
 

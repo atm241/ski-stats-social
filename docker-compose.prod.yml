@@ -1,0 +1,118 @@
+# Self-hosted production stack for Proxmox / Docker / VPS ($0/mo cloud bill)
+#
+# Quick start:
+#   cp .env.example .env   # set POSTGRES_PASSWORD, APP_URL, RESEND_API_KEY, EMAIL_FROM
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Optional profiles:
+#   --profile tunnel   -> expose securely via Cloudflare Tunnel (zero router port-forwarding)
+#   --profile backups  -> automated daily compressed Postgres backups (14-day retention)
+#
+# Example (full Proxmox beta launch stack):
+#   docker compose -f docker-compose.prod.yml --profile tunnel --profile backups up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - max_connections=100
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gapr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-gapr}
+    volumes:
+      - gapr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gapr} -d ${POSTGRES_DB:-gapr}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gapr}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-gapr}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      INBOUND_DOMAIN: ${INBOUND_DOMAIN:-}
+      INBOUND_WEBHOOK_SECRET: ${INBOUND_WEBHOOK_SECRET:-}
+      NEXT_PUBLIC_MOUNTAINS_URL: ${NEXT_PUBLIC_MOUNTAINS_URL:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Zero-port-forward HTTPS ingress via Cloudflare Tunnel (free tier)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+  # Daily automated Postgres backup (03:15 UTC) with 14-day retention -> ./backups/
+  backup:
+    image: postgres:16-alpine
+    profiles: ["backups"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-gapr}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ${POSTGRES_DB:-gapr}
+    volumes:
+      - ./backups:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "Backup sidecar running: daily pg_dump to /backups (14d retention)"
+        while true; do
+          STAMP=$$(date -u +%Y%m%d-%H%M%S)
+          pg_dump --no-owner --no-acl | gzip -9 > "/backups/gapr-$${STAMP}.sql.gz" \
+            && find /backups -name 'gapr-*.sql.gz' -mtime +14 -delete \
+            && echo "[backup] saved gapr-$${STAMP}.sql.gz"
+          sleep 86400
+        done
+
+volumes:
+  gapr_pgdata:

@@ -1,0 +1,652 @@
+"use client";
+
+import { AlertTriangle, Check, Compass, Download, HardDriveDownload, Layers, Lock, Save, Sun, Trash2, Triangle, Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { Line2 } from "three/addons/lines/Line2.js";
+import { AvalancheCard } from "./AvalancheCard";
+import { SectionTitle } from "./ui";
+import type { AvalancheBulletin } from "@/lib/avalancheShared";
+import { feet, miles } from "@/lib/format";
+import { buildMountainScene, type TerrainLayer } from "@/lib/mountain/buildScene";
+import { formatSolarHour } from "@/lib/mountain/solar";
+import { mountainUrl } from "@/lib/mountain/source";
+import { createStage, isMobileGpu } from "@/lib/mountain/stage";
+import { densify, type Terrain } from "@/lib/mountain/terrain";
+import type { MountainData } from "@/lib/mountain/types";
+import { analyzeTourWaypoints, tourToGpx, type TourPlanView, type TourWaypoint } from "@/lib/tourPlanner";
+
+const OFFLINE_CACHE = "gapr-offline-mountains-v1";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink backdrop-blur transition-colors hover:bg-bg/90";
+
+function pitchColor(deg: number): string {
+  if (deg >= 45) return "#6d28d9";
+  if (deg >= 40) return "#c026d3";
+  if (deg >= 35) return "#ef4444";
+  if (deg >= 30) return "#f59e0b";
+  if (deg >= 27) return "#f6d55c";
+  return "#34d399";
+}
+
+export function TourPlanner3D({
+  mountainKey,
+  dataUrl,
+  initialData,
+  signedIn,
+  savedTours,
+  avalanche = null,
+}: {
+  /** Key used for DB storage (e.g. "park-city" or "global:chamonix") */
+  mountainKey: string;
+  /** URL to fetch MountainData JSON from (defaults to prebuilt mountainUrl(mountainKey)) */
+  dataUrl?: string;
+  /** Optional already-loaded MountainData (used by the Global 3D Explorer) */
+  initialData?: MountainData;
+  signedIn: boolean;
+  savedTours: TourPlanView[];
+  /** Optional live NAC / USFS regional avalanche forecast bulletin */
+  avalanche?: AvalancheBulletin | null;
+}) {
+  const router = useRouter();
+  const host = useRef<HTMLDivElement>(null);
+  const [terrain, setTerrain] = useState<Terrain | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(initialData ? "ready" : "loading");
+  const [layer, setLayer] = useState<TerrainLayer>("slope");
+  const [sunHour, setSunHour] = useState<number | null>(null);
+  const [drawMode, setDrawMode] = useState(true);
+  const [waypoints, setWaypoints] = useState<TourWaypoint[]>([]);
+  const [tourName, setTourName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [visibility, setVisibility] = useState<"private" | "friends" | "public">("private");
+  const [saving, setSaving] = useState(false);
+  const [offlineSaved, setOfflineSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const drawRef = useRef(drawMode);
+  useEffect(() => {
+    drawRef.current = drawMode;
+  }, [drawMode]);
+
+  const api = useRef<{
+    setLayer: (l: TerrainLayer) => void;
+    setSunHour: (h: number | null) => void;
+    setRoute: (wps: TourWaypoint[]) => void;
+    resetView: () => void;
+  } | null>(null);
+
+  const resolvedUrl = dataUrl ?? mountainUrl(mountainKey);
+
+  useEffect(() => {
+    if (!waypoints.length) return;
+    try {
+      window.localStorage.setItem(`gapr.tour.draft.${mountainKey}`, JSON.stringify(waypoints));
+    } catch {
+      // ignore
+    }
+  }, [mountainKey, waypoints]);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let disposed = false;
+    let cleanup = () => {};
+
+    const load = async (): Promise<MountainData> => {
+      if (initialData) return initialData;
+      // Check offline Cache Storage first if network fails!
+      try {
+        const res = await fetch(resolvedUrl);
+        if (res.ok) return (await res.json()) as MountainData;
+      } catch {
+        // offline fallback below
+      }
+      if ("caches" in window) {
+        const cache = await caches.open(OFFLINE_CACHE);
+        const cached = await cache.match(resolvedUrl);
+        if (cached) return (await cached.json()) as MountainData;
+      }
+      throw new Error("Mountain data unavailable");
+    };
+
+    load()
+      .then((data) => {
+        if (disposed) return;
+        cleanup = mount(el, data);
+        setStatus("ready");
+        // Restore any saved offline draft waypoints for this mountain once loaded
+        try {
+          const raw = window.localStorage.getItem(`gapr.tour.draft.${mountainKey}`);
+          if (raw) {
+            const parsed = JSON.parse(raw) as TourWaypoint[];
+            if (Array.isArray(parsed) && parsed.length > 0) setWaypoints((prev) => (prev.length ? prev : parsed));
+          }
+        } catch {
+          // ignore storage errors
+        }
+      })
+      .catch(() => !disposed && setStatus("error"));
+
+    function mount(el: HTMLDivElement, data: MountainData) {
+      const mobile = isMobileGpu();
+      const built = buildMountainScene(data, { mobile, contours: true });
+      built.setTerrainLayer("slope");
+      setTerrain(built.terrain);
+      const stage = createStage(el, built, { mobile });
+      const { renderer, camera, controls } = stage;
+      controls.autoRotate = false;
+
+      // 3D Route Ribbon & Waypoint Markers
+      const routeGroup = new THREE.Group();
+      stage.scene.add(routeGroup);
+      const pinGeo = new THREE.SphereGeometry(14, 10, 8);
+      const pinMatStart = new THREE.MeshBasicMaterial({ color: "#34d399" });
+      const pinMatMid = new THREE.MeshBasicMaterial({ color: "#5cc8ff" });
+      const pinMatEnd = new THREE.MeshBasicMaterial({ color: "#f59e0b" });
+      let routeLine: Line2 | null = null;
+      let routeLineGeo: LineGeometry | null = null;
+      let routeLineMat: LineMaterial | null = null;
+
+      const setRoute = (wps: TourWaypoint[]) => {
+        while (routeGroup.children.length) routeGroup.remove(routeGroup.children[0]);
+        if (routeLine) {
+          routeLineGeo?.dispose();
+          if (routeLineMat) {
+            const idx = built.lineMaterials.indexOf(routeLineMat);
+            if (idx >= 0) built.lineMaterials.splice(idx, 1);
+            routeLineMat.dispose();
+          }
+          routeLine = null;
+          routeLineGeo = null;
+          routeLineMat = null;
+        }
+        if (!wps.length) return;
+
+        wps.forEach(([lon, lat], idx) => {
+          const [x, z] = built.terrain.toXZ(lon, lat);
+          const y = built.terrain.yAt(x, z) + 12;
+          const mat = idx === 0 ? pinMatStart : idx === wps.length - 1 ? pinMatEnd : pinMatMid;
+          const m = new THREE.Mesh(pinGeo, mat);
+          m.position.set(x, y, z);
+          routeGroup.add(m);
+        });
+
+        if (wps.length >= 2) {
+          const dense = densify(
+            wps.map(([lon, lat]) => built.terrain.toXZ(lon, lat)),
+            18,
+          );
+          const coords = dense.flatMap(([x, z]) => [x, built.terrain.yAt(x, z) + 6, z]);
+          routeLineGeo = new LineGeometry();
+          routeLineGeo.setPositions(coords);
+          routeLineMat = new LineMaterial({ color: "#38bdf8", linewidth: 4.5, worldUnits: false });
+          routeLineMat.resolution.set(el.clientWidth || 800, el.clientHeight || 500);
+          built.lineMaterials.push(routeLineMat);
+          routeLine = new Line2(routeLineGeo, routeLineMat);
+          routeLine.frustumCulled = false;
+          routeGroup.add(routeLine);
+        }
+      };
+
+      // Click-to-drop waypoints on snow mesh (ignore orbit drags > 5px)
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downX = 0;
+      let downY = 0;
+      const onPointerDown = (e: PointerEvent) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (!drawRef.current) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+        const r = renderer.domElement.getBoundingClientRect();
+        pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        raycaster.setFromCamera(pointer, camera);
+        const hit = raycaster.intersectObject(built.surfaceMesh, false)[0];
+        if (!hit) return;
+        const [lon, lat] = built.terrain.toLonLat(hit.point.x, hit.point.z);
+        const ele = Math.round(built.terrain.elevationAt(hit.point.x, hit.point.z));
+        setWaypoints((prev) => [...prev, [+lon.toFixed(6), +lat.toFixed(6), ele]]);
+      };
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      renderer.domElement.addEventListener("pointerup", onPointerUp);
+
+      api.current = {
+        setLayer: (l) => built.setTerrainLayer(l),
+        setSunHour: (h) => stage.setSunHour(h),
+        setRoute,
+        resetView: () => stage.homeView(),
+      };
+
+      return () => {
+        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+        renderer.domElement.removeEventListener("pointerup", onPointerUp);
+        setRoute([]);
+        stage.scene.remove(routeGroup);
+        pinGeo.dispose();
+        pinMatStart.dispose();
+        pinMatMid.dispose();
+        pinMatEnd.dispose();
+        stage.dispose();
+        api.current = null;
+      };
+    }
+
+    return () => {
+      disposed = true;
+      cleanup();
+    };
+  }, [resolvedUrl, initialData, mountainKey]);
+
+  useEffect(() => {
+    api.current?.setLayer(layer);
+  }, [layer, status]);
+  useEffect(() => {
+    api.current?.setSunHour(sunHour);
+  }, [sunHour, status]);
+  useEffect(() => {
+    api.current?.setRoute(waypoints);
+  }, [waypoints, status]);
+
+  const analysis = useMemo(() => {
+    if (!terrain || waypoints.length < 2) return null;
+    return analyzeTourWaypoints(waypoints, terrain);
+  }, [waypoints, terrain]);
+
+  function onDownloadGpx() {
+    if (waypoints.length < 2) return;
+    const name = tourName.trim() || `${mountainKey}-tour`;
+    const gpx = tourToGpx(name, waypoints);
+    const blob = new Blob([gpx], { type: "application/gpx+xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.gpx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  async function onCacheOffline() {
+    if (!("caches" in window)) return;
+    try {
+      const cache = await caches.open(OFFLINE_CACHE);
+      if (initialData) {
+        await cache.put(resolvedUrl, new Response(JSON.stringify(initialData), { headers: { "Content-Type": "application/json" } }));
+      } else {
+        await cache.add(resolvedUrl);
+      }
+      setOfflineSaved(true);
+    } catch {
+      setError("Couldn't cache offline snapshot in this browser.");
+    }
+  }
+
+  async function onSaveTour(e: React.FormEvent) {
+    e.preventDefault();
+    if (!analysis || !tourName.trim()) return;
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/tours", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mountain: mountainKey,
+        name: tourName.trim(),
+        notes: notes.trim() || null,
+        visibility,
+        waypoints,
+        distanceM: analysis.distanceM,
+        gainM: analysis.gainM,
+        dropM: analysis.dropM,
+        maxPitchDeg: analysis.maxPitchDeg,
+        avgPitchDeg: analysis.avgPitchDeg,
+        aspect: analysis.aspect,
+        avyExposurePct: analysis.avyExposurePct,
+      }),
+    });
+    setSaving(false);
+    if (!res.ok) {
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(d.error ?? "Couldn't save tour plan.");
+      return;
+    }
+    setTourName("");
+    setNotes("");
+    router.refresh();
+  }
+
+  async function onDeleteTour(id: string) {
+    await fetch(`/api/tours/${id}`, { method: "DELETE" });
+    router.refresh();
+  }
+
+  // Elevation profile SVG math
+  const svgProfile = useMemo(() => {
+    if (!analysis || analysis.profile.length < 2) return null;
+    const pts = analysis.profile;
+    const maxDist = Math.max(1, pts[pts.length - 1].distM);
+    const minEle = Math.min(...pts.map((p) => p.eleM));
+    const maxEle = Math.max(...pts.map((p) => p.eleM));
+    const spanEle = Math.max(10, maxEle - minEle);
+    const W = 640;
+    const H = 120;
+    const segs = pts.slice(1).map((p, idx) => {
+      const a = pts[idx];
+      const x1 = (a.distM / maxDist) * W;
+      const y1 = H - 10 - ((a.eleM - minEle) / spanEle) * (H - 22);
+      const x2 = (p.distM / maxDist) * W;
+      const y2 = H - 10 - ((p.eleM - minEle) / spanEle) * (H - 22);
+      return { x1, y1, x2, y2, color: pitchColor(p.pitchDeg) };
+    });
+    return { W, H, minEle, maxEle, segs };
+  }, [analysis]);
+
+  return (
+    <div className="space-y-6">
+      {/* 3D Interactive Click-to-Draw Canvas */}
+      <div className="relative h-[68vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-[#4f8ad1] via-[#9bc8ec] to-[#eaf2fa] shadow-card">
+        <div ref={host} className={`absolute inset-0 ${drawMode ? "cursor-crosshair" : "cursor-grab"}`} />
+
+        {status !== "ready" && (
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-[#5d6678]">
+            {status === "loading" ? "Loading 3D terrain…" : "Couldn't load 3D terrain."}
+          </div>
+        )}
+
+        {/* Top-left planner instructions & Slope legend */}
+        <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1.5">
+          <div className="rounded-lg border border-white/10 bg-bg/80 px-3 py-1.5 text-xs text-ink backdrop-blur">
+            {drawMode ? "Click anywhere on the snow to drop waypoints · drag to orbit" : "Orbit mode · switch to Draw Route to click waypoints"}
+          </div>
+          {layer === "slope" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+              <span className="font-semibold text-ink">Slope °</span>
+              {[
+                { label: "27°", color: "#f6d55c" },
+                { label: "30°", color: "#f59e0b" },
+                { label: "35°", color: "#ef4444" },
+                { label: "40°", color: "#c026d3" },
+                { label: "45°+", color: "#6d28d9" },
+              ].map((b) => (
+                <span key={b.label} className="num flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 rounded-sm" style={{ background: b.color }} /> {b.label}
+                </span>
+              ))}
+            </div>
+          )}
+          {layer === "aspect" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+              <span className="font-semibold text-ink">Aspect</span>
+              {[
+                { label: "N (cold)", color: "#3b82f6" },
+                { label: "E (AM sun)", color: "#14b8a6" },
+                { label: "S (solar)", color: "#f97316" },
+                { label: "W (PM sun)", color: "#a855f7" },
+              ].map((b) => (
+                <span key={b.label} className="flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: b.color }} /> {b.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom HUD stack (Sun Scrubber sits cleanly above toolbar without overlap) */}
+        {status === "ready" && (
+          <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
+            {sunHour !== null && (
+              <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-white/15 bg-bg/85 px-3.5 py-2 text-xs shadow-xl backdrop-blur">
+                <Sun size={14} className="shrink-0 text-warn" aria-hidden />
+                <span className="num w-16 shrink-0 font-semibold text-ink">{formatSolarHour(sunHour)}</span>
+                <input
+                  type="range"
+                  min={7}
+                  max={18}
+                  step={0.25}
+                  value={sunHour}
+                  onChange={(e) => setSunHour(Number(e.target.value))}
+                  aria-label="Winter sun time of day"
+                  className="h-1.5 flex-1 accent-amber-400"
+                />
+                <button type="button" onClick={() => setSunHour(null)} className="text-[11px] text-ink-soft hover:text-ink">
+                  Reset
+                </button>
+              </div>
+            )}
+
+            <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDrawMode((v) => !v)}
+                  className={drawMode ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                >
+                  {drawMode ? "Drawing waypoints (ON)" : "Draw route"}
+                </button>
+                <button
+                  type="button"
+                  disabled={waypoints.length === 0}
+                  onClick={() => setWaypoints((prev) => prev.slice(0, -1))}
+                  className={GLASS_BTN}
+                >
+                  <Undo2 size={12} aria-hidden /> Undo ({waypoints.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={waypoints.length === 0}
+                  onClick={() => {
+                    setWaypoints([]);
+                    try {
+                      window.localStorage.removeItem(`gapr.tour.draft.${mountainKey}`);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className={GLASS_BTN}
+                >
+                  <Trash2 size={12} aria-hidden /> Clear
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur">
+                  {(
+                    [
+                      { id: "snow", label: "Snow", icon: Layers },
+                      { id: "slope", label: "Slope °", icon: Triangle },
+                      { id: "aspect", label: "Aspect", icon: Compass },
+                    ] as const
+                  ).map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setLayer(id)}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs ${layer === id ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                    >
+                      <Icon size={11} aria-hidden /> {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSunHour((h) => (h === null ? 10 : null))}
+                  className={sunHour !== null ? GLASS_BTN.replace("border-white/10", "border-amber-400/70").replace("text-ink", "text-amber-300") : GLASS_BTN}
+                >
+                  <Sun size={12} aria-hidden /> {sunHour !== null ? formatSolarHour(sunHour) : "Sun"}
+                </button>
+                <button type="button" onClick={() => api.current?.resetView()} className={GLASS_BTN}>
+                  Reset view
+                </button>
+                <button type="button" onClick={onCacheOffline} className={GLASS_BTN}>
+                  {offlineSaved ? <Check size={12} className="text-good" aria-hidden /> : <HardDriveDownload size={12} aria-hidden />}
+                  {offlineSaved ? "Cached offline" : "Cache offline"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Live Regional Avalanche Danger Rose + Route Cross-Check */}
+      {avalanche !== undefined && (
+        <AvalancheCard
+          bulletin={avalanche}
+          tourCheck={
+            analysis
+              ? { aspect: analysis.aspect, maxPitchDeg: analysis.maxPitchDeg, avyExposurePct: analysis.avyExposurePct }
+              : null
+          }
+        />
+      )}
+
+      {/* Live Offline Route Telemetry & Elevation/Slope Profile */}
+      <section className="card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionTitle right={analysis ? `${waypoints.length} waypoints · computed 100% client-side` : "Click 2+ points on the 3D snow"}>
+            Live Tour Telemetry &amp; Slope Profile
+          </SectionTitle>
+          <button type="button" disabled={!analysis} onClick={onDownloadGpx} className="btn-ghost text-xs">
+            <Download size={13} aria-hidden /> Export GPX
+          </button>
+        </div>
+
+        {analysis ? (
+          <>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              <div>
+                <div className="label">Distance</div>
+                <div className="num text-xl font-semibold">{miles(analysis.distanceM)} mi</div>
+              </div>
+              <div>
+                <div className="label">Climb (gain)</div>
+                <div className="num text-xl font-semibold text-uphill">+{feet(analysis.gainM)} ft</div>
+              </div>
+              <div>
+                <div className="label">Descent (drop)</div>
+                <div className="num text-xl font-semibold text-vert">-{feet(analysis.dropM)} ft</div>
+              </div>
+              <div>
+                <div className="label">Max / Avg pitch</div>
+                <div className="num text-xl font-semibold">
+                  {analysis.maxPitchDeg}° <span className="text-sm text-ink-soft">/ {analysis.avgPitchDeg}°</span>
+                </div>
+              </div>
+              <div>
+                <div className="label">Dominant aspect</div>
+                <div className="num text-xl font-semibold">{analysis.aspect}</div>
+              </div>
+              <div>
+                <div className="label">Avy terrain (27–45°)</div>
+                <div className={`num flex items-center gap-1 text-xl font-semibold ${analysis.avyExposurePct >= 0.35 ? "text-warn" : "text-good"}`}>
+                  {analysis.avyExposurePct >= 0.35 && <AlertTriangle size={15} aria-hidden />}
+                  {Math.round(analysis.avyExposurePct * 100)}%
+                </div>
+              </div>
+            </div>
+
+            {svgProfile && (
+              <div className="rounded-xl border border-line bg-raised p-3">
+                <svg viewBox={`0 0 ${svgProfile.W} ${svgProfile.H}`} className="h-28 w-full" role="img" aria-label="Tour elevation and slope profile">
+                  {svgProfile.segs.map((s, idx) => (
+                    <line key={idx} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.color} strokeWidth={3} strokeLinecap="round" />
+                  ))}
+                </svg>
+                <div className="num mt-1 flex justify-between text-[11px] text-ink-faint">
+                  <span>Min {feet(svgProfile.minEle)} ft</span>
+                  <span>Colored by real LiDAR pitch (green &lt;27°, yellow 27°, amber 30°, red 35°, purple 40°+)</span>
+                  <span>Max {feet(svgProfile.maxEle)} ft</span>
+                </div>
+              </div>
+            )}
+
+            {signedIn && (
+              <form onSubmit={onSaveTour} className="grid gap-3 border-t border-line pt-4 sm:grid-cols-4">
+                <input
+                  required
+                  value={tourName}
+                  onChange={(e) => setTourName(e.target.value)}
+                  placeholder="Tour name (e.g. Dawn Patrol Ridge)"
+                  maxLength={80}
+                  className="rounded-lg border border-line bg-raised px-3 py-2 text-sm sm:col-span-2"
+                />
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as "private" | "friends" | "public")}
+                  className="rounded-lg border border-line bg-raised px-3 py-2 text-sm"
+                >
+                  <option value="private">Private tour</option>
+                  <option value="friends">Crew only (friends)</option>
+                  <option value="public">Public guidebook</option>
+                </select>
+                <button type="submit" disabled={saving || !tourName.trim()} className="btn-primary justify-center text-sm">
+                  <Save size={14} aria-hidden /> {saving ? "Saving…" : "Save tour"}
+                </button>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional snowpack / cornice / exit beta…"
+                  maxLength={400}
+                  className="rounded-lg border border-line bg-raised px-3 py-2 text-sm sm:col-span-4"
+                />
+              </form>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-ink-soft">
+            Click two or more points directly on the 3D terrain above to trace a skin track or descent line. Elevation gain, pitch, avalanche terrain exposure, and GPX export compute locally — even offline.
+          </p>
+        )}
+        {error && <p className="text-sm text-bad">{error}</p>}
+      </section>
+
+      {/* Saved Tours */}
+      {savedTours.length > 0 && (
+        <section className="card space-y-3 p-5">
+          <SectionTitle right={`${savedTours.length} saved`}>Saved 3D Tour Plans</SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {savedTours.map((t) => (
+              <div key={t.id} className="card-raised flex flex-col justify-between gap-3 p-3.5 text-sm">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{t.name}</span>
+                    {t.visibility !== "public" && (
+                      <span className="chip text-[10px]">
+                        <Lock size={9} aria-hidden /> {t.visibility}
+                      </span>
+                    )}
+                  </div>
+                  <div className="num mt-1 flex flex-wrap gap-x-2.5 text-xs text-ink-soft">
+                    <span>{miles(t.distanceM)} mi</span>
+                    <span className="text-uphill">+{feet(t.gainM)} ft</span>
+                    <span className="text-vert">-{feet(t.dropM)} ft</span>
+                    <span>{t.maxPitchDeg}° max · {t.aspect}</span>
+                  </div>
+                  {t.notes && <p className="mt-1.5 text-xs text-ink-soft">{t.notes}</p>}
+                </div>
+                <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaypoints(t.waypoints);
+                      setTourName(t.name);
+                    }}
+                    className="font-medium text-accent hover:underline"
+                  >
+                    Load in 3D →
+                  </button>
+                  {t.isMine && (
+                    <button type="button" onClick={() => onDeleteTour(t.id)} className="text-ink-faint hover:text-bad">
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,10 +1,12 @@
-import { ArrowDownRight, Gauge, Mountain, Play, Route, Timer, TrendingUp, Armchair, Hash, Lock } from "lucide-react";
+import { ArrowDownRight, Gauge, Mountain, Play, Route, Timer, TrendingUp, Armchair, Hash, Lock, Wrench } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteCommentAction, deleteDay, setDayVisibilityAction } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { DayBreakdown } from "@/components/DayBreakdown";
 import { DayExplorer, type RunSocial } from "@/components/DayExplorer";
+import { DayGearPicker } from "@/components/DayGearPicker";
+import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -28,7 +30,14 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const view = await loadDay(id, await currentUser());
   if (!view) notFound();
-  const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, canComment } = view;
+  const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment } = view;
+  const gearOptions = isMine
+    ? await prisma.gearItem.findMany({
+        where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+        select: { id: true, name: true },
+      })
+    : [];
   const runSocial: RunSocial = Object.fromEntries(
     [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
   );
@@ -69,27 +78,38 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 <Lock size={11} aria-hidden /> {day.visibility === "friends" ? "Friends only" : "Only you"}
               </span>
             )}
+            {day.gear && (
+              <span className="chip">
+                <Wrench size={11} aria-hidden /> {day.gear.name}
+              </span>
+            )}
           </div>
           {isMine && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-              <Lock size={12} aria-hidden />
-              <span>Who sees this day</span>
-              <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Who sees this day">
-                {VISIBILITIES.map((v) => (
-                  <form key={v} action={setDayVisibilityAction.bind(null, day.id, v)}>
-                    <button aria-pressed={day.visibility === v} className={`rounded-md px-2.5 py-1 ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
-                      {VISIBILITY_LABEL[v]}
-                    </button>
-                  </form>
-                ))}
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-soft">
+              <div className="flex items-center gap-2">
+                <Lock size={12} aria-hidden />
+                <span>Who sees this day</span>
+                <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Who sees this day">
+                  {VISIBILITIES.map((v) => (
+                    <form key={v} action={setDayVisibilityAction.bind(null, day.id, v)}>
+                      <button aria-pressed={day.visibility === v} className={`rounded-md px-2.5 py-1 ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
+                        {VISIBILITY_LABEL[v]}
+                      </button>
+                    </form>
+                  ))}
+                </div>
               </div>
+              {gearOptions.length > 0 && <DayGearPicker dayId={day.id} currentGearId={day.gear?.id ?? null} options={gearOptions} />}
             </div>
           )}
         </div>
         {slug && (
-          <Link href={`/days/${day.id}/replay`} className="btn-primary">
-            <Play size={15} fill="currentColor" aria-hidden /> 3D replay
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
+            <Link href={`/days/${day.id}/replay`} className="btn-primary">
+              <Play size={15} fill="currentColor" aria-hidden /> 3D replay
+            </Link>
+          </div>
         )}
       </header>
 

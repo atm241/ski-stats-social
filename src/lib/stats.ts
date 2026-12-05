@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { type Completion, completion, runCatalog } from "./completion";
 import { prisma } from "./db";
 import { listMountains, loadMountain } from "./mountain/registry";
@@ -22,18 +23,23 @@ export type TrailScope = { seasonKey: string } & ({ userId: string } | { mountai
 
 const norm = (d: string | null) => (d === "novice" ? "easy" : d === "extreme" ? "freeride" : d);
 
-export async function trailStats(scope: TrailScope): Promise<TrailStats> {
+export async function trailStats(scope: TrailScope, visible?: Prisma.SkiDayWhereInput): Promise<TrailStats> {
   const who = "userId" in scope ? { userId: scope.userId } : { mountain: scope.mountain };
-  const where = { ...who, flagged: false, day: { seasonKey: scope.seasonKey } };
+  const dayWhere: Prisma.SkiDayWhereInput = visible ? { AND: [{ seasonKey: scope.seasonKey }, visible] } : { seasonKey: scope.seasonKey };
+  const where = { ...who, flagged: false, day: dayWhere };
   const [byTrail, byLift, mappedDays] = await Promise.all([
     prisma.run.groupBy({ by: ["mountain", "trail", "difficulty"], where, _count: { _all: true }, _sum: { verticalM: true } }),
     prisma.liftRide.groupBy({ by: ["mountain", "lift"], where, _count: { _all: true } }),
     prisma.skiDay.count({
       where: {
-        seasonKey: scope.seasonKey,
-        flagged: false,
-        ...("userId" in scope ? { userId: scope.userId } : {}),
-        OR: [{ runs: { some: who } }, { liftRides: { some: who } }],
+        AND: [
+          dayWhere,
+          {
+            flagged: false,
+            ...("userId" in scope ? { userId: scope.userId } : {}),
+            OR: [{ runs: { some: who } }, { liftRides: { some: who } }],
+          },
+        ],
       },
     }),
   ]);
@@ -59,8 +65,17 @@ export async function trailStats(scope: TrailScope): Promise<TrailStats> {
 }
 
 /** Runs skied of each 3D-mapped mountain, all seasons (or just `mountain`), best-completed first. */
-export async function mountainCompletions(userId: string, mountain?: string): Promise<({ slug: string; name: string } & Completion)[]> {
-  const rows = await prisma.runTrail.findMany({ where: { userId, flagged: false, ...(mountain ? { mountain } : {}) }, select: { mountain: true, trail: true }, distinct: ["mountain", "trail"] });
+export async function mountainCompletions(userId: string, mountain?: string, visible?: Prisma.SkiDayWhereInput): Promise<({ slug: string; name: string } & Completion)[]> {
+  const rows = await prisma.runTrail.findMany({
+    where: {
+      userId,
+      flagged: false,
+      ...(mountain ? { mountain } : {}),
+      ...(visible ? { run: { day: visible } } : {}),
+    },
+    select: { mountain: true, trail: true },
+    distinct: ["mountain", "trail"],
+  });
   const skied = new Map<string, string[]>();
   for (const r of rows) skied.set(r.mountain, [...(skied.get(r.mountain) ?? []), r.trail]);
   const known = new Set((await listMountains()).map((m) => m.slug));

@@ -3,6 +3,9 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 /** 256-bit random token for cookies and sign-in links. */
 export const newToken = () => randomBytes(32).toString("base64url");
 
+/** 96-bit unguessable code for revocable /s/<code> replay share links. */
+export const newShareCode = () => randomBytes(12).toString("base64url");
+
 /** Tokens are stored hashed so a database leak can't be replayed as sessions or links. */
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

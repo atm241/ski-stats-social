@@ -1,8 +1,9 @@
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft, Heart, Repeat2, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { Difficulty, DIFFICULTY_NAME, SectionTitle } from "@/components/ui";
+import { currentUser } from "@/lib/auth";
 import { mph, prettyDate } from "@/lib/format";
 import { listMountains } from "@/lib/mountain/registry";
 import { trailBoards } from "@/lib/runs";
@@ -14,14 +15,15 @@ export async function generateMetadata({ params }: Params) {
   return { title: `${decodeURIComponent(trail)} leaderboard` };
 }
 
-/** One trail's boards: fastest skiers down it, and the most-liked runs down it. */
+/** One trail's boards: Local Legends (most laps), most-liked runs, and private crew runs (friends-only). */
 export default async function TrailBoardPage({ params }: Params) {
   const { slug, trail: raw } = await params;
   const trail = decodeURIComponent(raw);
   const mountain = (await listMountains()).find((m) => m.slug === slug);
   if (!mountain) notFound();
-  const { fastest, liked, totalRuns, difficulty } = await trailBoards(slug, trail);
-  if (!totalRuns) notFound();
+  const me = await currentUser();
+  const { legends, liked, friends, totalRuns, difficulty } = await trailBoards(slug, trail, me);
+  if (!totalRuns && !friends.length) notFound();
 
   const rankClass = (i: number) => `num w-6 text-right ${i < 3 ? "text-accent" : "text-ink-faint"}`;
   return (
@@ -36,26 +38,28 @@ export default async function TrailBoardPage({ params }: Params) {
         </h1>
         <p className="num mt-1 text-sm text-ink-soft">
           {difficulty ? `${DIFFICULTY_NAME[difficulty] ?? difficulty} · ` : ""}
-          {totalRuns} {totalRuns === 1 ? "run" : "runs"} logged
+          {totalRuns} public {totalRuns === 1 ? "run" : "runs"} logged
         </p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section>
-          <SectionTitle right="top speed, best per skier">Fastest</SectionTitle>
+          <SectionTitle right="most laps down this trail">Local legends</SectionTitle>
           <ol className="card divide-y divide-line overflow-hidden">
-            {fastest.map((r, i) => (
-              <li key={r.id}>
+            {legends.map((r, i) => (
+              <li key={r.user.id}>
                 <Link href={`/days/${r.dayId}`} className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-raised">
                   <span className={rankClass(i)}>{i + 1}</span>
                   <Avatar user={r.user} size={26} />
                   <span className="min-w-0 flex-1 truncate">{r.user.displayName}</span>
-                  <span className="text-xs text-ink-faint">{prettyDate(r.day.localDate, { month: "short", day: "numeric" })}</span>
-                  <span className="num w-20 text-right font-medium">{mph(r.maxSpeedMps)} mph</span>
+                  <span className="text-xs text-ink-faint">{prettyDate(r.localDate, { month: "short", day: "numeric" })}</span>
+                  <span className="num flex w-16 items-center justify-end gap-1 font-medium text-accent">
+                    <Repeat2 size={12} aria-hidden /> {r.laps}
+                  </span>
                 </Link>
               </li>
             ))}
-            {!fastest.length && <li className="px-4 py-3 text-sm text-ink-soft">No clean runs with this as the main trail yet.</li>}
+            {!legends.length && <li className="px-4 py-3 text-sm text-ink-soft">No public laps down this trail yet.</li>}
           </ol>
         </section>
 
@@ -79,7 +83,44 @@ export default async function TrailBoardPage({ params }: Params) {
           </ol>
         </section>
       </div>
-      <p className="text-xs text-ink-faint">Speeds come from GPS and count only while on this trail, not the runout below it. Flagged days are left off.</p>
+
+      {me && (() => {
+        const myBest = friends.find((r) => r.user.id === me.id);
+        return (
+          <section>
+            <SectionTitle right="private to you & mutual friends">
+              <span className="inline-flex items-center gap-1.5">
+                <Users size={13} aria-hidden /> Your crew on {trail}
+              </span>
+            </SectionTitle>
+            <ol className="card divide-y divide-line overflow-hidden">
+              {friends.map((r, i) => (
+                <li key={r.runId} className="flex items-center gap-2 pr-3">
+                  <Link href={`/days/${r.dayId}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-raised">
+                    <span className={rankClass(i)}>{i + 1}</span>
+                    <Avatar user={r.user} size={26} />
+                    <span className="min-w-0 flex-1 truncate">{r.user.id === me.id ? "You" : r.user.displayName}</span>
+                    <span className="text-xs text-ink-faint">{prettyDate(r.localDate, { month: "short", day: "numeric" })}</span>
+                    <span className="num w-20 text-right font-medium">{mph(r.maxSpeedMps)} mph</span>
+                  </Link>
+                  {myBest && r.user.id !== me.id && (
+                    <Link
+                      href={`/days/${myBest.dayId}/replay?ghost=${r.runId}&seg=${myBest.segmentIndex}`}
+                      className="btn-ghost shrink-0 px-2.5! py-1! text-xs!"
+                      title={`Race ${r.user.displayName}'s ghost down ${trail} in 3D`}
+                    >
+                      <Swords size={12} aria-hidden /> Race 3D
+                    </Link>
+                  )}
+                </li>
+              ))}
+              {!friends.length && <li className="px-4 py-3 text-sm text-ink-soft">Neither you nor your friends have logged a run down {trail} yet.</li>}
+            </ol>
+          </section>
+        );
+      })()}
+
+      <p className="text-xs text-ink-faint">Public boards rank laps and likes on clean public days only—top speed stays private to you and your friends.</p>
     </div>
   );
 }

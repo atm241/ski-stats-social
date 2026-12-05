@@ -21,6 +21,8 @@ model User {
   avatar      String
   /// Avatar background, one of the palette keys in src/lib/avatars.ts.
   color       String
+  /// Optional JSON: SkierKit (full hex-color 3D ski/snowboard fit customization).
+  kit         String?
   /// Opted in to the public "Everyone" leaderboard. Off by default: friends see your stats either way.
   globalBoard Boolean  @default(false)
   /// Secret code in the user's invite link (/invite/<code>); opening it lets someone add them as a friend.
@@ -43,6 +45,19 @@ model User {
   liftRides   LiftRide[]
   runLikes    RunLike[]
   seasons     SeasonTotal[]
+  shareLinks  ShareLink[]
+  trips       Trip[]
+  gear        GearItem[]
+  pulses      ConditionPulse[]
+  lineCards   LineCard[]
+  crewHosted  CrewSession[]
+  crewPings   CrewPing[]
+  tourPlans   TourPlan[]
+  tripPolls        TripPoll[]
+  pollVotes        TripPollVote[]
+  challengesHosted Challenge[]
+  challengeJoins   ChallengeMember[]
+  storyPins        MountainStoryPin[]
 }
 
 /// Personal access token for the iPhone sync app (Bearer auth on /api/uploads). Only the hash is stored.
@@ -153,15 +168,330 @@ model SkiDay {
   track         String
   /// JSON: Segment[]
   segments      String
+  /// Optional JSON: MeasuredTrick[] from phone/watch IMU recorder (flips 3D park tricks from simulated -> measured)
+  tricks        String?
+  tripId        String?
+  trip          Trip?          @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  gearId        String?
+  gear          GearItem?      @relation(fields: [gearId], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now())
-  comments      Comment[]
-  runs          Run[]
-  liftRides     LiftRide[]
+  comments       Comment[]
+  runs           Run[]
+  liftRides      LiftRide[]
+  companionsFrom DayCompanion[] @relation("companionFrom")
+  companionsTo   DayCompanion[] @relation("companionTo")
+  shareLinks     ShareLink[]
 
   @@unique([userId, startedAt])
   @@index([seasonKey, flagged])
   @@index([userId, localDate])
   @@index([resortName, localDate])
+  @@index([resortName, seasonKey, flagged])
+  @@index([tripId])
+  @@index([gearId])
+}
+
+/// Multi-day ski trip chapter auto-clustered from consecutive ski days (<=1 rest day gap),
+/// editable by its owner, powering cumulative 3D conquest maps and shareable crew recaps.
+model Trip {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  startDate     String
+  endDate       String
+  primaryResort String?
+  notes         String?
+  visibility    String      @default("friends")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  days          SkiDay[]
+  shareLinks    ShareLink[]
+
+  @@index([userId, startDate])
+}
+
+/// A pair of skis or snowboard in a user's Digital Quiver, tracking wear since last wax/tune.
+model GearItem {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// "ski" | "snowboard" | "touring"
+  kind      String           @default("ski")
+  brand     String?
+  lengthCm  Int?
+  waistMm   Int?
+  din       Float?
+  bslMm     Int?
+  isDefault Boolean          @default(false)
+  retired   Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  days      SkiDay[]
+  logs      MaintenanceLog[]
+
+  @@index([userId])
+}
+
+/// A wax, edge, full tune, or summer storage-wax entry for a GearItem.
+model MaintenanceLog {
+  id        String   @id @default(cuid())
+  gearId    String
+  gear      GearItem @relation(fields: [gearId], references: [id], onDelete: Cascade)
+  /// "wax" | "edge" | "tune" | "storage_wax"
+  kind      String
+  /// YYYY-MM-DD
+  date      String
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([gearId, date])
+}
+
+/// Ephemeral 48-hour decaying ground-truth snow condition report pinned onto a 3D mountain.
+/// "verifiedOnSnow" is granted strictly when the author has a logged SkiDay at this mountain within 48h.
+model ConditionPulse {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain       String
+  zone           String
+  lat            Float
+  lon            Float
+  /// "powder" | "chalk" | "corn" | "windbuff" | "groomed" | "tracked" | "crust" | "sharky"
+  tag            String
+  snowDepthCm    Int?
+  notes          String?
+  /// "public" | "friends" | "private" (respects secret stashes)
+  visibility     String   @default("public")
+  verifiedOnSnow Boolean  @default(false)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([mountain, expiresAt])
+  @@index([userId])
+}
+
+/// 3D Freeride Line Card anchored to a mountain with LiDAR-extracted pitch, aspect, and drop-in beta.
+model LineCard {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain    String
+  name        String
+  trailRef    String?
+  lat         Float
+  lon         Float
+  maxPitchDeg Int
+  avgPitchDeg Int
+  verticalM   Int
+  aspect      String
+  /// "public" | "friends" | "private" (private / crew-only secret stashes)
+  visibility  String   @default("public")
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([mountain, visibility])
+  @@index([userId])
+}
+
+/// Ephemeral mutual-consent on-mountain Crew Radar session (auto-expires after ski day).
+model CrewSession {
+  id        String     @id @default(cuid())
+  code      String     @unique
+  hostId    String
+  host      User       @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  mountain  String
+  title     String
+  expiresAt DateTime
+  createdAt DateTime   @default(now())
+  pings     CrewPing[]
+
+  @@index([mountain, expiresAt])
+}
+
+/// Latest live location + semantic trail-% projection + 1-tap shout for one skier in a CrewSession.
+model CrewPing {
+  sessionId   String
+  session     CrewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lat         Float
+  lon         Float
+  eleM        Float       @default(0)
+  speedMps    Float       @default(0)
+  statusText  String
+  trailName   String?
+  progressPct Int?
+  etaMin      Int?
+  shout       String?
+  shoutAt     DateTime?
+  updatedAt   DateTime    @updatedAt
+
+  @@id([sessionId, userId])
+  @@index([sessionId, updatedAt])
+}
+
+/// 3D Backcountry / Resort Tour Plan created in the 3D Tour Planner, exportable to GPX and cached offline.
+model TourPlan {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain       String
+  name           String
+  notes          String?
+  /// "public" | "friends" | "private"
+  visibility     String   @default("private")
+  /// JSON: [lon, lat, eleM][]
+  waypoints      String
+  distanceM      Float
+  gainM          Float
+  dropM          Float
+  maxPitchDeg    Int
+  avgPitchDeg    Int
+  aspect         String
+  avyExposurePct Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([mountain, visibility])
+  @@index([userId])
+}
+
+/// Off-season / pre-trip Crew Resort Voting Poll (/trips/plan/[code]).
+model TripPoll {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  hostId      String
+  host        User             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  title       String
+  targetDates String?
+  /// "any" | "ikon" | "epic" | "indy"
+  passFilter  String           @default("any")
+  notes       String?
+  createdAt   DateTime         @default(now())
+  options     TripPollOption[]
+
+  @@index([hostId])
+}
+
+model TripPollOption {
+  id           String         @id @default(cuid())
+  pollId       String
+  poll         TripPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  mountainSlug String
+  mountainName String
+  votes        TripPollVote[]
+
+  @@unique([pollId, mountainSlug])
+  @@index([pollId])
+}
+
+model TripPollVote {
+  optionId  String
+  option    TripPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// +1 = vote for, -1 = veto/pass
+  score     Int
+  updatedAt DateTime       @updatedAt
+
+  @@id([optionId, userId])
+  @@index([userId])
+}
+
+/// Crew Season Challenge / Club Goal (/challenges/[code]).
+model Challenge {
+  id           String            @id @default(cuid())
+  code         String            @unique
+  creatorId    String
+  creator      User              @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  /// "vertical" (feet) | "days" | "runs" | "resorts" | "uphill" (feet)
+  metric       String            @default("vertical")
+  target       Int
+  seasonKey    String
+  /// Optional 3D mountain slug scope (null = all resorts)
+  mountainSlug String?
+  /// Optional YYYY-MM-DD start/end window inside the season
+  startDate    String?
+  endDate      String?
+  /// "public" | "friends"
+  visibility   String            @default("public")
+  createdAt    DateTime          @default(now())
+  members      ChallengeMember[]
+
+  @@index([seasonKey, visibility])
+  @@index([creatorId])
+}
+
+model ChallengeMember {
+  challengeId String
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+
+  @@id([challengeId, userId])
+  @@index([userId])
+}
+
+/// Persistent 3D Trail-Map Pin Story anchored directly to a coordinate on any 3D mountain.
+model MountainStoryPin {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain   String
+  title      String
+  body       String?
+  /// "powder" | "viewpoint" | "park" | "hazard" | "apres"
+  category   String   @default("viewpoint")
+  lat        Float
+  lon        Float
+  eleM       Int?
+  /// "public" | "friends" | "private"
+  visibility String   @default("public")
+  createdAt  DateTime @default(now())
+
+  @@index([mountain, visibility])
+  @@index([userId])
+}
+
+/// Precomputed "skied with" pair between two days at the same resort and date.
+/// Queried only for mutual friends whose companionDay passes visibility rules.
+model DayCompanion {
+  dayId           String
+  day             SkiDay @relation("companionFrom", fields: [dayId], references: [id], onDelete: Cascade)
+  companionDayId  String
+  companionDay    SkiDay @relation("companionTo", fields: [companionDayId], references: [id], onDelete: Cascade)
+  companionUserId String
+  lifts           Int
+  runs            Int
+  sharedS         Int
+
+  @@id([dayId, companionDayId])
+  @@index([dayId, companionUserId])
+  @@index([companionDayId])
+}
+
+/// Revocable unguessable link (/s/<code>) letting a skier share an interactive 3D replay
+/// (even for a friends-only day) without exposing it on public feeds or leaderboards.
+model ShareLink {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  dayId     String?
+  day       SkiDay?   @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  tripId    String?
+  trip      Trip?     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([ownerId])
+  @@index([dayId])
+  @@index([tripId])
 }
 
 /// A comment on someone's ski day.
@@ -254,10 +584,15 @@ model LiftRide {
   lift      String
   startedAt DateTime
   flagged   Boolean  @default(false)
+  /// Seconds spent waiting in line before boarding (run -> lift gap <= 20 min), null if unknown/break.
+  waitS     Int?
+  /// "holiday" | "weekend" | "midweek" (local date), for lift-wait forecasts.
+  dayType   String?
 
   @@unique([dayId, index])
   @@index([userId])
   @@index([mountain, lift])
+  @@index([mountain, lift, dayType])
 }
 
 /// Fixed-window request counters, shared by every server instance.

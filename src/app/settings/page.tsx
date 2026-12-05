@@ -1,14 +1,18 @@
-import { Mail, Upload as UploadIcon } from "lucide-react";
+import { Download, Mail, Sparkles, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
+import { CharacterDesigner } from "@/components/CharacterDesigner";
 import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inboundDomain } from "@/lib/inbound";
+import { userQuiver } from "@/lib/quiver";
+import { parseSkierKit } from "@/lib/skierKit";
 import { regenerateUploadAddress, setGlobalBoard, signOut } from "../actions";
 import { CopyButton } from "./CopyButton";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
 import { PrivacyForm } from "./PrivacyForm";
+import { QuiverPanel } from "./QuiverPanel";
 import { isVisibility } from "@/lib/visibility";
 import { safeNext } from "@/lib/nextPath";
 import { SyncTokens } from "./SyncTokens";
@@ -26,23 +30,41 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const me = await requireUser();
   const { welcome, next: rawNext } = await searchParams;
   const next = safeNext(rawNext);
-  const [uploads, tokens] = await Promise.all([
+  const [uploads, tokens, quiver, dayCount] = await Promise.all([
     prisma.upload.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" }, take: 25 }),
     prisma.apiToken.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" } }),
+    userQuiver(me.id),
+    prisma.skiDay.count({ where: { userId: me.id } }),
   ]);
   const address = me.uploadToken ? `${me.uploadToken}@${inboundDomain()}` : null;
+  const kit = parseSkierKit(me.kit);
 
   return (
     <div className="mx-auto max-w-4xl space-y-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{welcome ? "Welcome" : "Settings"}</h1>
-        {welcome && <p className="mt-1 text-ink-soft">Pick a username, then grab your upload address below.</p>}
+        <h1 className="text-3xl font-semibold tracking-tight">{welcome ? "Welcome to Gapr" : "Settings"}</h1>
+        {welcome && <p className="mt-1 text-ink-soft">Design your 3D ski/snowboard fit, pick a username, and grab your upload address below.</p>}
         {welcome && next && (
           <Link href={next} className="btn-primary mt-3">
             {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
           </Link>
         )}
       </div>
+
+      {welcome && (
+        <section id="fit">
+          <SectionTitle
+            right={
+              <Link href="/fit" className="inline-flex items-center gap-1 hover:text-ink">
+                <Sparkles size={12} aria-hidden /> Fullscreen studio →
+              </Link>
+            }
+          >
+            Design your 3D character fit
+          </SectionTitle>
+          <CharacterDesigner initialKit={kit} compact />
+        </section>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <section>
@@ -100,6 +122,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section id="privacy">
         <SectionTitle>Privacy</SectionTitle>
         <PrivacyForm defaultVisibility={isVisibility(me.defaultVisibility) ? me.defaultVisibility : "public"} hideTrackEnds={me.hideTrackEnds} />
+      </section>
+
+      {!welcome && (
+        <section id="fit">
+          <SectionTitle
+            right={
+              <Link href="/fit" className="inline-flex items-center gap-1 hover:text-ink">
+                <Sparkles size={12} aria-hidden /> Fullscreen studio →
+              </Link>
+            }
+          >
+            3D character &amp; ski fit
+          </SectionTitle>
+          <CharacterDesigner initialKit={kit} compact />
+        </section>
+      )}
+
+      <section id="quiver">
+        <SectionTitle right={`${quiver.filter((g) => !g.retired).length} active`}>Digital quiver</SectionTitle>
+        <QuiverPanel items={quiver} />
+      </section>
+
+      <section id="export">
+        <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Your data vault</SectionTitle>
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+          <div className="max-w-xl">
+            <div className="font-medium">Permanent 1-click GPX &amp; JSON export</div>
+            <p className="mt-1 text-ink-soft">
+              Your ski tracks belong to you forever. Download a single ZIP with every ski day as a standard GPX file alongside{" "}
+              <code className="text-xs text-ink">gapr-archive.json</code> (trips, quiver specs, maintenance logs, and stats) — free, with zero lock-in.
+            </p>
+          </div>
+          <a href="/api/me/export" download className="btn-primary shrink-0">
+            <Download size={14} aria-hidden /> Download archive (.zip)
+          </a>
+        </div>
       </section>
 
       <section>

@@ -19,22 +19,26 @@ export function rng(seed: number) {
   };
 }
 
-export const SNOW = new THREE.Color("#f4f4f1");
-/** exposed cliff rock (lidar-detected), darker than the pale rock used for merely steep faces */
-export const CLIFF_ROCK = new THREE.Color("#959aa2");
-export const CLIFF_ROCK_DARK = new THREE.Color("#7b8089");
-export const SNOW_SHADE = new THREE.Color("#e6e7e4");
-export const ROCK = new THREE.Color("#d9dbd9");
-export const EARTH_TOP = new THREE.Color("#d9c3a9");
-export const EARTH_BOTTOM = new THREE.Color("#a98d74");
-export const PINE_GREEN = new THREE.Color("#2f5f37");
-export const PINE_SNOW = new THREE.Color("#f6f6f3");
-export const TRUNK = new THREE.Color("#6b4a35");
-export const ASPEN_BARK = new THREE.Color("#eeebe3");
-export const ASPEN_SCAR = new THREE.Color("#4d4641");
-export const ASPEN_TWIGS = new THREE.Color("#d8cbc6");
-export const SCRUB = new THREE.Color("#a5735c");
-export const TREE_SNOW = new THREE.Color("#f7f7f4");
+export const SNOW = new THREE.Color("#fbfcfa");
+/** exposed cliff rock (lidar-detected), darker granitic slate contrasting against snow */
+export const CLIFF_ROCK = new THREE.Color("#5e6c80");
+export const CLIFF_ROCK_DARK = new THREE.Color("#3f4b5e");
+export const SNOW_SHADE = new THREE.Color("#c7dcf2");
+export const SNOW_AO = new THREE.Color("#9ab6db");
+export const SNOW_CREST = new THREE.Color("#fffdf7");
+export const ROCK = new THREE.Color("#8d9fb5");
+export const EARTH_TOP = new THREE.Color("#c9b094");
+export const EARTH_BOTTOM = new THREE.Color("#7f6a58");
+export const PINE_GREEN = new THREE.Color("#1d4f3b");
+export const PINE_SNOW = new THREE.Color("#f8fafc");
+export const TRUNK = new THREE.Color("#5e3f2d");
+export const ASPEN_BARK = new THREE.Color("#eeeae2");
+export const ASPEN_SCAR = new THREE.Color("#48423e");
+export const ASPEN_TWIGS = new THREE.Color("#cfc0ba");
+export const SCRUB = new THREE.Color("#9c6952");
+export const TREE_SNOW = new THREE.Color("#f8fafc");
+export const STATION_RED = new THREE.Color("#d8433b");
+export const STATION_ROOF = new THREE.Color("#273043");
 
 export type TreeKind = "pine" | "aspen" | "scrub";
 export type RockCellPlacement = { cell: ReturnType<typeof cliffIndex>["cells"][number]; jitter: number };
@@ -97,18 +101,17 @@ export function capColors(g: THREE.BufferGeometry, base: THREE.Color, cap: THREE
   return g;
 }
 
-/** Winter aspen: slender white trunk with dark knots, a bare twiggy crown in pale taupe dusted with snow. */
+/** Winter aspen: slender white trunk with dark knots, a bare twiggy crown dusted with snow (mobile-trimmed tris). */
 export function winterAspen(): THREE.BufferGeometry {
   const parts = [
-    capColors(new THREE.CylinderGeometry(0.9, 1.3, 18, 5, 12).translate(0, 9, 0), ASPEN_BARK, null, (y) =>
-      Math.floor(y / 1.5) % 3 === 1 && y > 2 ? ASPEN_SCAR : ASPEN_BARK,
+    capColors(new THREE.CylinderGeometry(0.9, 1.3, 18, 5, 4).translate(0, 9, 0), ASPEN_BARK, null, (y) =>
+      Math.floor(y / 4.5) % 2 === 1 && y > 3 ? ASPEN_SCAR : ASPEN_BARK,
     ),
   ];
   const blobs = [
-    { r: 3.6, at: [0, 18, 0] },
-    { r: 2.9, at: [1.9, 21.5, 0.8] },
-    { r: 2.6, at: [-1.8, 15.5, -1] },
-    { r: 2.2, at: [0.4, 24, -0.6] },
+    { r: 3.7, at: [0, 18.2, 0] },
+    { r: 2.9, at: [1.8, 21.8, 0.7] },
+    { r: 2.6, at: [-1.7, 16, -0.9] },
   ] as const;
   for (const { r, at } of blobs) parts.push(capColors(new THREE.IcosahedronGeometry(r, 0).scale(1, 1.35, 1).translate(at[0], at[1], at[2]), ASPEN_TWIGS, TREE_SNOW));
   const merged = mergeGeometries(parts);
@@ -116,17 +119,14 @@ export function winterAspen(): THREE.BufferGeometry {
   return merged;
 }
 
-/** Scrub oak / maple thicket: a low clump of bare brush, snow on top. */
+/** Scrub oak / maple thicket: compact clump of bare brush, snow on top (~70% fewer tris for mobile). */
 export function scrubThicket(): THREE.BufferGeometry {
   const blobs = [
-    { r: 2.8, at: [0, 2.2, 0] },
-    { r: 2.3, at: [2.6, 1.7, 0.8] },
-    { r: 2.1, at: [-2.2, 1.6, 1.2] },
-    { r: 1.9, at: [0.6, 1.5, -2.3] },
-    { r: 1.7, at: [-1.4, 1.3, -1.9] },
-    { r: 1.6, at: [2.4, 1.2, -1.5] },
+    { r: 3.1, at: [0, 2.2, 0] },
+    { r: 2.5, at: [2.4, 1.6, 0.9] },
+    { r: 2.3, at: [-2.1, 1.5, -1.1] },
   ] as const;
-  const parts = blobs.map(({ r, at }) => capColors(new THREE.DodecahedronGeometry(r, 0).scale(1, 0.8, 1).translate(at[0], at[1], at[2]), SCRUB, TREE_SNOW));
+  const parts = blobs.map(({ r, at }) => capColors(new THREE.IcosahedronGeometry(r, 0).scale(1.05, 0.78, 1.05).translate(at[0], at[1], at[2]), SCRUB, TREE_SNOW));
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   return merged;

@@ -2,7 +2,7 @@
   "cli": { "appVersionSource": "remote" },
   "build": {
     "development": { "developmentClient": true, "distribution": "internal", "ios": { "simulator": true } },
-    "preview": { "distribution": "internal" },
-    "production": { "env": { "APP_VARIANT": "production" }, "autoIncrement": true }
+    "preview": { "distribution": "internal", "env": { "EXPO_PUBLIC_API_URL": "https://gapr.tail365bd6.ts.net" } },
+    "production": { "env": { "APP_VARIANT": "production", "EXPO_PUBLIC_API_URL": "https://gapr.tail365bd6.ts.net" }, "autoIncrement": true }
   }
 }

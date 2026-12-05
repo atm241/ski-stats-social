@@ -1,33 +1,96 @@
 "use client";
 
-import { Check, Mountain, MapPin, Pause, RotateCw, Route, Sparkles, Triangle, type LucideIcon } from "lucide-react";
+import { Check, Clock, Compass, Layers, Mountain, MapPin, Pause, PlusCircle, RotateCw, Route, Sparkles, Sun, Triangle, X, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Difficulty } from "./ui";
 import * as THREE from "three";
+import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import type { LiftWaitSummary } from "@/lib/liftWaits";
+import { waitForHour } from "@/lib/liftWaits";
 import { mountainUrl } from "@/lib/mountain/source";
-import { buildMountainScene, DIFFICULTY } from "@/lib/mountain/buildScene";
-import { createStage } from "@/lib/mountain/stage";
+import { buildMountainScene, DIFFICULTY, type TerrainLayer } from "@/lib/mountain/buildScene";
+import { formatSolarHour } from "@/lib/mountain/solar";
+import { createStage, isMobileGpu, MOOD_LIST, MOODS, type MountainMood } from "@/lib/mountain/stage";
 import type { MountainData } from "@/lib/mountain/types";
+import { STORY_PIN_META, type StoryPinCategory } from "@/lib/storyPinsShared";
+
+export interface MountainPin {
+  id: string;
+  lat: number;
+  lon: number;
+  label: string;
+  sub?: string;
+  color: string;
+  kind: "pulse" | "line" | "crew" | "story";
+}
 
 type Hover = { x: number; y: number; title: string; sub: string } | null;
 const LANDMARK_ICON: Record<string, LucideIcon> = { cliff: Mountain, park: Sparkles, pipe: Sparkles, peak: Triangle };
-const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-sm text-ink backdrop-blur transition-colors hover:bg-bg/90";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-2.5 py-1.5 text-xs text-ink backdrop-blur transition-colors hover:bg-bg/90";
+const FT = 3.28084;
 
-/** `skiedRuns`: the signed-in skier's runs here, for the "My runs" overlay and hover ticks. */
-export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: string[] }) {
+/** `skiedRuns`: runs to highlight for the "My runs" / trip conquest overlay and hover ticks. */
+export function MountainViewer({
+  slug,
+  skiedRuns,
+  initialMine = false,
+  initialMood = "bluebird",
+  liftWaits,
+  pins,
+  canDropPin = false,
+}: {
+  slug: string;
+  skiedRuns?: string[];
+  initialMine?: boolean;
+  initialMood?: MountainMood;
+  liftWaits?: LiftWaitSummary[];
+  pins?: MountainPin[];
+  canDropPin?: boolean;
+}) {
+  const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [hover, setHover] = useState<Hover>(null);
   const [spin, setSpin] = useState(true);
   const [labels, setLabels] = useState(true);
   const [trails, setTrails] = useState(true);
-  const [mine, setMine] = useState(false);
+  const [mine, setMine] = useState(initialMine && !!skiedRuns?.length);
+  const [mood, setMood] = useState<MountainMood>(initialMood);
+  const [terrainLayer, setTerrainLayer] = useState<TerrainLayer>("snow");
+  const [sunHour, setSunHour] = useState<number | null>(null);
+  const initialMoodRef = useRef(initialMood);
+  const [showWaits, setShowWaits] = useState(false);
+  const [waitHour, setWaitHour] = useState<number | null>(null);
+  const [showPins, setShowPins] = useState(true);
+  const [dropPinMode, setDropPinMode] = useState(false);
+  const dropPinModeRef = useRef(false);
+  useEffect(() => {
+    dropPinModeRef.current = dropPinMode;
+  }, [dropPinMode]);
+  const [draftPin, setDraftPin] = useState<{ lat: number; lon: number; eleM: number } | null>(null);
+  const [pinTitle, setPinTitle] = useState("");
+  const [pinBody, setPinBody] = useState("");
+  const [pinCat, setPinCat] = useState<StoryPinCategory>("powder");
+  const [pinVis, setPinVis] = useState<"public" | "friends" | "private">("public");
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinErr, setPinErr] = useState<string | null>(null);
+  const [localPins, setLocalPins] = useState<MountainPin[]>([]);
+  const allPins = [...(pins ?? []), ...localPins];
+  const waitsRef = useRef(liftWaits ?? []);
+  useEffect(() => {
+    waitsRef.current = liftWaits ?? [];
+  }, [liftWaits]);
+  const pinsRef = useRef(pins ?? []);
+  useEffect(() => {
+    pinsRef.current = pins ?? [];
+  }, [pins]);
   const skied = useRef(new Set<string>());
   useEffect(() => {
     skied.current = new Set(skiedRuns ?? []);
   }, [skiedRuns]);
   const [landmarks, setLandmarks] = useState<{ name: string; kind: string }[]>([]);
-  const [lines, setLines] = useState<{ name: string; difficulty: string }[]>([]);
+  const [lines, setLines] = useState<{ name: string; difficulty: string; pitchDeg?: number; aspect?: string }[]>([]);
   const [lineNames, setLineNames] = useState(true);
   const [linesOpen, setLinesOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,6 +101,11 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
     setTrails: (v: boolean) => void;
     setMine: (v: boolean) => void;
     setLineNames: (v: boolean) => void;
+    setMood: (m: MountainMood) => void;
+    setTerrainLayer: (l: TerrainLayer) => void;
+    setSunHour: (h: number | null) => void;
+    setWaits: (show: boolean, hour: number | null) => void;
+    setPins: (items: MountainPin[], visible: boolean) => void;
     pickLine: (i: number) => void;
     resetView: () => void;
     baseView: () => void;
@@ -63,8 +131,9 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
       .catch(() => !disposed && setStatus("error"));
 
     function mount(el: HTMLDivElement, data: MountainData) {
-      const built = buildMountainScene(data);
-      const stage = createStage(el, built);
+      const mobile = isMobileGpu();
+      const built = buildMountainScene(data, { mobile, contours: true });
+      const stage = createStage(el, built, { mobile, mood: initialMoodRef.current });
       const { renderer, camera, controls, peakLabels: labelGroup } = stage;
       controls.autoRotate = true;
       controls.autoRotateSpeed = 0.35;
@@ -80,7 +149,14 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
       };
       controls.addEventListener("start", () => (flight = null));
       setLandmarks(built.landmarkViews.map(({ name, kind }) => ({ name, kind })));
-      setLines(built.lines.map(({ name, difficulty }) => ({ name, difficulty })));
+      setLines(
+        built.lines.map(({ name, difficulty, runIndex }) => ({
+          name,
+          difficulty,
+          pitchDeg: built.runStats[runIndex]?.maxPitchDeg,
+          aspect: built.runStats[runIndex]?.aspect,
+        })),
+      );
 
       // Picking a line: fly to it and keep it lit until another is picked
       const pickedMat = new THREE.MeshBasicMaterial({ color: "#5cc8ff", transparent: true, opacity: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5 });
@@ -137,8 +213,29 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
         setHover(null);
         setHighlight(-1);
       };
+      let downX = 0;
+      let downY = 0;
+      const onPointerDown = (e: PointerEvent) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (!dropPinModeRef.current) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+        const r = renderer.domElement.getBoundingClientRect();
+        pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        raycaster.setFromCamera(pointer, camera);
+        const hit = raycaster.intersectObject(built.surfaceMesh, false)[0];
+        if (!hit) return;
+        const [lon, lat] = built.terrain.toLonLat(hit.point.x, hit.point.z);
+        const eleM = Math.round(built.terrain.elevationAt(hit.point.x, hit.point.z));
+        setDraftPin({ lat: +lat.toFixed(6), lon: +lon.toFixed(6), eleM });
+        setPinErr(null);
+      };
       renderer.domElement.addEventListener("pointermove", onPointerMove);
       renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      renderer.domElement.addEventListener("pointerup", onPointerUp);
 
       const pick = (e: PointerEvent) => {
         const r = renderer.domElement.getBoundingClientRect();
@@ -155,7 +252,14 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
           if (run) {
             setHighlight(run.index);
             const d = DIFFICULTY[run.difficulty];
-            setHover({ ...at, title: run.name ?? "Unnamed run", sub: `${d.symbol} ${d.label}${run.name && skied.current.has(run.name) ? " · you've skied it" : ""}` });
+            const st = built.runStats[run.index];
+            const meta = [
+              `${d.symbol} ${d.label}`,
+              st?.maxPitchDeg ? `${st.maxPitchDeg}° max · ${st.aspect}` : null,
+              st?.verticalDropM ? `${Math.round(st.verticalDropM * FT).toLocaleString()} ft` : null,
+              run.name && skied.current.has(run.name) ? "skied" : null,
+            ].filter(Boolean);
+            setHover({ ...at, title: run.name ?? "Unnamed run", sub: meta.join(" · ") });
           }
         } else {
           setHighlight(-1);
@@ -177,11 +281,77 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
         }
       });
 
+      // 3D Lift-Wait badges floating over lift base stations
+      const waitGroup = new THREE.Group();
+      waitGroup.visible = false;
+      const waitBadges: { lift: string; div: HTMLDivElement; obj: CSS2DObject }[] = [];
+      for (const b of built.liftBases) {
+        const div = document.createElement("div");
+        div.className = "rounded-full border border-white/15 bg-[#090b10]/85 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-lg backdrop-blur";
+        const obj = new CSS2DObject(div);
+        obj.position.copy(b.position).add(new THREE.Vector3(0, 48, 0));
+        waitGroup.add(obj);
+        waitBadges.push({ lift: b.name, div, obj });
+      }
+      stage.scene.add(waitGroup);
+      const setWaits = (show: boolean, hour: number | null) => {
+        waitGroup.visible = show;
+        if (!show) return;
+        const byName = new Map(waitsRef.current.map((w) => [w.lift, w]));
+        for (const badge of waitBadges) {
+          const summary = byName.get(badge.lift);
+          const est = summary ? waitForHour(summary, hour, "all") : null;
+          badge.obj.visible = !!est;
+          if (!est) continue;
+          const mins = est.medianS < 60 ? "<1m" : `${Math.round(est.medianS / 60)}m`;
+          const color = est.medianS < 240 ? "#34d399" : est.medianS < 540 ? "#fbbf24" : "#f87171";
+          badge.div.textContent = `${badge.lift} · ${mins}`;
+          badge.div.style.color = color;
+        }
+      };
+
+      // 3D contextual pins (48h Snow Pulses, Freeride Line Cards, and live Crew Radar avatars)
+      const pinGroup = new THREE.Group();
+      stage.scene.add(pinGroup);
+      const setPins = (items: MountainPin[], visible: boolean) => {
+        while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
+        pinGroup.visible = visible && items.length > 0;
+        if (!pinGroup.visible) return;
+        const placed: { x: number; z: number }[] = [];
+        for (const p of items) {
+          const [rawX, rawZ] = built.terrain.toXZ(p.lon, p.lat);
+          // Stagger overlapping pins at the same bowl/peak so badges never collide
+          const overlapCount = placed.filter((o) => Math.hypot(o.x - rawX, o.z - rawZ) < 90).length;
+          const x = rawX + overlapCount * 38;
+          const z = rawZ + overlapCount * 22;
+          placed.push({ x, z });
+          const y = built.terrain.yAt(rawX, rawZ) + (p.kind === "crew" ? 44 : p.kind === "line" ? 56 : 34) + overlapCount * 28;
+          const div = document.createElement("div");
+          div.className =
+            p.kind === "crew"
+              ? "flex items-center gap-1.5 rounded-full border border-white/30 bg-[#090b10]/90 px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap shadow-xl backdrop-blur"
+              : "rounded-lg border border-white/15 bg-[#090b10]/85 px-2 py-0.5 text-[10px] font-medium text-[#e8edf5] whitespace-nowrap shadow-lg backdrop-blur";
+          const dot = document.createElement("span");
+          dot.style.cssText = `display:inline-block;width:7px;height:7px;border-radius:9999px;background:${p.color};margin-right:4px;`;
+          div.appendChild(dot);
+          div.appendChild(document.createTextNode(p.sub ? `${p.label} · ${p.sub}` : p.label));
+          const obj = new CSS2DObject(div);
+          obj.position.set(x, y, z);
+          pinGroup.add(obj);
+        }
+      };
+      setPins(pinsRef.current, true);
+
       api.current = {
         setSpin: (v) => (controls.autoRotate = v),
         setLabels: (v) => (labelGroup.visible = v),
         setTrails: (v) => built.runGroup.forEach((m) => (m.visible = v)),
         setLineNames: (v) => (stage.lineLabels.visible = v),
+        setMood: (m) => stage.setMood(m),
+        setTerrainLayer: (l) => built.setTerrainLayer(l),
+        setSunHour: (h) => stage.setSunHour(h),
+        setWaits,
+        setPins,
         pickLine,
         setMine: (v) => {
           const box = built.highlightRuns(v ? skied.current : null);
@@ -211,10 +381,16 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
       return () => {
         renderer.domElement.removeEventListener("pointermove", onPointerMove);
         renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+        renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+        renderer.domElement.removeEventListener("pointerup", onPointerUp);
         setHighlight(-1);
         highlightMat.dispose();
         pickLine(-1);
         pickedMat.dispose();
+        while (waitGroup.children.length) waitGroup.remove(waitGroup.children[0]);
+        stage.scene.remove(waitGroup);
+        while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
+        stage.scene.remove(pinGroup);
         stage.dispose();
         api.current = null;
       };
@@ -241,13 +417,143 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
   useEffect(() => {
     api.current?.setLineNames(lineNames);
   }, [lineNames, status]);
+  useEffect(() => {
+    if (sunHour === null) api.current?.setMood(mood);
+  }, [mood, sunHour, status]);
+  useEffect(() => {
+    api.current?.setTerrainLayer(terrainLayer);
+  }, [terrainLayer, status]);
+  useEffect(() => {
+    api.current?.setSunHour(sunHour);
+  }, [sunHour, status]);
+  useEffect(() => {
+    api.current?.setWaits(showWaits, waitHour);
+  }, [showWaits, waitHour, status]);
+  useEffect(() => {
+    api.current?.setPins(allPins, showPins);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pins, localPins, showPins, status]);
+
+  async function onSaveStoryPin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draftPin || !pinTitle.trim()) return;
+    setPinBusy(true);
+    setPinErr(null);
+    const res = await fetch(`/api/mountains/${slug}/pins`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: pinTitle.trim(),
+        body: pinBody.trim() || null,
+        category: pinCat,
+        visibility: pinVis,
+        lat: draftPin.lat,
+        lon: draftPin.lon,
+        eleM: draftPin.eleM,
+      }),
+    });
+    setPinBusy(false);
+    if (!res.ok) {
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      setPinErr(d.error ?? "Couldn't drop pin.");
+      return;
+    }
+    const { pin } = (await res.json()) as { pin: { id: string; title: string; category: StoryPinCategory; lat: number; lon: number } };
+    setLocalPins((prev) => [
+      ...prev,
+      {
+        id: `s-${pin.id}`,
+        lat: pin.lat,
+        lon: pin.lon,
+        label: pin.title,
+        sub: STORY_PIN_META[pin.category].label,
+        color: STORY_PIN_META[pin.category].color,
+        kind: "story",
+      },
+    ]);
+    setShowPins(true);
+    setDraftPin(null);
+    setDropPinMode(false);
+    setPinTitle("");
+    setPinBody("");
+    router.refresh();
+  }
 
   const q = query.trim().toLowerCase();
   const shownLines = lines.map((l, i) => ({ ...l, i })).filter((l) => !q || l.name.toLowerCase().includes(q));
 
   return (
-    <div className="relative h-[72vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#e7eaed] shadow-card">
-      <div ref={host} className="absolute inset-0" />
+    <div className="relative h-[72vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-[#4f8ad1] via-[#9bc8ec] to-[#eaf2fa] shadow-card">
+      <div ref={host} className={`absolute inset-0 ${dropPinMode ? "cursor-crosshair" : ""}`} />
+
+      {dropPinMode && !draftPin && (
+        <div className="pointer-events-none absolute top-14 left-1/2 z-20 -translate-x-1/2 rounded-full border border-accent/50 bg-bg/90 px-4 py-1.5 text-xs font-medium text-accent shadow-xl backdrop-blur">
+          Click anywhere on the 3D snow to drop a Story Pin
+        </div>
+      )}
+
+      {draftPin && (
+        <form
+          onSubmit={onSaveStoryPin}
+          className="absolute top-14 left-1/2 z-30 w-[min(92vw,360px)] -translate-x-1/2 space-y-3 rounded-xl border border-white/15 bg-bg/95 p-4 text-xs shadow-2xl backdrop-blur"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-ink">
+              Drop 3D Story Pin · {Math.round(draftPin.eleM * FT).toLocaleString()} ft
+            </span>
+            <button type="button" onClick={() => setDraftPin(null)} className="text-ink-faint hover:text-ink" aria-label="Cancel pin">
+              <X size={14} aria-hidden />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {(Object.keys(STORY_PIN_META) as StoryPinCategory[]).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setPinCat(cat)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${
+                  pinCat === cat ? "border-accent/60 bg-accent/15 text-ink" : "border-white/10 bg-white/5 text-ink-soft hover:text-ink"
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full" style={{ background: STORY_PIN_META[cat].color }} />
+                {STORY_PIN_META[cat].label}
+              </button>
+            ))}
+          </div>
+          <input
+            required
+            autoFocus
+            value={pinTitle}
+            onChange={(e) => setPinTitle(e.target.value)}
+            placeholder="Pin title (e.g. Jupiter Sunrise Bench)"
+            maxLength={70}
+            className="w-full rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink"
+          />
+          <textarea
+            rows={2}
+            value={pinBody}
+            onChange={(e) => setPinBody(e.target.value)}
+            placeholder={STORY_PIN_META[pinCat].hint}
+            maxLength={260}
+            className="w-full rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <select
+              value={pinVis}
+              onChange={(e) => setPinVis(e.target.value as "public" | "friends" | "private")}
+              className="rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink"
+            >
+              <option value="public">Public</option>
+              <option value="friends">Crew only</option>
+              <option value="private">Private stash</option>
+            </select>
+            <button type="submit" disabled={pinBusy || !pinTitle.trim()} className="btn-primary px-3! py-1! text-xs!">
+              {pinBusy ? "Saving…" : "Drop pin"}
+            </button>
+          </div>
+          {pinErr && <p className="text-bad">{pinErr}</p>}
+        </form>
+      )}
 
       {status !== "ready" && (
         <div className="absolute inset-0 flex items-center justify-center text-ink-soft">
@@ -269,16 +575,49 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
         </div>
       )}
 
-      <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
-        {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
-          <span key={k} className="flex items-center gap-1.5">
-            <Difficulty level={k} size={9} />
-            {DIFFICULTY[k].label}
+      <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1.5">
+        <div className="flex flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
+          {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
+            <span key={k} className="flex items-center gap-1.5">
+              <Difficulty level={k} size={9} />
+              {DIFFICULTY[k].label}
+            </span>
+          ))}
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rounded-sm bg-[#d8433b]" aria-hidden /> Lifts
           </span>
-        ))}
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-[#d8433b]" aria-hidden /> Lifts
-        </span>
+        </div>
+        {terrainLayer === "slope" && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <span className="font-semibold text-ink">Slope °</span>
+            {[
+              { label: "27°", color: "#f6d55c" },
+              { label: "30°", color: "#f59e0b" },
+              { label: "35°", color: "#ef4444" },
+              { label: "40°", color: "#c026d3" },
+              { label: "45°+", color: "#6d28d9" },
+            ].map((b) => (
+              <span key={b.label} className="num flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-sm" style={{ background: b.color }} /> {b.label}
+              </span>
+            ))}
+          </div>
+        )}
+        {terrainLayer === "aspect" && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <span className="font-semibold text-ink">Aspect</span>
+            {[
+              { label: "N (cold)", color: "#3b82f6" },
+              { label: "E (AM sun)", color: "#14b8a6" },
+              { label: "S (solar)", color: "#f97316" },
+              { label: "W (PM sun)", color: "#a855f7" },
+            ].map((b) => (
+              <span key={b.label} className="flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: b.color }} /> {b.label}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {status === "ready" && landmarks.length > 0 && (
@@ -320,7 +659,9 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
                 >
                   <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                  <span className="shrink-0 text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.label}</span>
+                  <span className="num shrink-0 text-[11px] text-ink-faint">
+                    {l.pitchDeg ? `${l.pitchDeg}° ${l.aspect}` : DIFFICULTY[l.difficulty]?.label}
+                  </span>
                 </button>
               </li>
             ))}
@@ -331,35 +672,158 @@ export function MountainViewer({ slug, skiedRuns }: { slug: string; skiedRuns?: 
       )}
 
       {status === "ready" && (
-        <div className="absolute right-3 bottom-3 flex flex-wrap justify-end gap-1.5">
-          {lines.length > 0 && (
-            <button type="button" onClick={() => setLinesOpen((v) => !v)} className={linesOpen ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={linesOpen}>
-              <Route size={13} aria-hidden /> Lines
-            </button>
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
+          {sunHour !== null && (
+            <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-white/15 bg-bg/85 px-3.5 py-2 text-xs shadow-xl backdrop-blur">
+              <Sun size={14} className="shrink-0 text-warn" aria-hidden />
+              <span className="num w-16 shrink-0 font-semibold text-ink">{formatSolarHour(sunHour)}</span>
+              <input
+                type="range"
+                min={7}
+                max={18}
+                step={0.25}
+                value={sunHour}
+                onChange={(e) => setSunHour(Number(e.target.value))}
+                aria-label="Winter sun time of day"
+                className="h-1.5 flex-1 accent-amber-400"
+              />
+              <button type="button" onClick={() => setSunHour(null)} className="text-[11px] text-ink-soft hover:text-ink">
+                Reset
+              </button>
+            </div>
           )}
-          <button type="button" onClick={() => setSpin((v) => !v)} className={GLASS_BTN} aria-pressed={spin}>
-            {spin ? <Pause size={13} aria-hidden /> : <RotateCw size={13} aria-hidden />} Spin
-          </button>
-          {!!skiedRuns?.length && (
-            <button type="button" onClick={() => setMine((v) => !v)} className={mine ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={mine}>
-              <Check size={13} aria-hidden /> My runs
-            </button>
-          )}
-          <button type="button" onClick={() => setTrails((v) => !v)} className={GLASS_BTN} aria-pressed={trails}>
-            {trails ? "Hide trails" : "Show trails"}
-          </button>
-          <button type="button" onClick={() => setLabels((v) => !v)} className={GLASS_BTN} aria-pressed={labels}>
-            {labels ? "Hide peaks" : "Show peaks"}
-          </button>
-          <button type="button" onClick={() => api.current?.baseView()} className={GLASS_BTN}>
-            Lift base view
-          </button>
-          <button type="button" onClick={() => api.current?.resetView()} className={GLASS_BTN}>
-            Whole resort
-          </button>
+
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <p className="hidden rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur 2xl:block">
+              Drag to orbit · scroll to zoom · hover a run
+            </p>
+            <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5">
+              {/* X-Ray Terrain Studio: Snow / Slope° / Aspect */}
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Terrain layer">
+                {(
+                  [
+                    { id: "snow", label: "Snow", icon: Layers },
+                    { id: "slope", label: "Slope °", icon: Triangle },
+                    { id: "aspect", label: "Aspect", icon: Compass },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTerrainLayer(id)}
+                    aria-pressed={terrainLayer === id}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${terrainLayer === id ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    <Icon size={12} aria-hidden />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSunHour((h) => (h === null ? 10.5 : null))}
+                className={sunHour !== null ? GLASS_BTN.replace("border-white/10", "border-amber-400/70").replace("text-ink", "text-amber-300") : GLASS_BTN}
+                aria-pressed={sunHour !== null}
+              >
+                <Sun size={13} aria-hidden /> {sunHour !== null ? formatSolarHour(sunHour) : "Sun"}
+              </button>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Lighting mood">
+                {MOOD_LIST.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setSunHour(null);
+                      setMood(m);
+                    }}
+                    aria-pressed={sunHour === null && mood === m}
+                    title={MOODS[m].label}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors ${sunHour === null && mood === m ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    <span className="h-2 w-2 rounded-full" style={{ background: MOODS[m].swatch }} aria-hidden />
+                    <span className="hidden lg:inline">{MOODS[m].label}</span>
+                  </button>
+                ))}
+              </div>
+              {canDropPin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDropPinMode((v) => !v);
+                    setDraftPin(null);
+                  }}
+                  className={dropPinMode ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                  aria-pressed={dropPinMode}
+                >
+                  <PlusCircle size={13} aria-hidden /> {dropPinMode ? "Dropping pin…" : "Drop 3D pin"}
+                </button>
+              )}
+              {!!allPins.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowPins((v) => !v)}
+                  className={showPins ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                  aria-pressed={showPins}
+                >
+                  <MapPin size={13} aria-hidden /> Pins ({allPins.length})
+                </button>
+              )}
+              {!!liftWaits?.length && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowWaits((v) => !v)}
+                    className={showWaits ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                    aria-pressed={showWaits}
+                  >
+                    <Clock size={13} aria-hidden /> Lift waits
+                  </button>
+                  {showWaits && (
+                    <select
+                      value={waitHour ?? ""}
+                      onChange={(e) => setWaitHour(e.target.value ? Number(e.target.value) : null)}
+                      aria-label="Lift wait hour"
+                      className="rounded-lg border border-white/10 bg-bg/85 px-2.5 py-1.5 text-xs text-ink backdrop-blur"
+                    >
+                      <option value="">All day</option>
+                      {[9, 10, 11, 12, 13, 14, 15].map((h) => (
+                        <option key={h} value={h}>
+                          {h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
+              )}
+              {lines.length > 0 && (
+                <button type="button" onClick={() => setLinesOpen((v) => !v)} className={linesOpen ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={linesOpen}>
+                  <Route size={13} aria-hidden /> Lines
+                </button>
+              )}
+              <button type="button" onClick={() => setSpin((v) => !v)} className={GLASS_BTN} aria-pressed={spin}>
+                {spin ? <Pause size={13} aria-hidden /> : <RotateCw size={13} aria-hidden />} Spin
+              </button>
+              {!!skiedRuns?.length && (
+                <button type="button" onClick={() => setMine((v) => !v)} className={mine ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={mine}>
+                  <Check size={13} aria-hidden /> My runs
+                </button>
+              )}
+              <button type="button" onClick={() => setTrails((v) => !v)} className={GLASS_BTN} aria-pressed={trails}>
+                {trails ? "Hide trails" : "Show trails"}
+              </button>
+              <button type="button" onClick={() => setLabels((v) => !v)} className={GLASS_BTN} aria-pressed={labels}>
+                {labels ? "Hide peaks" : "Show peaks"}
+              </button>
+              <button type="button" onClick={() => api.current?.baseView()} className={GLASS_BTN}>
+                Lift base
+              </button>
+              <button type="button" onClick={() => api.current?.resetView()} className={GLASS_BTN}>
+                Whole resort
+              </button>
+            </div>
+          </div>
         </div>
       )}
-      <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded-lg border border-white/10 bg-bg/75 px-3 py-1 text-xs text-ink-soft backdrop-blur sm:block">Drag to orbit · scroll to zoom · hover a run</p>
     </div>
   );
 }

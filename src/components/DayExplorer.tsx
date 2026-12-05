@@ -79,6 +79,7 @@ export function DayExplorer({ track, segments, labels, timeZone, runs }: { track
   const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [metric, setMetric] = useState<"ele" | "speed">("ele");
+  const [mapStyle, setMapStyle] = useState<"satellite" | "topo" | "minimal">("satellite");
   const toggle = (seg: number) => setSelected((cur) => (cur === seg ? null : seg));
   const fmtTime = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
 
@@ -91,15 +92,36 @@ export function DayExplorer({ track, segments, labels, timeZone, runs }: { track
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <figure className="card self-start overflow-hidden">
-          <figcaption className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
             <span className="min-w-0 truncate text-[15px] font-semibold tracking-tight">{sel ? (labels[selected!]?.names.join(" → ") ?? KIND_LABEL[sel.kind]) : "Your lines"}</span>
-            {sel && (
-              <button type="button" onClick={() => setSelected(null)} className="shrink-0 text-xs whitespace-nowrap text-ink-soft hover:text-ink">
-                Show whole day
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {sel && (
+                <button type="button" onClick={() => setSelected(null)} className="shrink-0 text-xs whitespace-nowrap text-accent hover:underline">
+                  Whole day
+                </button>
+              )}
+              <div className="inline-flex rounded-lg border border-line bg-raised p-0.5 text-[11px] font-medium" role="group" aria-label="2D map basemap">
+                {(
+                  [
+                    { id: "satellite", label: "Satellite" },
+                    { id: "topo", label: "Topo" },
+                    { id: "minimal", label: "Grid" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMapStyle(m.id)}
+                    aria-pressed={mapStyle === m.id}
+                    className={`rounded-md px-2 py-0.5 transition-colors ${mapStyle === m.id ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </figcaption>
-          <TrackMap pts={pts} selected={selected} hp={hp} onPick={toggle} />
+          <TrackMap pts={pts} selected={selected} hp={hp} onPick={toggle} mapStyle={mapStyle} />
         </figure>
 
         <section className="card flex max-h-[560px] flex-col overflow-hidden">
@@ -370,27 +392,102 @@ function Profile({
   );
 }
 
-// ---------------------------------------------------------------- map
+// ---------------------------------------------------------------- map (Web Mercator 2D aerial basemap + GPS overlay)
 
-function TrackMap({ pts, selected, hp, onPick }: { pts: Pt[]; selected: number | null; hp: Pt | null; onPick: (seg: number) => void }) {
+const TILE_PX = 256;
+
+function lonToWorldX(lon: number, zoom: number): number {
+  return ((lon + 180) / 360) * TILE_PX * 2 ** zoom;
+}
+
+function latToWorldY(lat: number, zoom: number): number {
+  const rad = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+  return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * TILE_PX * 2 ** zoom;
+}
+
+function tileUrl(style: "satellite" | "topo", z: number, x: number, y: number): string {
+  return style === "satellite"
+    ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+    : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
+}
+
+function TrackMap({
+  pts,
+  selected,
+  hp,
+  onPick,
+  mapStyle,
+}: {
+  pts: Pt[];
+  selected: number | null;
+  hp: Pt | null;
+  onPick: (seg: number) => void;
+  mapStyle: "satellite" | "topo" | "minimal";
+}) {
   const S = 420;
   const view = useMemo(() => {
     const focus = selected != null ? pts.filter((p) => p.seg === selected) : pts;
-    const lats = focus.map((p) => p.lat);
-    const lons = focus.map((p) => p.lon);
-    const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-    const kx = Math.cos((midLat * Math.PI) / 180);
-    const minX = Math.min(...lons) * kx;
-    const maxX = Math.max(...lons) * kx;
-    const minY = Math.min(...lats);
-    const maxY = Math.max(...lats);
-    const pad = 28;
-    const span = Math.max(maxX - minX, maxY - minY, selected != null ? 0.004 : 1e-6);
-    const scale = (S - 2 * pad) / span;
-    const ox = (S - (maxX - minX) * scale) / 2;
-    const oy = (S - (maxY - minY) * scale) / 2;
-    return { px: (p: Pt) => ox + (p.lon * kx - minX) * scale, py: (p: Pt) => S - (oy + (p.lat - minY) * scale) };
-  }, [pts, selected]);
+    const minLat = Math.min(...focus.map((p) => p.lat));
+    const maxLat = Math.max(...focus.map((p) => p.lat));
+    const minLon = Math.min(...focus.map((p) => p.lon));
+    const maxLon = Math.max(...focus.map((p) => p.lon));
+    const pad = 34;
+
+    // Pick highest Web Mercator integer zoom (11..16) where the focused bbox fits cleanly inside S - 2*pad
+    let zoom = 13;
+    for (let z = 16; z >= 10; z--) {
+      const spanX = lonToWorldX(maxLon, z) - lonToWorldX(minLon, z);
+      const spanY = latToWorldY(minLat, z) - latToWorldY(maxLat, z);
+      if (Math.max(spanX, spanY) <= S - pad * 2) {
+        zoom = z;
+        break;
+      }
+      zoom = z;
+    }
+
+    const wxMin = lonToWorldX(minLon, zoom);
+    const wxMax = lonToWorldX(maxLon, zoom);
+    const wyMin = latToWorldY(maxLat, zoom);
+    const wyMax = latToWorldY(minLat, zoom);
+    const span = Math.max(wxMax - wxMin, wyMax - wyMin, selected != null ? 140 : 40);
+    const fitScale = (S - pad * 2) / span;
+    // Slight clamp so satellite/topo tiles stay crisp (0.65x..1.85x native tile pixels)
+    const scale = mapStyle === "minimal" ? fitScale : Math.min(1.85, Math.max(0.55, fitScale));
+    const cx = (wxMin + wxMax) / 2;
+    const cy = (wyMin + wyMax) / 2;
+
+    const px = (p: Pt) => S / 2 + (lonToWorldX(p.lon, zoom) - cx) * scale;
+    const py = (p: Pt) => S / 2 + (latToWorldY(p.lat, zoom) - cy) * scale;
+
+    // Compute visible XYZ tiles covering [0..S, 0..S]
+    const tiles: { key: string; x: number; y: number; tx: number; ty: number; size: number }[] = [];
+    if (mapStyle !== "minimal") {
+      const worldLeft = cx - S / 2 / scale;
+      const worldRight = cx + S / 2 / scale;
+      const worldTop = cy - S / 2 / scale;
+      const worldBottom = cy + S / 2 / scale;
+      const n = 2 ** zoom;
+      const tx0 = Math.max(0, Math.floor(worldLeft / TILE_PX));
+      const tx1 = Math.min(n - 1, Math.floor(worldRight / TILE_PX));
+      const ty0 = Math.max(0, Math.floor(worldTop / TILE_PX));
+      const ty1 = Math.min(n - 1, Math.floor(worldBottom / TILE_PX));
+      const tileSize = TILE_PX * scale;
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          tiles.push({
+            key: `${zoom}-${tx}-${ty}`,
+            tx,
+            ty,
+            x: S / 2 + (tx * TILE_PX - cx) * scale,
+            y: S / 2 + (ty * TILE_PX - cy) * scale,
+            size: tileSize + 0.6, // sub-pixel bleed prevents hairline seams
+          });
+        }
+      }
+    }
+
+    return { px, py, zoom, tiles };
+  }, [pts, selected, mapStyle]);
 
   const pieces: { kind: Kind; seg: number; pts: Pt[] }[] = [];
   pts.forEach((p, i) => {
@@ -399,38 +496,79 @@ function TrackMap({ pts, selected, hp, onPick }: { pts: Pt[]; selected: number |
     else pieces.push({ kind: p.kind, seg: p.seg, pts: i ? [pts[i - 1], p] : [p] });
   });
   const line = (ps: Pt[]) => ps.map((p) => `${view.px(p).toFixed(1)},${view.py(p).toFixed(1)}`).join(" ");
+  const hasBasemap = mapStyle !== "minimal";
 
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="block aspect-square w-full bg-[radial-gradient(circle_at_30%_20%,#141a24,#0c1016)]" role="img" aria-label="Map of the day's tracks">
-      <defs>
-        <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
-          <path d="M28 0H0V28" fill="none" stroke="#ffffff" strokeOpacity="0.035" />
-        </pattern>
-      </defs>
-      <rect width={S} height={S} fill="url(#grid)" />
-      {pieces
-        .filter((pc) => pc.kind !== "idle")
-        .map((pc, i) => {
-          const on = selected == null || pc.seg === selected;
-          return (
-            <polyline
-              key={i}
-              points={line(pc.pts)}
-              fill="none"
-              stroke={COLOR[pc.kind]}
-              strokeWidth={on && selected != null ? 3.5 : pc.kind === "run" ? 2.2 : 1.4}
-              strokeDasharray={DASH[pc.kind]}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              opacity={on ? (pc.kind === "run" ? 0.95 : 0.7) : 0.12}
-              className={pc.kind === "run" ? "cursor-pointer" : undefined}
-              onClick={pc.kind === "run" ? () => onPick(pc.seg) : undefined}
-            />
-          );
-        })}
-      <circle cx={view.px(pts[0])} cy={view.py(pts[0])} r="4.5" fill="var(--color-good)" stroke="var(--color-bg)" strokeWidth="2" />
-      {hp && <circle cx={view.px(hp)} cy={view.py(hp)} r="5.5" fill="var(--color-speed)" stroke="var(--color-bg)" strokeWidth="2" />}
-    </svg>
+    <div className="relative">
+      <svg viewBox={`0 0 ${S} ${S}`} className="block aspect-square w-full bg-[radial-gradient(circle_at_30%_20%,#141a24,#0c1016)]" role="img" aria-label="2D top-down map of the day's tracks">
+        <defs>
+          <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <path d="M28 0H0V28" fill="none" stroke="#ffffff" strokeOpacity="0.035" />
+          </pattern>
+        </defs>
+        {hasBasemap ? (
+          <g>
+            {view.tiles.map((t) => (
+              <image
+                key={t.key}
+                href={tileUrl(mapStyle, view.zoom, t.tx, t.ty)}
+                x={t.x}
+                y={t.y}
+                width={t.size}
+                height={t.size}
+                preserveAspectRatio="none"
+              />
+            ))}
+            {/* Subtle dark vignette/dimming so glowing ski lines pop sharply over bright snow */}
+            <rect width={S} height={S} fill="#090b10" fillOpacity={mapStyle === "topo" ? 0.22 : 0.18} />
+          </g>
+        ) : (
+          <rect width={S} height={S} fill="url(#grid)" />
+        )}
+        {pieces
+          .filter((pc) => pc.kind !== "idle")
+          .map((pc, i) => {
+            const on = selected == null || pc.seg === selected;
+            const sw = on && selected != null ? 3.8 : pc.kind === "run" ? 2.5 : 1.6;
+            const d = line(pc.pts);
+            return (
+              <g key={i}>
+                {hasBasemap && on && (
+                  <polyline
+                    points={d}
+                    fill="none"
+                    stroke="#090b10"
+                    strokeWidth={sw + 2.4}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    opacity={0.7}
+                    pointerEvents="none"
+                  />
+                )}
+                <polyline
+                  points={d}
+                  fill="none"
+                  stroke={COLOR[pc.kind]}
+                  strokeWidth={sw}
+                  strokeDasharray={DASH[pc.kind]}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  opacity={on ? (pc.kind === "run" ? 0.98 : 0.82) : 0.16}
+                  className={pc.kind === "run" ? "cursor-pointer" : undefined}
+                  onClick={pc.kind === "run" ? () => onPick(pc.seg) : undefined}
+                />
+              </g>
+            );
+          })}
+        <circle cx={view.px(pts[0])} cy={view.py(pts[0])} r="5" fill="var(--color-good)" stroke="var(--color-bg)" strokeWidth="2" />
+        {hp && <circle cx={view.px(hp)} cy={view.py(hp)} r="6" fill="var(--color-speed)" stroke="var(--color-bg)" strokeWidth="2" />}
+      </svg>
+      {hasBasemap && (
+        <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-bg/75 px-1.5 py-0.5 text-[9px] text-ink-soft backdrop-blur">
+          © Esri {mapStyle === "satellite" ? "World Imagery" : "World Topo"}
+        </span>
+      )}
+    </div>
   );
 }
 

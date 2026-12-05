@@ -12,7 +12,11 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-export const metadata: Metadata = { title: { default: APP_NAME, template: `%s · ${APP_NAME}` }, description: TAGLINE };
+export const metadata: Metadata = {
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: TAGLINE,
+  manifest: "/manifest.webmanifest",
+};
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
@@ -35,8 +39,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               )}
               <NavLink href="/leaderboard">Leaderboard</NavLink>
               <NavLink href="/mountains">3D</NavLink>
+              <span className="hidden md:inline">
+                <NavLink href="/explore">Atlas</NavLink>
+              </span>
+              <span className="hidden md:inline">
+                <NavLink href="/trips/plan">Plan</NavLink>
+              </span>
               {user && (
-                <span className="hidden sm:inline">
+                <span className="hidden lg:inline">
                   <NavLink href="/people">People</NavLink>
                 </span>
               )}
