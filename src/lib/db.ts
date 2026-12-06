@@ -20,7 +20,9 @@ function getClient() {
     cached.crewSession &&
     cached.conditionPulse &&
     cached.challenge &&
-    cached.mountainStoryPin
+    cached.mountainStoryPin &&
+    cached.userBlock &&
+    cached.contentReport
   ) {
     return cached;
   }

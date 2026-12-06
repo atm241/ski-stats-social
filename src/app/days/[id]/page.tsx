@@ -6,6 +6,8 @@ import { Avatar } from "@/components/Avatar";
 import { DayBreakdown } from "@/components/DayBreakdown";
 import { DayExplorer, type RunSocial } from "@/components/DayExplorer";
 import { DayGearPicker } from "@/components/DayGearPicker";
+import { MergeDayButton } from "@/components/MergeDayButton";
+import { SafetyActions } from "@/components/SafetyActions";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
@@ -28,16 +30,24 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function DayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const view = await loadDay(id, await currentUser());
+  const me = await currentUser();
+  const view = await loadDay(id, me);
   if (!view) notFound();
   const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment } = view;
-  const gearOptions = isMine
-    ? await prisma.gearItem.findMany({
-        where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
-        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-        select: { id: true, name: true },
-      })
-    : [];
+  const [gearOptions, sameDayOthers] = isMine
+    ? await Promise.all([
+        prisma.gearItem.findMany({
+          where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
+          orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          select: { id: true, name: true },
+        }),
+        prisma.skiDay.findMany({
+          where: { userId: day.userId, localDate: day.localDate, id: { not: day.id } },
+          orderBy: { startedAt: "asc" },
+          select: { id: true, startedAt: true, endedAt: true, runCount: true },
+        }),
+      ])
+    : [[], []];
   const runSocial: RunSocial = Object.fromEntries(
     [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
   );
@@ -100,6 +110,14 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 </div>
               </div>
               {gearOptions.length > 0 && <DayGearPicker dayId={day.id} currentGearId={day.gear?.id ?? null} options={gearOptions} />}
+              {sameDayOthers.map((other) => (
+                <MergeDayButton
+                  key={other.id}
+                  primaryId={day.id}
+                  otherId={other.id}
+                  otherLabel={`${clockTime(other.startedAt, day.timezone)} (${other.runCount} runs)`}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -271,11 +289,15 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         )}
       </section>
 
-      {isMine && (
+      {isMine ? (
         <form action={deleteDay.bind(null, day.id)} className="text-right">
           <button className="text-sm text-ink-faint hover:text-bad">Delete this day</button>
         </form>
-      )}
+      ) : me ? (
+        <div className="flex justify-end">
+          <SafetyActions username={day.user.username} targetType="day" targetId={day.id} />
+        </div>
+      ) : null}
     </div>
   );
 }

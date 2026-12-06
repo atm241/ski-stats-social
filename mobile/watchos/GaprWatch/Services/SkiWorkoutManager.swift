@@ -2,30 +2,29 @@ import Foundation
 import HealthKit
 import CoreLocation
 import CoreMotion
+import WatchKit
 import Combine
 
-/// Drives a downhill-ski workout on Apple Watch end to end:
+/// Drives a Slopes-style downhill-ski workout on Apple Watch end to end:
 ///
-///   - `HKWorkoutSession` + `HKLiveWorkoutBuilder` with `.downhillSkiing` for heart rate, calories,
-///     and so iOS treats the day as a real workout (which also lets the phone's HealthKit importer
-///     pick it up as a fallback path).
-///   - `CLLocationManager` at `bestForNavigation`, downsampled to ~1 Hz, with a `distanceFilter`
-///     tuned so stationary lift-line time doesn't drain the battery.
-///   - `CMAltimeter` relative barometric altitude for smooth, fast vertical even where GPS altitude
-///     is noisy — the barometer is what makes watch vert trustworthy on a chairlift.
-///   - A live run-vs-chairlift state machine from vertical velocity + ground speed, with hysteresis.
-///   - Pause / resume and a clean `end()` that assembles a `CompletedSkiSession` + GPX.
-///
-/// Published properties are the HUD's single source of truth; everything mutates on the main actor.
+///   - `HKWorkoutSession` + `HKLiveWorkoutBuilder` (`.downhillSkiing`) for live HR, calories,
+///     Apple Activity Rings, and persistent background execution while wrist is down.
+///   - `HKWorkoutRouteBuilder` attached to the finished `HKWorkout` so Apple Health ALWAYS stores
+///     the full GPS route as a zero-data-loss native backup.
+///   - `CLLocationManager` (`bestForNavigation`, ~1 Hz, 8 m filter) + `CMAltimeter` relative
+///     barometric fusion for accurate vertical even on chairlifts.
+///   - Hysteretic run-vs-chairlift detector with subtle haptic taps on run completion + live
+///     run-by-run breakdown for checking laps on the lift.
+///   - Periodic 60-second checkpoint to disk (`Documents/ActiveSessionBackup.json`) so a dead Watch
+///     battery mid-day can still recover & upload your morning laps.
 @MainActor
 final class SkiWorkoutManager: NSObject, ObservableObject {
 
-    // MARK: Published HUD state (imperial-friendly raw values; views format)
+    // MARK: Published HUD state
 
     @Published private(set) var isRunning = false
     @Published private(set) var isPaused = false
     @Published private(set) var elapsed: TimeInterval = 0
-    /// metres descended this session (what "vert" means to a skier)
     @Published private(set) var verticalDescendedM: Double = 0
     @Published private(set) var verticalClimbedM: Double = 0
     @Published private(set) var distanceM: Double = 0
@@ -35,23 +34,27 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var runCount = 0
     @Published private(set) var liftCount = 0
     @Published private(set) var segment: SegmentKind = .lift
+    @Published private(set) var completedRuns: [SkiRunSummary] = []
+    @Published private(set) var currentRunVerticalM: Double = 0
+    @Published private(set) var currentRunTopSpeedMps: Double = 0
+    @Published private(set) var savedToHealth = false
     @Published private(set) var authorizationFailed = false
+    @Published private(set) var hasInterruptedBackup = false
     @Published private(set) var completedSession: CompletedSkiSession?
 
     // MARK: Tuning constants
 
     private enum Tuning {
-        /// bestForNavigation is the right accuracy class for carving turns; we throttle rate ourselves.
-        static let distanceFilter: CLLocationDistance = 8      // metres between callbacks — saves battery in lift lines
+        static let distanceFilter: CLLocationDistance = 8      // metres — saves battery in lift lines
         static let minFixInterval: TimeInterval = 1.0          // ~1 Hz logging cadence
-        static let maxHorizontalAccuracy: CLLocationDistance = 30 // drop junk fixes
-        static let plausibleDropPerFix = 0.5 ... 40.0          // metres; same guard the phone recorder uses
-        static let plausibleTopSpeedMps = 65.0                 // ~145 mph cap on topspeed noise
-        // Run/lift detector: vertical velocity (m/s) + ground speed (m/s) with hysteresis.
-        static let descendEnter = -0.6   // falling faster than this => likely skiing down
-        static let climbEnter = 0.25     // rising steadily => likely on a lift
-        static let runSpeedEnter = 2.2   // ~5 mph: moving enough to be a run, not standing
-        static let stateHoldS: TimeInterval = 6.0 // must persist this long before we switch state
+        static let maxHorizontalAccuracy: CLLocationDistance = 30
+        static let plausibleDropPerFix = 0.5 ... 40.0          // metres; matches Gapr phone recorder
+        static let plausibleTopSpeedMps = 65.0                 // ~145 mph cap
+        static let descendEnter = -0.6                         // m/s vertical velocity => skiing down
+        static let climbEnter = 0.25                           // m/s => riding chairlift
+        static let runSpeedEnter = 2.2                         // ~5 mph
+        static let stateHoldS: TimeInterval = 6.0              // hysteresis hold before flipping state
+        static let checkpointIntervalS: TimeInterval = 60.0    // crash-recovery save cadence
     }
 
     // MARK: HealthKit
@@ -59,6 +62,8 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     private let healthStore = HKHealthStore()
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
+    private var routeBuilder: HKWorkoutRouteBuilder?
+    private var routeBuffer: [CLLocation] = []
 
     // MARK: Location + motion
 
@@ -70,27 +75,32 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
 
     private var startDate: Date?
     private var points: [TrackPoint] = []
-    private var runs: [SkiRunSummary] = []
+    private var allSegments: [SkiRunSummary] = []
     private var ticker: Timer?
+    private var lastCheckpointAt: Date = .distantPast
 
     private var lastFixAt: Date?
     private var lastAltitudeM: Double?
-    private var baselineBaroAltitude: Double?   // CMAltimeter is relative; we anchor it to first GPS altitude
+    private var baselineBaroAltitude: Double?
     private var relativeBaroM: Double = 0
     private var lastBaroSampleAt: Date?
-    private var verticalVelocity: Double = 0     // m/s from barometer, smoothed
+    private var verticalVelocity: Double = 0
 
-    // Pending-state tracking for the hysteretic detector.
     private var candidateSegment: SegmentKind = .lift
     private var candidateSince: Date?
 
-    // Current open segment being measured.
     private var segmentStart: Date?
     private var segmentStartAltitude: Double?
     private var segmentVerticalM: Double = 0
     private var segmentDistanceM: Double = 0
     private var segmentMaxSpeed: Double = 0
     private var segmentLastCoord: CLLocation?
+
+    private var backupFileURL: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return docs.appendingPathComponent("ActiveSessionBackup.json")
+    }
 
     override init() {
         super.init()
@@ -99,16 +109,19 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         locationManager.distanceFilter = Tuning.distanceFilter
         locationManager.activityType = .fitness
         locationManager.allowsBackgroundLocationUpdates = true
-        locationManager.pausesLocationUpdatesAutomatically = false
         motionQueue.name = "com.gapr.watch.altimeter"
         motionQueue.qualityOfService = .userInitiated
+        hasInterruptedBackup = FileManager.default.fileExists(atPath: backupFileURL.path)
     }
 
     // MARK: - Authorization
 
     func requestAuthorization() async {
         guard HKHealthStore.isHealthDataAvailable() else { authorizationFailed = true; return }
-        let share: Set = [HKObjectType.workoutType()]
+        let share: Set<HKSampleType> = [
+            HKObjectType.workoutType(),
+            HKSeriesType.workoutRoute(),
+        ]
         let read: Set<HKObjectType> = [
             HKObjectType.workoutType(),
             HKSeriesType.workoutRoute(),
@@ -136,19 +149,20 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         config.locationType = .outdoor
 
         do {
-            let session = try HKWorkoutSession(healthStore: healthStore, configuration: config)
-            let builder = session.associatedWorkoutBuilder()
-            builder.dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: config)
-            session.delegate = self
-            builder.delegate = self
+            let wkSession = try HKWorkoutSession(healthStore: healthStore, configuration: config)
+            let wkBuilder = wkSession.associatedWorkoutBuilder()
+            wkBuilder.dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: config)
+            wkSession.delegate = self
+            wkBuilder.delegate = self
 
-            self.session = session
-            self.builder = builder
+            self.session = wkSession
+            self.builder = wkBuilder
+            self.routeBuilder = HKWorkoutRouteBuilder(healthStore: healthStore, device: .local())
 
             let begin = Date()
             startDate = begin
-            session.startActivity(with: begin)
-            try await builder.beginCollection(at: begin)
+            wkSession.startActivity(with: begin)
+            try await wkBuilder.beginCollection(at: begin)
         } catch {
             authorizationFailed = true
             return
@@ -157,8 +171,9 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         startSensors()
         isRunning = true
         isPaused = false
-        openSegment(.lift, at: Date()) // everyone starts at the base, heading up
+        openSegment(.lift, at: Date())
         startTicker()
+        WKInterfaceDevice.current().play(.start)
     }
 
     func pause() {
@@ -167,6 +182,8 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         locationManager.stopUpdatingLocation()
         altimeter.stopRelativeAltitudeUpdates()
         isPaused = true
+        saveCheckpoint()
+        WKInterfaceDevice.current().play(.click)
     }
 
     func resume() {
@@ -174,14 +191,30 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         session?.resume()
         startSensors()
         isPaused = false
+        WKInterfaceDevice.current().play(.start)
     }
 
     func togglePause() { isPaused ? resume() : pause() }
 
-    /// Dismiss the summary screen and return to the start screen (sync keeps running in the background).
     func clearCompleted() { completedSession = nil }
 
-    /// Ends the workout, finalizes HealthKit, and assembles the serializable session + GPX.
+    /// Recovers a session checkpoint left behind by an unexpected battery shutdown or crash.
+    func recoverInterruptedBackup() -> CompletedSkiSession? {
+        guard let data = try? Data(contentsOf: backupFileURL),
+              let recovered = try? JSONDecoder().decode(CompletedSkiSession.self, from: data) else {
+            clearCheckpoint()
+            return nil
+        }
+        clearCheckpoint()
+        completedSession = recovered
+        return recovered
+    }
+
+    func discardInterruptedBackup() {
+        clearCheckpoint()
+    }
+
+    /// Ends the workout, attaches the GPS route to Apple Health, and builds the GPX session.
     func end() async {
         guard isRunning else { return }
         let end = Date()
@@ -191,23 +224,62 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         isRunning = false
         isPaused = false
 
+        WKInterfaceDevice.current().play(.stop)
+
         session?.end()
+        await flushRouteBuffer()
+
+        var healthOk = false
         if let builder {
             try? await builder.endCollection(at: end)
-            try? await builder.finishWorkout()
+            if let workout = try? await builder.finishWorkout() {
+                healthOk = true
+                if let routeBuilder, !points.isEmpty {
+                    _ = try? await routeBuilder.finishRoute(with: workout, metadata: nil)
+                }
+            }
         }
+        savedToHealth = healthOk
+        routeBuilder = nil
+        clearCheckpoint()
 
-        let session = CompletedSkiSession(
+        let finished = CompletedSkiSession(
             startedAt: startDate ?? end,
             endedAt: end,
             trackPoints: points,
-            runs: runs,
+            runs: allSegments,
             verticalDescendedM: verticalDescendedM,
             verticalClimbedM: verticalClimbedM,
             distanceM: distanceM,
             maxSpeedMps: topSpeedMps
         )
-        completedSession = session
+        completedSession = finished
+    }
+
+    // MARK: - Checkpoint persistence
+
+    private func saveCheckpoint() {
+        guard points.count >= 2, let started = startDate else { return }
+        let snapshot = CompletedSkiSession(
+            startedAt: started,
+            endedAt: Date(),
+            trackPoints: points,
+            runs: allSegments,
+            verticalDescendedM: verticalDescendedM,
+            verticalClimbedM: verticalClimbedM,
+            distanceM: distanceM,
+            maxSpeedMps: topSpeedMps
+        )
+        if let data = try? JSONEncoder().encode(snapshot) {
+            try? data.write(to: backupFileURL, options: .atomic)
+            hasInterruptedBackup = true
+        }
+        lastCheckpointAt = Date()
+    }
+
+    private func clearCheckpoint() {
+        try? FileManager.default.removeItem(at: backupFileURL)
+        hasInterruptedBackup = false
     }
 
     // MARK: - Sensors
@@ -229,14 +301,17 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     }
 
     private func resetAccumulators() {
-        points.removeAll(); runs.removeAll()
+        points.removeAll(); allSegments.removeAll(); routeBuffer.removeAll()
+        completedRuns.removeAll()
         verticalDescendedM = 0; verticalClimbedM = 0; distanceM = 0
         currentSpeedMps = 0; topSpeedMps = 0; heartRate = 0
-        runCount = 0; liftCount = 0; elapsed = 0
+        currentRunVerticalM = 0; currentRunTopSpeedMps = 0
+        runCount = 0; liftCount = 0; elapsed = 0; savedToHealth = false
         lastFixAt = nil; lastAltitudeM = nil
         baselineBaroAltitude = nil; relativeBaroM = 0; lastBaroSampleAt = nil; verticalVelocity = 0
         candidateSegment = .lift; candidateSince = nil
         segment = .lift; completedSession = nil
+        lastCheckpointAt = Date()
     }
 
     private func startTicker() {
@@ -249,6 +324,9 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     private func tick() {
         guard isRunning, !isPaused, let startDate else { return }
         elapsed = Date().timeIntervalSince(startDate)
+        if Date().timeIntervalSince(lastCheckpointAt) >= Tuning.checkpointIntervalS {
+            saveCheckpoint()
+        }
     }
 
     // MARK: - Barometer → vertical velocity
@@ -260,7 +338,6 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
             let dt = now.timeIntervalSince(last)
             if dt > 0.05 {
                 let instantaneous = (relativeMeters - relativeBaroM) / dt
-                // Low-pass filter: barometer is smooth but we still soften lift-tower bumps.
                 verticalVelocity = verticalVelocity * 0.7 + instantaneous * 0.3
             }
         }
@@ -278,7 +355,7 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         } else if verticalVelocity >= Tuning.climbEnter {
             desired = .lift
         } else {
-            desired = segment // ambiguous (traverse, standing): hold current state
+            desired = segment
         }
 
         if desired != segment {
@@ -294,10 +371,14 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     }
 
     private func transition(to kind: SegmentKind, at time: Date) {
+        let wasRun = segment == .run
         closeSegment(at: time)
         openSegment(kind, at: time)
         segment = kind
         candidateSince = nil
+        if wasRun && kind == .lift {
+            WKInterfaceDevice.current().play(.success) // subtle wrist tap when a run completes
+        }
     }
 
     private func openSegment(_ kind: SegmentKind, at time: Date) {
@@ -307,16 +388,20 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         segmentDistanceM = 0
         segmentMaxSpeed = 0
         segmentLastCoord = nil
+        currentRunVerticalM = 0
+        currentRunTopSpeedMps = 0
         segment = kind
     }
 
     private func closeSegment(at time: Date) {
-        guard let start = segmentStart, time.timeIntervalSince(start) >= 3 else { return }
-        // Ignore micro-segments (sensor jitter); only record meaningful runs/lifts.
+        guard let start = segmentStart, time.timeIntervalSince(start) >= 10 else { return }
         let isRun = segment == .run
+        // Ignore tiny bump segments (< 15 m vertical for a run)
+        if isRun && segmentVerticalM < 15 { segmentStart = nil; return }
+
         let ordinal: Int
         if isRun { runCount += 1; ordinal = runCount } else { liftCount += 1; ordinal = liftCount }
-        runs.append(SkiRunSummary(
+        let summary = SkiRunSummary(
             kind: segment,
             ordinal: ordinal,
             startedAt: start,
@@ -324,48 +409,60 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
             verticalM: segmentVerticalM,
             distanceM: segmentDistanceM,
             maxSpeedMps: segmentMaxSpeed
-        ))
+        )
+        allSegments.append(summary)
+        if isRun {
+            completedRuns.insert(summary, at: 0)
+        }
         segmentStart = nil
     }
 
-    // MARK: - GPS ingest
+    // MARK: - GPS ingest + HealthKit route buffering
+
+    private func flushRouteBuffer() async {
+        guard let routeBuilder, !routeBuffer.isEmpty else { return }
+        let batch = routeBuffer
+        routeBuffer.removeAll()
+        try? await routeBuilder.insertRouteData(batch)
+    }
 
     private func ingest(_ location: CLLocation) {
         guard isRunning, !isPaused else { return }
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= Tuning.maxHorizontalAccuracy else { return }
 
-        // Downsample to ~1 Hz regardless of how often CoreLocation fires.
         let now = location.timestamp
         if let last = lastFixAt, now.timeIntervalSince(last) < Tuning.minFixInterval { return }
         lastFixAt = now
 
-        // Anchor the barometer's relative scale to the first good GPS altitude for absolute ele.
         if baselineBaroAltitude == nil, location.verticalAccuracy >= 0 {
             baselineBaroAltitude = location.altitude - relativeBaroM
         }
         let fusedAltitude = (baselineBaroAltitude.map { $0 + relativeBaroM }) ?? location.altitude
 
-        // Vertical accounting (descent counts toward vert; both guarded like the phone recorder).
         if let prev = lastAltitudeM {
             let delta = fusedAltitude - prev
             let drop = -delta
             if Tuning.plausibleDropPerFix.contains(drop) {
                 verticalDescendedM += drop
-                segmentVerticalM += (segment == .run ? drop : 0)
+                if segment == .run {
+                    segmentVerticalM += drop
+                    currentRunVerticalM = segmentVerticalM
+                }
             } else if Tuning.plausibleDropPerFix.contains(delta) {
                 verticalClimbedM += delta
-                segmentVerticalM += (segment == .lift ? delta : 0)
+                if segment == .lift { segmentVerticalM += delta }
             }
         }
         lastAltitudeM = fusedAltitude
 
-        // Speed.
         let speed = max(0, location.speed)
         currentSpeedMps = speed
         if speed > topSpeedMps && speed < Tuning.plausibleTopSpeedMps { topSpeedMps = speed }
-        if speed > segmentMaxSpeed { segmentMaxSpeed = speed }
+        if speed > segmentMaxSpeed && speed < Tuning.plausibleTopSpeedMps {
+            segmentMaxSpeed = speed
+            if segment == .run { currentRunTopSpeedMps = segmentMaxSpeed }
+        }
 
-        // Distance.
         if let prevCoord = segmentLastCoord {
             let step = location.distance(from: prevCoord)
             if step.isFinite { distanceM += step; segmentDistanceM += step }
@@ -376,13 +473,18 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             altitude: fusedAltitude,
-            speed: location.speed, // keep CoreLocation's raw value (negative => unknown) for GPX fidelity
+            speed: location.speed,
             course: location.course,
             horizontalAccuracy: location.horizontalAccuracy,
             verticalAccuracy: location.verticalAccuracy,
             heartRate: heartRate > 0 ? heartRate : nil,
             timestamp: now
         ))
+
+        routeBuffer.append(location)
+        if routeBuffer.count >= 15 {
+            Task { await self.flushRouteBuffer() }
+        }
 
         updateSegmentState(at: now)
     }

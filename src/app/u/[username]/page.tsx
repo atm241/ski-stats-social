@@ -7,6 +7,7 @@ import { FitBadge } from "@/components/FitBadge";
 import { FollowButton } from "@/components/FollowButton";
 import { MilestoneBar } from "@/components/MilestoneBar";
 import { PersonalBests } from "@/components/PersonalBests";
+import { SafetyActions } from "@/components/SafetyActions";
 import { CompletionList } from "@/components/Completion";
 import { SeasonChart } from "@/components/SeasonChart";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, SectionTitle, Stat } from "@/components/ui";
@@ -69,6 +70,11 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
             @{user.username} · {feet(allTime.verticalM)} ft lifetime · {allTime.days} days · {counts.followers} followers · {counts.following} following
           </p>
           {user.kit && <FitBadge kit={parseSkierKit(user.kit)} />}
+          {!isMe && me && (
+            <div className="mt-2">
+              <SafetyActions username={user.username} targetType="user" targetId={user.username} />
+            </div>
+          )}
         </div>
         {profile.canFollow && <FollowButton username={user.username} following={following} />}
         {visibleCounted.length > 0 && (

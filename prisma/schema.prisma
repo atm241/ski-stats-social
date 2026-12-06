@@ -58,6 +58,9 @@ model User {
   challengesHosted Challenge[]
   challengeJoins   ChallengeMember[]
   storyPins        MountainStoryPin[]
+  blocksGiven      UserBlock[]      @relation("blocker")
+  blocksReceived   UserBlock[]      @relation("blocked")
+  reportsFiled     ContentReport[]
 }
 
 /// Personal access token for the iPhone sync app (Bearer auth on /api/uploads). Only the hash is stored.
@@ -624,4 +627,32 @@ model SeasonTotal {
   @@index([seasonKey, resorts])
   @@index([seasonKey, bestDayM])
   @@index([seasonKey, uphillM])
+}
+
+/// Mutual user block (Apple App Store Guideline 1.2 UGC safety).
+model UserBlock {
+  blockerId String
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+/// User-submitted UGC moderation report (Apple App Store Guideline 1.2).
+model ContentReport {
+  id         String   @id @default(cuid())
+  reporterId String
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType String
+  targetId   String
+  reason     String
+  details    String?
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([reporterId])
 }

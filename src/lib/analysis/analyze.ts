@@ -148,13 +148,22 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
       }
       return top;
     }
-    let best = 0;
+    // Position-delta fallback (e.g. Strava GPX without <speed> tags): compute 4s window speeds
+    // and take a median-of-3 across neighboring windows so single-fix GPS multipath jumps can't
+    // manufacture fake 55 mph peaks while genuine sustained fast runs stay intact.
+    const winSpeeds: number[] = [];
     let j = a;
     for (let i = a; i < b; i++) {
       while (j < b && points[j].t - points[i].t < SPEED_WINDOW_S * 1000) j++;
       if (points[j].t - points[i].t < SPEED_WINDOW_S * 1000) break;
       const v = (cumDist[j] - cumDist[i]) / ((points[j].t - points[i].t) / 1000);
-      if (v < GLITCH_SPEED && v > best) best = v;
+      if (v < GLITCH_SPEED) winSpeeds.push(v);
+    }
+    if (winSpeeds.length < 3) return winSpeeds.length ? Math.max(...winSpeeds) : 0;
+    let best = 0;
+    for (let k = 1; k < winSpeeds.length - 1; k++) {
+      const med = [winSpeeds[k - 1], winSpeeds[k], winSpeeds[k + 1]].sort((p, q) => p - q)[1];
+      if (med > best) best = med;
     }
     return best;
   };

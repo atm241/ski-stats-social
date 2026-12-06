@@ -108,7 +108,7 @@ final class WatchSyncManager: NSObject, ObservableObject {
 
 extension WatchSyncManager: WCSessionDelegate {
     nonisolated func session(_ session: WCSession,
-                             activationDidComplete activationState: WCSessionActivationState,
+                             activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
         Task { @MainActor in
             self.isReachable = session.isReachable

@@ -55,3 +55,9 @@ ios/**/DerivedData/
 
 # generated Prisma client (npm install runs prisma generate)
 /src/generated/
+
+# local watchOS beta token & Xcode device build artifacts (never commit)
+WatchSecrets.local.swift
+/mobile/ios/build-device/
+/mobile/watchos/build/
+/mobile/watchos/GaprWatch.xcodeproj/

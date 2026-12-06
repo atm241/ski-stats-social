@@ -1,28 +1,27 @@
 import SwiftUI
 import AppIntents
-import WidgetKit
 
-/// Gapr companion app for Apple Watch. One screen flow: idle → recording HUD → summary → sync.
-///
-/// The app also vends a `StartSkiWorkoutIntent` so that:
-///   - the Apple Watch Ultra **Action Button** can be mapped to "Start Gapr ski workout",
-///   - Siri / Shortcuts can start a session hands-free with gloves on,
-///   - the watch-face complication can deep-launch straight into recording.
+/// Gapr standalone watchOS app: idle → Slopes-style 3-page recording HUD → summary → direct Gapr upload.
 @main
 struct GaprWatchApp: App {
     @StateObject private var workout = SkiWorkoutManager()
     @StateObject private var sync = WatchSyncManager()
+    @StateObject private var uploader = GaprDirectUploader()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(workout)
                 .environmentObject(sync)
+                .environmentObject(uploader)
                 .onAppear {
                     sync.activate()
-                    GaprWatchApp.shared = (workout, sync)
+                    uploader.refreshPendingCount()
+                    GaprWatchApp.shared = (workout, sync, uploader)
+                    if uploader.pendingCount > 0 {
+                        Task { await uploader.uploadAllPending() }
+                    }
                 }
-                // Complication quick-launch (gapr://start) begins recording immediately.
                 .onOpenURL { url in
                     if url.host == "start", !workout.isRunning {
                         Task { await workout.start() }
@@ -31,16 +30,13 @@ struct GaprWatchApp: App {
         }
     }
 
-    /// Weakly-held handles so an AppIntent fired from the Action Button / Siri can reach the live
-    /// managers. Populated once the scene appears.
-    @MainActor static var shared: (workout: SkiWorkoutManager, sync: WatchSyncManager)?
+    @MainActor static var shared: (workout: SkiWorkoutManager, sync: WatchSyncManager, uploader: GaprDirectUploader)?
 }
 
 // MARK: - Root routing
 
 struct RootView: View {
     @EnvironmentObject private var workout: SkiWorkoutManager
-    @EnvironmentObject private var sync: WatchSyncManager
 
     var body: some View {
         NavigationStack {
@@ -59,37 +55,74 @@ struct RootView: View {
 
 struct StartView: View {
     @EnvironmentObject private var workout: SkiWorkoutManager
-    @EnvironmentObject private var sync: WatchSyncManager
+    @EnvironmentObject private var uploader: GaprDirectUploader
 
     var body: some View {
-        VStack(spacing: 14) {
-            Text("GAPR")
-                .font(.system(size: 30, weight: .black, design: .rounded))
-                .kerning(2)
-                .foregroundStyle(.white)
+        ScrollView {
+            VStack(spacing: 12) {
+                Text("GAPR")
+                    .font(.system(size: 28, weight: .black, design: .rounded))
+                    .kerning(2.5)
+                    .foregroundStyle(.white)
 
-            Text("Record your day")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Button {
+                    Task { await workout.start() }
+                } label: {
+                    Label("Start Skiing", systemImage: "figure.skiing.downhill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                }
+                .tint(.green)
+                .buttonStyle(.borderedProminent)
 
-            Button {
-                Task { await workout.start() }
-            } label: {
-                Label("Start Skiing", systemImage: "figure.skiing.downhill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
+                if workout.hasInterruptedBackup {
+                    Button {
+                        if let recovered = workout.recoverInterruptedBackup() {
+                            uploader.enqueueAndUpload(recovered)
+                        }
+                    } label: {
+                        Label("Recover Unsaved Day", systemImage: "arrow.counterclockwise")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .tint(.yellow)
+                    .buttonStyle(.borderedProminent)
+                }
+
+                if uploader.pendingCount > 0 {
+                    Button {
+                        Task { await uploader.uploadAllPending() }
+                    } label: {
+                        Label(
+                            uploader.isUploading
+                                ? "Uploading…"
+                                : "Upload \(uploader.pendingCount) Saved Day\(uploader.pendingCount == 1 ? "" : "s")",
+                            systemImage: "icloud.and.arrow.up"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                    }
+                    .tint(.orange)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(uploader.isUploading)
+                } else if let last = uploader.lastUploadedSummary {
+                    Label(last, systemImage: "checkmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.green)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+
+                if workout.authorizationFailed {
+                    Text("Enable Health & Location in Watch Settings")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                }
             }
-            .tint(.green)
-            .buttonStyle(.borderedProminent)
-
-            if sync.pendingCount > 0 {
-                Label("\(sync.pendingCount) day\(sync.pendingCount == 1 ? "" : "s") waiting to sync",
-                      systemImage: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
         }
-        .padding()
         .containerBackground(.black.gradient, for: .navigation)
     }
 }
@@ -99,8 +132,6 @@ struct StartView: View {
 struct StartSkiWorkoutIntent: AppIntent {
     static var title: LocalizedStringResource = "Start Gapr Ski Workout"
     static var description = IntentDescription("Begin recording a downhill ski session with Gapr.")
-
-    /// Bring the app forward so the HUD is visible when started from the Action Button.
     static var openAppWhenRun: Bool = true
 
     @MainActor
@@ -112,7 +143,6 @@ struct StartSkiWorkoutIntent: AppIntent {
     }
 }
 
-/// Exposes the intent to the Action Button (Settings ▸ Action Button ▸ Shortcut) and Siri.
 struct GaprShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
