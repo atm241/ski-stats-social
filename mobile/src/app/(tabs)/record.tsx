@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { createSkiRecorder, type LiveMetrics, type LiveState } from "@/lib/recorder";
+import { getActiveSession, startSkiTracking, stopSkiTracking, subscribeMetrics, type TrackingMode } from "@/lib/backgroundLocation";
+import { type LiveMetrics, type LiveState } from "@/lib/recorder";
 import { C } from "@/lib/theme";
 import { enqueue, flushQueue, listPending } from "@/lib/uploadQueue";
 
@@ -37,17 +38,16 @@ function fmtClock(sec: number) {
 export default function RecordTab() {
   const router = useRouter();
   const { token } = useAuth();
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState(() => getActiveSession() !== null);
+  const [trackingMode, setTrackingMode] = useState<TrackingMode | null>(() => getActiveSession()?.mode ?? null);
   const [uploading, setUploading] = useState(false);
-  const [metrics, setMetrics] = useState<LiveMetrics>(EMPTY);
+  const [metrics, setMetrics] = useState<LiveMetrics>(() => getActiveSession()?.recorder.metrics() ?? EMPTY);
   const [radarCode, setRadarCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const [retrying, setRetrying] = useState(false);
 
-  const recRef = useRef<ReturnType<typeof createSkiRecorder> | null>(null);
-  const watchRef = useRef<number | null>(null);
   const radarCodeRef = useRef(radarCode);
   useEffect(() => {
     radarCodeRef.current = radarCode;
@@ -85,13 +85,15 @@ export default function RecordTab() {
 
   useEffect(() => {
     if (!recording) return;
+    const unsub = subscribeMetrics(setMetrics);
     const tick = setInterval(() => {
-      if (recRef.current) setMetrics(recRef.current.metrics());
+      const active = getActiveSession();
+      if (active) setMetrics(active.recorder.metrics());
     }, 1000);
     // Optional live Crew Radar broadcast every 25s while recording
     const radarTick = setInterval(() => {
       const code = radarCodeRef.current.trim().toUpperCase();
-      const coord = recRef.current?.metrics().lastCoord;
+      const coord = getActiveSession()?.recorder.metrics().lastCoord;
       if (!code || !coord || !token) return;
       void api(`/api/radar/${encodeURIComponent(code)}`, {
         method: "POST",
@@ -100,52 +102,33 @@ export default function RecordTab() {
       }).catch(() => {});
     }, 25_000);
     return () => {
+      unsub();
       clearInterval(tick);
       clearInterval(radarTick);
     };
   }, [recording, token]);
 
-  function startRecording() {
+  async function startRecording() {
     setError(null);
     setMessage(null);
-    const rec = createSkiRecorder();
-    recRef.current = rec;
-    setMetrics(rec.metrics());
-    setRecording(true);
-
-    const geo = globalThis.navigator?.geolocation;
-    if (geo) {
-      watchRef.current = geo.watchPosition(
-        (pos) => {
-          rec.pushGps({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            altitude: pos.coords.altitude ?? 0,
-            speed: pos.coords.speed ?? -1,
-            course: pos.coords.heading ?? -1,
-            horizontalAccuracy: pos.coords.accuracy ?? 10,
-            verticalAccuracy: pos.coords.altitudeAccuracy ?? 10,
-            date: new Date(pos.timestamp),
-          });
-          setMetrics(rec.metrics());
-        },
-        () => {
-          setError("GPS permission unavailable — you can still test IMU jump detection below.");
-        },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10_000 },
-      );
+    try {
+      const { recorder, mode } = await startSkiTracking(setMetrics);
+      setTrackingMode(mode);
+      setMetrics(recorder.metrics());
+      setRecording(true);
+      if (mode === "foreground") {
+        setMessage("GPS active (foreground only). For locked-screen recording, set Location to 'Always' in iPhone Settings → Gapr.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start GPS tracking.");
     }
   }
 
   async function stopAndUpload() {
-    if (watchRef.current !== null) {
-      globalThis.navigator?.geolocation?.clearWatch(watchRef.current);
-      watchRef.current = null;
-    }
     setRecording(false);
-    const rec = recRef.current;
-    if (!rec) return;
-    const out = rec.finalize();
+    setTrackingMode(null);
+    const out = await stopSkiTracking();
+    if (!out) return;
     if (out.count < 2) {
       setMessage("Recording stopped (not enough GPS fixes to upload yet).");
       return;
@@ -181,10 +164,11 @@ export default function RecordTab() {
   }
 
   function onTestJump() {
-    if (!recRef.current) return;
+    const active = getActiveSession();
+    if (!active) return;
     const spin = [0, 360, 540, 720][Math.floor(Math.random() * 4)];
-    recRef.current.simulateJumpBurst(spin);
-    setMetrics(recRef.current.metrics());
+    active.recorder.simulateJumpBurst(spin);
+    setMetrics(active.recorder.metrics());
   }
 
   return (
@@ -235,8 +219,8 @@ export default function RecordTab() {
 
         <View style={s.statRowSmall}>
           <View style={s.statCell}>
-            <Text style={[s.statValSmall, { color: C.good }]}>{metrics.tricks.length}</Text>
-            <Text style={s.statLabel}>IMU TRICKS</Text>
+            <Text style={[s.statValSmall, { color: C.good }]}>{metrics.points}</Text>
+            <Text style={s.statLabel}>{trackingMode === "background" ? "BG GPS PTS" : "GPS PTS"}</Text>
           </View>
           <View style={s.statCell}>
             <Text style={s.statValSmall}>{metrics.carve.maxTurnG.toFixed(1)}G</Text>

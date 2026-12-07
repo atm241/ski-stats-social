@@ -61,6 +61,7 @@ model User {
   blocksGiven      UserBlock[]      @relation("blocker")
   blocksReceived   UserBlock[]      @relation("blocked")
   reportsFiled     ContentReport[]
+  dayPhotos        DayPhoto[]
 }
 
 /// Personal access token for the iPhone sync app (Bearer auth on /api/uploads). Only the hash is stored.
@@ -173,6 +174,8 @@ model SkiDay {
   segments      String
   /// Optional JSON: MeasuredTrick[] from phone/watch IMU recorder (flips 3D park tricks from simulated -> measured)
   tricks        String?
+  /// Optional 1-line note from the skier about the day (max 240 chars).
+  caption       String?
   tripId        String?
   trip          Trip?          @relation(fields: [tripId], references: [id], onDelete: SetNull)
   gearId        String?
@@ -184,6 +187,7 @@ model SkiDay {
   companionsFrom DayCompanion[] @relation("companionFrom")
   companionsTo   DayCompanion[] @relation("companionTo")
   shareLinks     ShareLink[]
+  photos         DayPhoto[]
 
   @@unique([userId, startedAt])
   @@index([seasonKey, flagged])
@@ -655,4 +659,21 @@ model ContentReport {
 
   @@index([targetType, targetId])
   @@index([reporterId])
+}
+
+/// Compressed ski-day photo (up to 3 per day, resized client-side to <=1400px JPEG).
+model DayPhoto {
+  id        String   @id @default(cuid())
+  dayId     String
+  day       SkiDay   @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mimeType  String
+  bytes     Bytes
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+
+  @@index([dayId, createdAt])
+  @@index([userId])
 }

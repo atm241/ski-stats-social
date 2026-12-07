@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { HealthAutoSync } from "@/components/HealthSync";
 import { AuthProvider } from "@/lib/auth";
+import "@/lib/backgroundLocation";
 import { C } from "@/lib/theme";
 
 export default function RootLayout() {

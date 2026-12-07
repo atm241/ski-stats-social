@@ -24,6 +24,7 @@ export function DayCard({ day, user }: { day: Day; user?: User }) {
           {d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })} · {KIND[day.kind] ?? "Resort"}
           {day.flagged && <span className="text-warn"> · needs review</span>}
         </div>
+        {day.caption && <div className="mt-0.5 truncate text-xs text-ink-soft italic">&ldquo;{day.caption}&rdquo;</div>}
       </div>
       <div className="hidden text-right sm:block">
         <div className="num text-sm">{day.runCount}</div>

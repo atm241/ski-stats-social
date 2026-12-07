@@ -21,13 +21,25 @@ export async function generateMetadata({ params }: Params) {
   if (shared.kind === "day") {
     const { day } = shared;
     const title = `${day.user.displayName} · ${day.resortName ?? "Backcountry"} · +${feet(day.verticalM)} ft 3D Replay`;
-    const description = `${day.runCount} runs on ${prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })} — interactive 3D ski replay on ${APP_NAME}.`;
-    return { title, description, openGraph: { title, description } };
+    const description = day.caption
+      ? `${day.caption} · ${day.runCount} runs on ${prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })} — interactive 3D replay on ${APP_NAME}.`
+      : `${day.runCount} runs on ${prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })} — interactive 3D ski replay on ${APP_NAME}.`;
+    return {
+      title,
+      description,
+      openGraph: { title, description, type: "article" },
+      twitter: { card: "summary_large_image", title, description },
+    };
   }
   const { trip, user, totals } = shared.tripView;
   const title = `${user.displayName} · ${trip.title} · +${feet(totals.verticalM)} ft`;
   const description = `${totals.days} ski days on ${APP_NAME} — interactive 3D Trip Conquest.`;
-  return { title, description, openGraph: { title, description } };
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "article" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 /** Zero-install interactive 3D Day Replay or Trip Chapter shared via a revocable /s/<code> link. */

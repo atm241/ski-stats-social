@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiDay, apiUser, caller, notFound } from "@/lib/api";
 import type { ApiDayDetail } from "@/lib/apiTypes";
+import { prisma } from "@/lib/db";
 import { setDayVisibility } from "@/lib/privacy";
 import { setDayGear } from "@/lib/quiver";
 import { loadDay } from "@/lib/views";
@@ -51,16 +52,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return NextResponse.json(body);
 }
 
-/** The owner updates day visibility and/or assigned quiver gear. */
+/** The owner updates day visibility, assigned quiver gear, and/or 1-line caption. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const me = await caller(req);
   if (!me) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { visibility?: unknown; gearId?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { visibility?: unknown; gearId?: unknown; caption?: unknown };
   const hasVisibility = body.visibility !== undefined;
   const hasGear = body.gearId !== undefined;
-  if (!hasVisibility && !hasGear) {
-    return NextResponse.json({ error: "Provide visibility or gearId." }, { status: 400 });
+  const hasCaption = body.caption !== undefined;
+  if (!hasVisibility && !hasGear && !hasCaption) {
+    return NextResponse.json({ error: "Provide visibility, gearId, or caption." }, { status: 400 });
   }
   const result: Record<string, unknown> = {};
   if (hasVisibility) {
@@ -75,6 +77,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const res = await setDayGear(me.id, id, body.gearId);
     if (!res.ok) return notFound();
     result.gearId = body.gearId;
+  }
+  if (hasCaption) {
+    if (body.caption !== null && typeof body.caption !== "string") {
+      return NextResponse.json({ error: "caption must be a string or null." }, { status: 400 });
+    }
+    const cleaned = typeof body.caption === "string" ? body.caption.trim().slice(0, 240) || null : null;
+    const { count } = await prisma.skiDay.updateMany({ where: { id, userId: me.id }, data: { caption: cleaned } });
+    if (count === 0) return notFound();
+    result.caption = cleaned;
   }
   return NextResponse.json(result);
 }

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { DayBreakdown } from "@/components/DayBreakdown";
 import { DayExplorer, type RunSocial } from "@/components/DayExplorer";
 import { DayGearPicker } from "@/components/DayGearPicker";
+import { DayMediaBar } from "@/components/DayMediaBar";
 import { MergeDayButton } from "@/components/MergeDayButton";
 import { SafetyActions } from "@/components/SafetyActions";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
@@ -23,9 +24,21 @@ const KIND_LABEL: Record<string, string> = { resort: "Resort", backcountry: "Bac
 /** "Dana · Alta Ski Area, Feb 15" */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const day = await prisma.skiDay.findUnique({ where: { id }, select: { userId: true, visibility: true, resortName: true, localDate: true, user: { select: { displayName: true } } } });
+  const day = await prisma.skiDay.findUnique({
+    where: { id },
+    select: { userId: true, visibility: true, resortName: true, localDate: true, verticalM: true, runCount: true, caption: true, user: { select: { displayName: true } } },
+  });
   if (!day || !(await canSeeDay(day, await currentUser()))) return { title: "Not found" };
-  return { title: `${day.user.displayName} · ${day.resortName ?? "Backcountry"}, ${prettyDate(day.localDate, { month: "short", day: "numeric" })}` };
+  const title = `${day.user.displayName} · ${day.resortName ?? "Backcountry"}, ${prettyDate(day.localDate, { month: "short", day: "numeric" })}`;
+  const description = day.caption
+    ? `${day.caption} · +${feet(day.verticalM)} ft across ${day.runCount} runs on Gapr.`
+    : `+${feet(day.verticalM)} ft across ${day.runCount} runs at ${day.resortName ?? "Backcountry"} on Gapr.`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "article" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 export default async function DayPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,20 +47,27 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const view = await loadDay(id, me);
   if (!view) notFound();
   const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment } = view;
-  const [gearOptions, sameDayOthers] = isMine
-    ? await Promise.all([
-        prisma.gearItem.findMany({
+  const [gearOptions, sameDayOthers, dayPhotos] = await Promise.all([
+    isMine
+      ? prisma.gearItem.findMany({
           where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
           orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
           select: { id: true, name: true },
-        }),
-        prisma.skiDay.findMany({
+        })
+      : Promise.resolve([]),
+    isMine
+      ? prisma.skiDay.findMany({
           where: { userId: day.userId, localDate: day.localDate, id: { not: day.id } },
           orderBy: { startedAt: "asc" },
           select: { id: true, startedAt: true, endedAt: true, runCount: true },
-        }),
-      ])
-    : [[], []];
+        })
+      : Promise.resolve([]),
+    prisma.dayPhoto.findMany({
+      where: { dayId: day.id },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, width: true, height: true },
+    }),
+  ]);
   const runSocial: RunSocial = Object.fromEntries(
     [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
   );
@@ -136,6 +156,13 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
           <strong className="font-semibold">Not on the leaderboard yet.</strong> <span className="text-ink-soft">{flagReasons.join(" ")}</span>
         </div>
       )}
+
+      <DayMediaBar
+        dayId={day.id}
+        isMine={isMine}
+        initialCaption={day.caption ?? null}
+        initialPhotos={dayPhotos.map((p) => ({ id: p.id, url: `/api/photos/${p.id}`, width: p.width, height: p.height }))}
+      />
 
       <section className="card grid grid-cols-2 gap-x-6 gap-y-6 p-5 sm:grid-cols-4 lg:grid-cols-8">
         <div className="col-span-2">

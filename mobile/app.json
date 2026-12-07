@@ -29,7 +29,15 @@
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gapr uses GPS to record your ski runs, vertical drop, and speed.",
+          "locationAlwaysAndWhenInUsePermission": "Gapr uses background GPS while your phone is locked in your jacket pocket so every run and chairlift ride is recorded accurately.",
+          "isIosBackgroundLocationEnabled": true
+        }
+      ]
     ],
     "scheme": "gapr",
     "backgroundColor": "#090b10",

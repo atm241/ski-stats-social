@@ -126,6 +126,9 @@ export function createSkiRecorder() {
         carve: detector.carveSummary(),
       };
     },
+    getFixes() {
+      return [...fixes];
+    },
     finalize(name = `Gapr-${new Date(startedAt).toISOString().slice(0, 10)}.gpx`) {
       const tricks = detector.flush();
       const gpx = gpxFromLocations(name, fixes);

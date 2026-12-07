@@ -22,7 +22,8 @@ function getClient() {
     cached.challenge &&
     cached.mountainStoryPin &&
     cached.userBlock &&
-    cached.contentReport
+    cached.contentReport &&
+    cached.dayPhoto
   ) {
     return cached;
   }
