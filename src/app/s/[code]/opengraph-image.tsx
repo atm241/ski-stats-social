@@ -111,16 +111,16 @@ export default async function ShareOgImage({ params }: { params: Promise<{ code:
 
         {/* Center resort + hero vertical */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontSize: 24, color: "#94a3b8", fontWeight: 600 }}>
-            {skierName} · {subDate}
+          <div style={{ display: "flex", fontSize: 24, color: "#94a3b8", fontWeight: 600 }}>
+            {`${skierName} · ${subDate}`}
           </div>
-          <div style={{ fontSize: 64, fontWeight: 900, lineHeight: 1.05, letterSpacing: -1 }}>{headline}</div>
-          <div style={{ fontSize: 82, fontWeight: 900, color: "#34d399", lineHeight: 1.0, marginTop: 4 }}>{vertText}</div>
-          {caption && (
-            <div style={{ fontSize: 24, color: "#cbd5e1", marginTop: 6, maxWidth: 960 }}>
-              &ldquo;{caption.slice(0, 110)}&rdquo;
+          <div style={{ display: "flex", fontSize: 64, fontWeight: 900, lineHeight: 1.05, letterSpacing: -1 }}>{headline}</div>
+          <div style={{ display: "flex", fontSize: 82, fontWeight: 900, color: "#34d399", lineHeight: 1.0, marginTop: 4 }}>{vertText}</div>
+          {caption ? (
+            <div style={{ display: "flex", fontSize: 24, color: "#cbd5e1", marginTop: 6, maxWidth: 960 }}>
+              {`“${caption.slice(0, 110)}”`}
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Bottom stats strip */}

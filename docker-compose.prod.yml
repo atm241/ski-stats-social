@@ -13,7 +13,8 @@
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16
+    shm_size: 2g
     restart: unless-stopped
     command:
       - postgres
@@ -88,7 +89,7 @@ services:
 
   # Daily automated Postgres backup (03:15 UTC) with 14-day retention -> ./backups/
   backup:
-    image: postgres:16-alpine
+    image: postgres:16
     profiles: ["backups"]
     restart: unless-stopped
     depends_on:

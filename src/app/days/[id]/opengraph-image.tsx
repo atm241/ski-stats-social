@@ -69,12 +69,20 @@ export default async function DayOgImage({ params }: { params: Promise<{ id: str
           <div style={{ fontSize: 20, fontWeight: 700, color: "#38bdf8" }}>SKI DAY · 3D REPLAY</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontSize: 24, color: "#94a3b8", fontWeight: 600 }}>
-            {day.user.displayName} · {prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })}
+          <div style={{ display: "flex", fontSize: 24, color: "#94a3b8", fontWeight: 600 }}>
+            {`${day.user.displayName} · ${prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })}`}
           </div>
-          <div style={{ fontSize: 64, fontWeight: 900, lineHeight: 1.05 }}>{day.resortName ?? "Backcountry"}</div>
-          <div style={{ fontSize: 82, fontWeight: 900, color: "#34d399", lineHeight: 1.0 }}>+{feet(day.verticalM)} ft</div>
-          {day.caption && <div style={{ fontSize: 24, color: "#cbd5e1", marginTop: 6 }}>&ldquo;{day.caption.slice(0, 110)}&rdquo;</div>}
+          <div style={{ display: "flex", fontSize: 64, fontWeight: 900, lineHeight: 1.05 }}>
+            {day.resortName ?? "Backcountry"}
+          </div>
+          <div style={{ display: "flex", fontSize: 82, fontWeight: 900, color: "#34d399", lineHeight: 1.0 }}>
+            {`+${feet(day.verticalM)} ft`}
+          </div>
+          {day.caption ? (
+            <div style={{ display: "flex", fontSize: 24, color: "#cbd5e1", marginTop: 6 }}>
+              {`“${day.caption.slice(0, 110)}”`}
+            </div>
+          ) : null}
         </div>
         <div
           style={{
@@ -85,16 +93,16 @@ export default async function DayOgImage({ params }: { params: Promise<{ id: str
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>RUNS</div>
-            <div style={{ fontSize: 34, fontWeight: 800 }}>{day.runCount}</div>
+            <div style={{ display: "flex", fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>RUNS</div>
+            <div style={{ display: "flex", fontSize: 34, fontWeight: 800 }}>{String(day.runCount)}</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>TOP SPEED</div>
-            <div style={{ fontSize: 34, fontWeight: 800 }}>{mph(day.maxSpeedMps)} mph</div>
+            <div style={{ display: "flex", fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>TOP SPEED</div>
+            <div style={{ display: "flex", fontSize: 34, fontWeight: 800 }}>{`${mph(day.maxSpeedMps)} mph`}</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>DISTANCE</div>
-            <div style={{ fontSize: 34, fontWeight: 800 }}>{miles(day.distanceM)} mi</div>
+            <div style={{ display: "flex", fontSize: 16, fontWeight: 700, letterSpacing: 2, color: "#64748b" }}>DISTANCE</div>
+            <div style={{ display: "flex", fontSize: 34, fontWeight: 800 }}>{`${miles(day.distanceM)} mi`}</div>
           </div>
         </div>
       </div>
