@@ -12,6 +12,10 @@ import type { DayKind, DayStats, Segment, SegmentKind, TrackPoint } from "./type
  *    human-powered climbs (skinning or hiking, not told apart) or drives, based on vertical rate, horizontal speed and steepness. Roads are
  *    gentle (<15%) while lifts and ski runs are steep, which is how car rides (driving to
  *    the hill, hitchhiking pass laps) are kept out of the stats.
+ *    Each leg's ends are trimmed of flat time, stationary dwell (even with baro/GPS altitude drift) and
+ *    in-place recording pauses, and lift vs. human-powered is judged on moving time only, so a lunch
+ *    break or a chair stopped mid-ride can't make a lift look like a slow skinner. Uphill "climbs" that
+ *    cover almost no ground are indoor altitude drift and are dropped.
  * 4. Small legs are merged into neighbours so a run with a little uphill bump stays one run.
  * Vertical = total descent across runs, the same rule for resort and backcountry days.
  */
@@ -21,11 +25,27 @@ const MEAN_HALF_WINDOW_S = 10;
 const PIVOT_HYSTERESIS_M = 15;
 const MIN_LEG_M = 30;
 const FLAT_TRIM_M = 3;
-/** Chairlifts climb ~1–3 m/s, strong skinners ~0.3 m/s. */
-const LIFT_MIN_VERTICAL_RATE = 0.45;
-/** Nobody skins or bootpacks faster than ~1.5 m/s over the ground, so a slow-climbing but quick traverse
- * (Park City's Quicksilver Gondola: ~5% grade at 4.5 m/s) is a lift. */
-const SKIN_MAX_SPEED = 2.5;
+/** Chairlifts climb ≥0.42 m/s while moving, strong skinners ~0.15–0.32 m/s. Measured on moving time only. */
+const LIFT_MIN_VERTICAL_RATE = 0.42;
+/** Nobody sustains more than ~1.6 m/s over the ground on skins or boots uphill, while even slow fixed-grip
+ * connector chairs move ≥2 m/s, and a slow-climbing but quick traverse (Park City's Quicksilver Gondola:
+ * ~5% grade at 4.5 m/s) is a lift. Measured on moving time only. */
+const SKIN_MAX_SPEED = 2.0;
+/** A gap this long between fixes is a recording pause (app backgrounded, watch paused), not travel. */
+const PAUSE_GAP_MS = 90_000;
+/** Dwell detection at leg ends: over this window, staying inside DWELL_RADIUS_M and DWELL_MAX_DELE_M is
+ * standing still (lodge, lift line, top of the chair), even if baro/GPS altitude drifts by more than
+ * FLAT_TRIM_M. Long enough that the slowest bootpack (~0.09 m/s vertical) still reads as moving. */
+const DWELL_WINDOW_S = 120;
+const DWELL_RADIUS_M = 25;
+const DWELL_MAX_DELE_M = 8;
+/** Moving-window samples below both of these are stops (mid-ride lift stop, rest break) and don't count as active. */
+const MOVING_MIN_DIST_M = 15;
+const MOVING_MIN_DELE_M = 5;
+/** Uphill "climbs" that cover almost no ground are baro/GPS altitude drift while sitting indoors. */
+const DRIFT_MAX_PATH_M = 80;
+const DRIFT_MAX_ACTIVE_S = 180;
+const DRIFT_MAX_GRADE = 1.2;
 /** Downhill: fast and road-gentle is a car; faster than any sustained skiing is a car regardless. */
 const DRIVE_MIN_SPEED = 12;
 const DRIVE_MAX_GRADE = 0.12;
@@ -180,6 +200,95 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
     return d;
   };
 
+  const apart = (i: number, j: number) => haversine(points[i].lat, points[i].lon, points[j].lat, points[j].lon);
+  /** Stayed put between i and j: small horizontal displacement and small (smoothed) elevation change. */
+  const still = (i: number, j: number) => apart(i, j) < DWELL_RADIUS_M && Math.abs(ele[j] - ele[i]) < DWELL_MAX_DELE_M;
+  const paused = (i: number) => points[i + 1].t - points[i].t > PAUSE_GAP_MS;
+
+  /**
+   * Walks forward from `from` past stationary dwell (lodge breaks, lift lines) and in-place recording
+   * pauses, returning where sustained movement begins — or `to` if the whole span is stationary.
+   * Altitude may drift several metres while sitting indoors, which FLAT_TRIM_M alone can't trim.
+   */
+  const moveStart = (from: number, to: number) => {
+    let s = from;
+    let j = from;
+    while (s < to) {
+      if (paused(s)) {
+        if (!still(s, s + 1)) return s; // moved while paused: the travel itself is part of the leg
+        s++;
+        continue;
+      }
+      j = Math.max(j, s);
+      while (j < to && points[j].t - points[s].t < DWELL_WINDOW_S * 1000 && !paused(j)) j++;
+      if (!still(s, j)) {
+        // Movement starts somewhere in this window: skip the points still huddled at its start.
+        let k = s;
+        while (k < j && apart(s, k + 1) < DWELL_RADIUS_M / 2 && Math.abs(ele[k + 1] - ele[s]) < FLAT_TRIM_M) k++;
+        return k;
+      }
+      s++;
+    }
+    return to;
+  };
+
+  /** Mirror of moveStart: walks backward from `to` to where sustained movement ends. */
+  const moveEnd = (from: number, to: number) => {
+    let e = to;
+    let j = to;
+    while (e > from) {
+      if (paused(e - 1)) {
+        if (!still(e - 1, e)) return e;
+        e--;
+        continue;
+      }
+      j = Math.min(j, e);
+      while (j > from && points[e].t - points[j].t < DWELL_WINDOW_S * 1000 && !paused(j - 1)) j--;
+      if (!still(j, e)) {
+        let k = e;
+        while (k > j && apart(e, k - 1) < DWELL_RADIUS_M / 2 && Math.abs(ele[k - 1] - ele[e]) < FLAT_TRIM_M) k--;
+        return k;
+      }
+      e--;
+    }
+    return from;
+  };
+
+  /**
+   * Climb rate and ground speed over moving time only: ~1-minute samples across [s..e], skipping
+   * samples that straddle a recording pause or where we barely moved (a chair stopped mid-ride, a
+   * rest on the skin track), so stops can't make a lift look as slow as a skinner.
+   */
+  const movingStats = (s: number, e: number) => {
+    let activeS = 0;
+    let climb = 0;
+    let dist = 0;
+    const speeds: number[] = [];
+    const rates: number[] = [];
+    let i = s;
+    for (let j = s + 1; j <= e; j++) {
+      if (j < e && points[j].t - points[i].t < PATH_SAMPLE_S * 1000) continue;
+      const dt = (points[j].t - points[i].t) / 1000;
+      const d = apart(i, j);
+      const dEle = ele[j] - ele[i];
+      i = j;
+      if (dt <= 0 || dt * 1000 > PAUSE_GAP_MS) continue;
+      if (d < MOVING_MIN_DIST_M && Math.abs(dEle) < MOVING_MIN_DELE_M) continue;
+      activeS += dt;
+      climb += dEle;
+      dist += d;
+      // a short trailing sample is mostly GPS jitter; count it in the totals but not the percentile
+      if (dt >= PATH_SAMPLE_S / 2) {
+        speeds.push(d / dt);
+        rates.push(dEle / dt);
+      }
+    }
+    if (activeS === 0) return null;
+    // Samples that half-overlap a stop still count, so the aggregate alone can understate a stopped
+    // chair; the 75th percentile reflects its cruising climb rate and speed.
+    return { activeS, verticalRate: Math.max(p75(rates), climb / activeS), speed: Math.max(p75(speeds), dist / activeS) };
+  };
+
   const pivots = zigzag(ele, PIVOT_HYSTERESIS_M);
   const legs: Leg[] = [];
   for (let p = 0; p + 1 < pivots.length; p++) {
@@ -195,17 +304,27 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
     for (let i = a; i <= b; i++) if (Math.abs(ele[i] - ele[a]) < FLAT_TRIM_M) s = i;
     let e = b;
     for (let i = b; i >= s; i--) if (Math.abs(ele[b] - ele[i]) < FLAT_TRIM_M) e = i;
+    // Then trim stationary dwell and in-place recording pauses that altitude drift kept inside the
+    // leg, so a lunch break before a chair becomes a break between segments, not part of the ride.
+    s = moveStart(s, e);
+    const stationary = s >= e;
+    if (!stationary) e = moveEnd(s, e);
     const activeS = Math.max(1, (points[e].t - points[s].t) / 1000);
     const distanceM = cumDist[e] - cumDist[s];
     const avgSpeed = distanceM / activeS;
     const verticalRate = vertical / activeS;
 
     let kind: Leg["kind"];
-    if (vertical < MIN_LEG_M) kind = "minor";
+    if (vertical < MIN_LEG_M || stationary) kind = "minor";
     else if (up) {
-      const grade = vertical / Math.max(pathDistance(s, e), 1);
-      if (avgSpeed > UP_DRIVE_MIN_SPEED || (avgSpeed > UP_SLOW_DRIVE_MIN_SPEED && grade < ROAD_MAX_GRADE)) kind = "drive";
-      else if (verticalRate >= LIFT_MIN_VERTICAL_RATE || pathDistance(s, e) / activeS >= SKIN_MAX_SPEED) kind = "lift";
+      const path = pathDistance(s, e);
+      const grade = vertical / Math.max(path, 1);
+      const moving = movingStats(s, e);
+      const climbRate = moving?.verticalRate ?? verticalRate;
+      const groundSpeed = moving?.speed ?? path / activeS;
+      if (path < DRIFT_MAX_PATH_M && (activeS > DRIFT_MAX_ACTIVE_S || grade > DRIFT_MAX_GRADE)) kind = "minor"; // altitude drift in place
+      else if (avgSpeed > UP_DRIVE_MIN_SPEED || (avgSpeed > UP_SLOW_DRIVE_MIN_SPEED && grade < ROAD_MAX_GRADE)) kind = "drive";
+      else if (climbRate >= LIFT_MIN_VERTICAL_RATE || groundSpeed >= SKIN_MAX_SPEED) kind = "lift";
       else kind = "skin";
     } else {
       const grade = vertical / Math.max(distanceM, 1);
@@ -282,3 +401,8 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const p75 = (xs: number[]) => {
+  if (!xs.length) return 0;
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.75))];
+};

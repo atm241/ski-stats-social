@@ -1,8 +1,8 @@
 "use client";
 
-import { Circle, Film, Pause, Play, RectangleHorizontal, RectangleVertical, Swords, Video, X } from "lucide-react";
+import { Circle, Film, Pause, Play, RectangleHorizontal, RectangleVertical, SkipForward, Swords, Video, Volume2, VolumeX, X } from "lucide-react";
 import { initials } from "@/lib/avatars";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
@@ -15,7 +15,17 @@ import type { SkierKit } from "@/lib/skierKit";
 import { mountainUrl } from "@/lib/mountain/source";
 import { buildMountainScene } from "@/lib/mountain/buildScene";
 import { buildDirectorCut, sampleDirectorCut } from "@/lib/mountain/director";
-import { activeClipAtClock, matchClipToDay, type SyncedClip } from "@/lib/mountain/mediaSync";
+import {
+  clipTimelineFraction,
+  effectiveClipStartMs,
+  findTriggeredClip,
+  forgetClipsAfter,
+  matchClipToDay,
+  NUDGE_STEP_S,
+  nudgeClip,
+  spotlightPlayS,
+  type SyncedClip,
+} from "@/lib/mountain/mediaSync";
 import { createOccluderHider } from "@/lib/mountain/occlusion";
 import { createParkTricks, type TrickFrame } from "@/lib/mountain/park";
 import { type Activity, buildTimeline, indexAt, type ReplayPoint } from "@/lib/mountain/replay";
@@ -64,6 +74,51 @@ interface Engine {
   setMood: (m: MountainMood) => void;
   startRecording: () => void;
   cancelRecording: () => void;
+  /** Seek to a synced clip and open it in the Spotlight right away. */
+  playClip: (clip: SyncedClip) => void;
+}
+
+/** Auto-Cut Spotlight: a synced clip playing full-frame while the 3D flyover holds its spot. */
+interface Spotlight {
+  clip: SyncedClip;
+  startedAtWallMs: number;
+  durationS: number;
+}
+/** Wall-clock pause bookkeeping so photo Spotlights freeze while the replay is paused. */
+interface SpotlightClock {
+  pausedMs: number;
+  pausedAt: number | null;
+}
+/** Clips nudged before the track start still fire when playback begins from 0. */
+const PRE_ROLL_MS = 6 * 60_000;
+const KEN_BURNS_SCALE = 1.12;
+
+function spotlightElapsedS(sp: Spotlight, media: HTMLVideoElement | HTMLImageElement | null, clock: SpotlightClock): number {
+  if (sp.clip.kind === "video" && media instanceof HTMLVideoElement) return media.currentTime;
+  const now = clock.pausedAt ?? performance.now();
+  return Math.max(0, (now - sp.startedAtWallMs - clock.pausedMs) / 1000);
+}
+
+/** Try real audio first; if autoplay policy blocks unmuted play, fall back to muted. */
+function playWithAudioFallback(el: HTMLVideoElement, onMuted: () => void) {
+  el.play().catch(() => {
+    el.muted = true;
+    onMuted();
+    el.play().catch(() => {});
+  });
+}
+
+/** Source rect that center-crops (object-fit: cover) a `sw`×`sh` source into a `dw`×`dh` frame, optionally zoomed. */
+function coverRect(sw: number, sh: number, dw: number, dh: number, zoom = 1) {
+  const srcAspect = sw / Math.max(1, sh);
+  const dstAspect = dw / Math.max(1, dh);
+  let w = sw;
+  let h = sh;
+  if (srcAspect > dstAspect) w = sh * dstAspect;
+  else if (srcAspect < dstAspect) h = sw / dstAspect;
+  w /= zoom;
+  h /= zoom;
+  return { sx: (sw - w) / 2, sy: (sh - h) / 2, sw: w, sh: h };
 }
 
 type Rider = { avatar: string; displayName: string; kit?: SkierKit };
@@ -127,11 +182,24 @@ function ReplayViewer3D(props: ReplayViewerProps) {
   const [recording, setRecording] = useState<null | { elapsed: number; error?: string }>(null);
   const [clips, setClips] = useState<SyncedClip[]>([]);
   const clipInputRef = useRef<HTMLInputElement>(null);
-  const pipMediaRef = useRef<HTMLVideoElement | HTMLImageElement | null>(null);
   const clipsRef = useRef<SyncedClip[]>([]);
   useEffect(() => {
     clipsRef.current = clips;
   }, [clips]);
+  // Auto-Cut Spotlight state
+  const [spotlight, setSpotlight] = useState<Spotlight | null>(null);
+  const [spotlightPct, setSpotlightPct] = useState(0);
+  const [clipMuted, setClipMuted] = useState(false);
+  /** Maps a day clock (ms) to the scrubber's 0..1 axis (the timeline is activity-weighted, not clock-linear). */
+  const [clockToProgress, setClockToProgress] = useState<((ms: number) => number) | null>(null);
+  const playedClipIdsRef = useRef<Set<string>>(new Set());
+  const spotlightActiveRef = useRef(false);
+  const spotlightRef = useRef<Spotlight | null>(null);
+  const spotlightMediaRef = useRef<HTMLVideoElement | HTMLImageElement | null>(null);
+  const spotlightClockRef = useRef<SpotlightClock>({ pausedMs: 0, pausedAt: null });
+  useEffect(() => {
+    spotlightRef.current = spotlight;
+  }, [spotlight]);
   useEffect(() => {
     return () => {
       clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
@@ -178,6 +246,20 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       const pts = tl.points;
       const n = pts.length;
       const clockFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+      const pAtClock = (ms: number) => {
+        let lo = 0;
+        let hi = n - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (pts[mid].t <= ms) lo = mid;
+          else hi = mid - 1;
+        }
+        const a = pts[lo];
+        const b = pts[Math.min(lo + 1, n - 1)];
+        const f = b.t > a.t ? Math.max(0, Math.min(1, (ms - a.t) / (b.t - a.t))) : 0;
+        return a.p + (b.p - a.p) * f;
+      };
+      setClockToProgress(() => (ms: number) => Math.max(0, Math.min(1, pAtClock(ms) / Math.max(1e-9, tl.rawLength))));
 
       // Run number and idle-stretch meaning for every point, computed once.
       const runNo: number[] = [];
@@ -297,7 +379,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           if (Math.hypot(b.x - a.x, b.z - a.z) > 1) m.yaw = lerpAngle(m.yaw, Math.atan2(b.x - a.x, b.z - a.z), 1 - Math.exp(-dt * 6));
           m.fig.object.position.copy(m.pos);
           m.fig.object.rotation.y = m.yaw;
-          m.fig.pose(a.activity, isPlaying ? dt * Math.min(2, speedX) : 0, null);
+          m.fig.pose(a.activity, isPlaying && !spotlightActiveRef.current ? dt * Math.min(2, speedX) : 0, null);
           m.fig.setGroundY(built.terrain.yAt(m.pos.x, m.pos.z), a.activity !== "lift");
           m.marker.position.copy(m.pos).add(new THREE.Vector3(0, m.fig.height + 10, 0));
         }
@@ -426,6 +508,51 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       const comp = document.createElement("canvas");
       const ctx = comp.getContext("2d")!;
       let hudNow: Hud | null = null;
+      /** Auto-cut: while a Spotlight is up, the export shows the real clip full-frame instead of the 3D scene. */
+      const drawSpotlightFrame = (w: number, h: number, u: number, font: string) => {
+        const sp = spotlightRef.current;
+        const media = spotlightMediaRef.current;
+        if (!sp || !media) return false;
+        const isVid = media instanceof HTMLVideoElement;
+        const mw = isVid ? media.videoWidth : media.naturalWidth;
+        const mh = isVid ? media.videoHeight : media.naturalHeight;
+        if (!(isVid ? media.readyState >= 2 : media.complete) || !mw || !mh) return false;
+        const frac = Math.min(1, spotlightElapsedS(sp, media, spotlightClockRef.current) / Math.max(0.1, sp.durationS));
+        const crop = coverRect(mw, mh, w, h, isVid ? 1 : 1 + (KEN_BURNS_SCALE - 1) * frac);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(media, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+        ctx.save();
+        // Bottom-left Gapr telemetry pill
+        const label = hudNow ? `${hudNow.label.slice(0, 30)} · ${hudNow.clock} · ${hudNow.verticalFt.toLocaleString()} ft` : sp.clip.name.slice(0, 30);
+        ctx.font = `600 ${17 * u}px ${font}`;
+        const brandW = ctx.measureText("GAPR").width;
+        ctx.font = `500 ${17 * u}px ${font}`;
+        const textW = ctx.measureText(label).width;
+        const padX = 16 * u;
+        const pillH = 40 * u;
+        const pillW = Math.min(w - 48 * u, padX * 2 + brandW + 14 * u + textW);
+        const px = 24 * u;
+        const py = h - pillH - 28 * u;
+        ctx.fillStyle = "rgba(9,11,16,0.72)";
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, pillH / 2);
+        ctx.fill();
+        ctx.textBaseline = "middle";
+        ctx.font = `600 ${17 * u}px ${font}`;
+        ctx.fillStyle = "#5cc8ff";
+        ctx.fillText("GAPR", px + padX, py + pillH / 2);
+        ctx.font = `500 ${17 * u}px ${font}`;
+        ctx.fillStyle = "#e8edf5";
+        ctx.fillText(label, px + padX + brandW + 14 * u, py + pillH / 2, pillW - padX * 2 - brandW - 14 * u);
+        // Thin progress line along the bottom edge
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.fillRect(0, h - 4 * u, w, 4 * u);
+        ctx.fillStyle = "#5cc8ff";
+        ctx.fillRect(0, h - 4 * u, w * frac, 4 * u);
+        ctx.restore();
+        return true;
+      };
       const drawComposite = () => {
         const src = renderer.domElement;
         const vertical = portraitRef.current;
@@ -436,24 +563,13 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           comp.height = h;
         }
         // Center-crop cleanly if aspect differs (e.g. recording 9:16 from a wider container)
-        const srcAspect = src.width / Math.max(1, src.height);
-        const dstAspect = w / Math.max(1, h);
-        let sx = 0;
-        let sy = 0;
-        let sw = src.width;
-        let sh = src.height;
-        if (srcAspect > dstAspect) {
-          sw = Math.round(src.height * dstAspect);
-          sx = Math.round((src.width - sw) / 2);
-        } else if (srcAspect < dstAspect) {
-          sh = Math.round(src.width / dstAspect);
-          sy = Math.round((src.height - sh) / 2);
-        }
-        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
-        if (!hudNow) return;
+        const crop = coverRect(src.width, src.height, w, h);
+        ctx.drawImage(src, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
         const u = w / (vertical ? 720 : 1280);
-        ctx.save();
         const font = "Geist, ui-sans-serif, system-ui, sans-serif";
+        if (drawSpotlightFrame(w, h, u, font)) return;
+        if (!hudNow) return;
+        ctx.save();
         const boxW = vertical ? 460 * u : 430 * u;
         const boxH = hudNow.caption ? 146 * u : 118 * u;
         ctx.fillStyle = "rgba(9,11,16,0.8)";
@@ -497,28 +613,6 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           ctx.fillStyle = "#5cc8ff";
           ctx.font = `600 ${20 * u}px ${font}`;
           ctx.fillText(hudNow.trick.label, 44 * u, ty + 30 * u);
-        }
-        // Burn active Action-Cam / Phone PiP clip into the exported video when present
-        const pipEl = pipMediaRef.current;
-        if (pipEl) {
-          const ready = pipEl instanceof HTMLVideoElement ? pipEl.readyState >= 2 : pipEl.complete && pipEl.naturalWidth > 0;
-          if (ready) {
-            const pipW = vertical ? 240 * u : 310 * u;
-            const pipH = Math.round(pipW * (9 / 16));
-            const pipX = w - pipW - 24 * u;
-            const pipY = h - pipH - 70 * u;
-            ctx.save();
-            ctx.beginPath();
-            ctx.roundRect(pipX, pipY, pipW, pipH, 12 * u);
-            ctx.clip();
-            ctx.drawImage(pipEl, pipX, pipY, pipW, pipH);
-            ctx.restore();
-            ctx.strokeStyle = "rgba(255,255,255,0.28)";
-            ctx.lineWidth = 2 * u;
-            ctx.beginPath();
-            ctx.roundRect(pipX, pipY, pipW, pipH, 12 * u);
-            ctx.stroke();
-          }
         }
         // Bottom title + Gapr badge
         ctx.fillStyle = "rgba(9,11,16,0.72)";
@@ -587,12 +681,37 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       let inPipe = false; // pipe walls hide a side view: film it from high behind instead
       let directorShot: { shot: string; caption: string; clipFraction: number } | null = null;
 
+      // Auto-Cut Spotlight: watch the day clock for synced clip starts and hold the flyover while one plays.
+      let prevClockMs = pts[0].t - PRE_ROLL_MS;
+      let resyncClips = false; // set after any seek/jump so the next frame re-anchors instead of "crossing" clips
+      let lastDirectorClip = -1;
+      const openSpotlight = (clip: SyncedClip) => {
+        playedClipIdsRef.current.add(clip.id);
+        spotlightActiveRef.current = true;
+        spotlightClockRef.current = { pausedMs: 0, pausedAt: null };
+        setSpotlightPct(0);
+        setSpotlight({ clip, startedAtWallMs: performance.now(), durationS: clip.maxPlayS });
+        hudTimer = 0;
+      };
+      const closeSpotlight = () => {
+        spotlightActiveRef.current = false;
+        setSpotlight(null);
+      };
+      const rewindClips = () => {
+        closeSpotlight();
+        resyncClips = true;
+      };
+
       stage.onFrame((dt) => {
         let i = 0;
         let a = pts[0];
         let b = pts[Math.min(1, n - 1)];
+        let f = 0;
         let myVerticalM = 0;
         let oppVerticalM = 0;
+        let jumped = false;
+        // Timeline holds still (camera settles on the spot) while a Spotlight clip plays.
+        const advancing = isPlaying && !spotlightActiveRef.current;
 
         if (ghost) {
           if (isPlaying) {
@@ -624,7 +743,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
             ghostTrailGeo.instanceCount = opp.i;
           }
         } else if (isDirector) {
-          if (isPlaying) {
+          if (advancing) {
             reelTimeS = Math.min(cut.totalDurationS, reelTimeS + dt * speedX * slow);
             if (reelTimeS >= cut.totalDurationS) {
               isPlaying = false;
@@ -633,15 +752,19 @@ function ReplayViewer3D(props: ReplayViewerProps) {
             }
           }
           const mapped = sampleDirectorCut(cut, reelTimeS);
+          // cutting between highlight runs jumps the clock: don't count skipped stretches as "crossed"
+          jumped = mapped.clipIndex !== lastDirectorClip;
+          lastDirectorClip = mapped.clipIndex;
           playhead = mapped.p;
           directorShot = { shot: mapped.clip.shot, caption: mapped.clip.caption, clipFraction: mapped.clipFraction };
           const sampled = sampleAt(playhead);
           i = sampled.i;
           a = sampled.a;
           b = sampled.b;
+          f = sampled.f;
         } else {
           directorShot = null;
-          if (isPlaying) {
+          if (advancing) {
             playhead = Math.min(tl.rawLength, playhead + dt * rate() * slow);
             if (playhead >= tl.rawLength) {
               isPlaying = false;
@@ -653,6 +776,23 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           i = sampled.i;
           a = sampled.a;
           b = sampled.b;
+          f = sampled.f;
+        }
+
+        if (!ghost) {
+          const clockNow = a.t + (b.t - a.t) * f;
+          if (resyncClips) {
+            resyncClips = false;
+            playedClipIdsRef.current = forgetClipsAfter(clipsRef.current, playedClipIdsRef.current, clockNow);
+            // from the very start of the day, also catch clips nudged to just before the first GPS fix
+            prevClockMs = !isDirector && playhead <= 0 ? clockNow - PRE_ROLL_MS : clockNow;
+          } else if (jumped) prevClockMs = clockNow;
+          if (advancing) {
+            const hit = findTriggeredClip(clipsRef.current, prevClockMs, clockNow, playedClipIdsRef.current);
+            if (hit) openSpotlight(hit);
+            // re-check just behind this clip once it's done, so back-to-back clips crossed in one frame still play
+            prevClockMs = hit ? effectiveClipStartMs(hit) - 1 : clockNow;
+          }
         }
 
         const dx = b.x - a.x;
@@ -680,11 +820,11 @@ function ReplayViewer3D(props: ReplayViewerProps) {
         } else if (Math.hypot(dx, dz) > 1) yaw = lerpAngle(yaw, travel, 1 - Math.exp(-dt * 6));
         skier.object.position.copy(pos);
         skier.object.rotation.y = yaw;
-        skier.pose(a.activity, isPlaying ? dt * Math.min(2, speedX) : 0, trick);
+        skier.pose(a.activity, advancing ? dt * Math.min(2, speedX) : 0, trick);
         const groundY = built.terrain.yAt(pos.x, pos.z);
         skier.setGroundY(groundY, a.activity !== "lift");
         const groundSpeed = Math.hypot(dx, dz) / Math.max(0.001, (b.t - a.t) / 1000); // real m/s on the snow
-        if (isPlaying && a.activity === "run" && groundSpeed > SPRAY_MIN_SPEED && (!trick || trick.pose === "ride")) {
+        if (advancing && a.activity === "run" && groundSpeed > SPRAY_MIN_SPEED && (!trick || trick.pose === "ride")) {
           const roll = skier.carveRoll();
           sprayAcc += dt * (Math.abs(roll) > 0.14 ? 26 : 10);
           while (sprayAcc >= 1) {
@@ -777,8 +917,13 @@ function ReplayViewer3D(props: ReplayViewerProps) {
         setPlaying: (v) => {
           if (v) {
             if (ghost && raceElapsedS >= raceTotalS) raceElapsedS = 0;
-            else if (isDirector && reelTimeS >= cut.totalDurationS) reelTimeS = 0;
-            else if (!ghost && !isDirector && playhead >= tl.rawLength) playhead = 0;
+            else if (isDirector && reelTimeS >= cut.totalDurationS) {
+              reelTimeS = 0;
+              rewindClips();
+            } else if (!ghost && !isDirector && playhead >= tl.rawLength) {
+              playhead = 0;
+              rewindClips();
+            }
           }
           isPlaying = v;
           setPlaying(v);
@@ -788,6 +933,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           if (ghost) raceElapsedS = clamped * raceTotalS;
           else if (isDirector) reelTimeS = clamped * cut.totalDurationS;
           else playhead = clamped * tl.rawLength;
+          if (!ghost) rewindClips();
         },
         seekToClock: (ms) => {
           if (ghost || !pts.length) return;
@@ -796,6 +942,13 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           const pt = pts.find((p) => p.t >= ms) ?? pts[pts.length - 1];
           playhead = pt.p;
           hudTimer = 0;
+          rewindClips();
+        },
+        playClip: (clip) => {
+          engine.current?.seekToClock(effectiveClipStartMs(clip));
+          openSpotlight(clip);
+          isPlaying = true;
+          setPlaying(true);
         },
         setSpeed: (v) => (speedX = v),
         setLength: (min) => (lengthS = min * 60),
@@ -803,6 +956,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           isDirector = v;
           reelTimeS = 0;
           playhead = v ? cut.clips[0].fromP : 0;
+          rewindClips();
           isPlaying = true;
           setPlaying(true);
         },
@@ -822,6 +976,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           raceElapsedS = 0;
           reelTimeS = 0;
           playhead = isDirector ? cut.clips[0].fromP : 0;
+          if (!ghost) rewindClips();
           speedX = ghost ? 2 : 1;
           setSpeed(speedX);
           isPlaying = true;
@@ -833,6 +988,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
 
       return () => {
         finishRecording(false);
+        closeSpotlight();
         engine.current = null;
         skier.dispose();
         ghostFig?.dispose();
@@ -858,39 +1014,115 @@ function ReplayViewer3D(props: ReplayViewerProps) {
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const total = ghost ? ghostTotalS : director ? directorTotalS : lengthMin * 60;
-  const activeClip = hud ? activeClipAtClock(clips, hud.clockMs) : null;
-  const activeClipId = activeClip?.clip.id ?? null;
+  const trackStartMs = track.t0;
+  const trackEndMs = track.t0 + (track.pts.at(-1)?.[0] ?? 0) * 1000;
+  const clipClockFmt = useMemo(() => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone }), [timeZone]);
+
+  // ── Auto-Cut Spotlight lifecycle ──
+  const endSpotlight = useCallback(() => {
+    spotlightActiveRef.current = false; // the flyover resumes from the exact spot it held
+    setSpotlight(null);
+  }, []);
+  const spotlightKey = spotlight ? `${spotlight.clip.id}:${spotlight.startedAtWallMs}` : null;
+  // Main Play/Pause also drives the clip: pause the video / freeze the photo timer, and resume.
   useEffect(() => {
-    const el = pipMediaRef.current;
-    if (!(el instanceof HTMLVideoElement)) return;
-    if (playing) el.play().catch(() => {});
-    else el.pause();
-  }, [playing, activeClipId]);
+    if (!spotlightKey) return;
+    const el = spotlightMediaRef.current;
+    const clock = spotlightClockRef.current;
+    if (playing) {
+      if (clock.pausedAt !== null) {
+        clock.pausedMs += performance.now() - clock.pausedAt;
+        clock.pausedAt = null;
+      }
+      if (el instanceof HTMLVideoElement) playWithAudioFallback(el, () => setClipMuted(true));
+      else el?.getAnimations().forEach((a) => a.play());
+    } else {
+      clock.pausedAt ??= performance.now();
+      if (el instanceof HTMLVideoElement) el.pause();
+      else el?.getAnimations().forEach((a) => a.pause());
+    }
+  }, [playing, spotlightKey]);
+  // Progress bar + auto-close once the clip has had its real-time moment.
+  useEffect(() => {
+    if (!spotlight || !playing) return;
+    const id = window.setInterval(() => {
+      const clock = spotlightClockRef.current;
+      const elapsed = spotlightElapsedS(spotlight, spotlightMediaRef.current, clock);
+      setSpotlightPct(Math.min(1, elapsed / Math.max(0.1, spotlight.durationS)));
+      const wallS = (performance.now() - spotlight.startedAtWallMs - clock.pausedMs) / 1000;
+      // a video that never loads (unsupported codec) must not hold the replay hostage
+      if (elapsed >= spotlight.durationS || wallS > spotlight.durationS + 8) endSpotlight();
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [spotlight, playing, endSpotlight]);
+
+  function toggleClipMuted() {
+    const next = !clipMuted;
+    setClipMuted(next);
+    const el = spotlightMediaRef.current;
+    if (el instanceof HTMLVideoElement) {
+      el.muted = next;
+      if (!next && playing) el.play().catch(() => {});
+    }
+  }
+
+  function setClipPlayS(id: string, mediaDurationS: number) {
+    const playS = spotlightPlayS("video", mediaDurationS);
+    setClips((prev) => prev.map((c) => (c.id === id && c.maxPlayS !== playS ? { ...c, maxPlayS: playS } : c)));
+    setSpotlight((s) => (s && s.clip.id === id && s.durationS !== playS ? { ...s, durationS: playS } : s));
+  }
+
+  /** Read a dropped video's length up front so its Spotlight runs exactly as long as the clip (≤12s). */
+  function probeVideoDuration(clip: SyncedClip) {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    v.onloadedmetadata = () => {
+      setClipPlayS(clip.id, v.duration);
+      v.removeAttribute("src");
+      v.load();
+    };
+    v.src = clip.url;
+  }
 
   function onAddClips(files: FileList | null) {
     if (!files || !files.length) return;
-    const startMs = track.t0;
-    const endMs = track.t0 + (track.pts.at(-1)?.[0] ?? 0) * 1000;
     const added: SyncedClip[] = [];
     Array.from(files).forEach((file, idx) => {
       const isVid = file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(file.name);
       const isImg = file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|heic)$/i.test(file.name);
       if (!isVid && !isImg) return;
-      const m = matchClipToDay(file.lastModified, startMs, endMs, segments, clips.length + idx);
+      const m = matchClipToDay(file.lastModified, trackStartMs, trackEndMs, segments, clips.length + idx);
+      const kind = isVid ? "video" : "image";
       added.push({
         id: `${Date.now()}-${idx}-${file.name}`,
         name: file.name,
         url: URL.createObjectURL(file),
-        kind: isVid ? "video" : "image",
+        kind,
         startMs: m.startMs,
         durationS: isVid ? 18 : 10,
         matchedBy: m.matchedBy,
+        nudgeS: 0,
+        maxPlayS: spotlightPlayS(kind),
       });
     });
-    if (added.length) setClips((prev) => [...prev, ...added].sort((a, b) => a.startMs - b.startMs));
+    if (!added.length) return;
+    setClips((prev) => [...prev, ...added].sort((a, b) => a.startMs - b.startMs));
+    added.filter((c) => c.kind === "video").forEach(probeVideoDuration);
+  }
+
+  function nudgeSync(id: string, deltaS: number) {
+    const target = clips.find((c) => c.id === id);
+    if (!target) return;
+    const next = nudgeClip(target, deltaS);
+    setClips((prev) => prev.map((c) => (c.id === id ? next : c)));
+    // nudged ahead of the playhead → let it fire again when the replay gets there
+    if (hud && effectiveClipStartMs(next) > hud.clockMs) playedClipIdsRef.current.delete(id);
   }
 
   function removeClip(id: string) {
+    if (spotlight?.clip.id === id) endSpotlight();
+    playedClipIdsRef.current.delete(id);
     setClips((prev) => {
       const target = prev.find((c) => c.id === id);
       if (target) URL.revokeObjectURL(target.url);
@@ -963,7 +1195,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
             </div>
           )}
           {recording && (
-            <div className="absolute top-3 right-3 flex items-center gap-2 rounded-lg border border-white/10 bg-bg/85 py-1 pr-1 pl-3 text-sm shadow-xl backdrop-blur">
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-white/10 bg-bg/85 py-1 pr-1 pl-3 text-sm shadow-xl backdrop-blur">
               {recording.error ? (
                 <span className="text-bad">{recording.error}</span>
               ) : (
@@ -977,36 +1209,77 @@ function ReplayViewer3D(props: ReplayViewerProps) {
               </button>
             </div>
           )}
-          {/* Synced Action-Cam / Phone Video Picture-in-Picture overlay */}
-          {activeClip && (
-            <div className="absolute right-3 bottom-3 z-20 w-52 overflow-hidden rounded-xl border border-white/20 bg-bg/90 shadow-2xl backdrop-blur sm:w-64">
-              {activeClip.clip.kind === "video" ? (
+          {/* Auto-Cut Spotlight: the synced clip takes the full frame while the 3D flyover holds its spot */}
+          {spotlight && (
+            <div className="absolute inset-0 z-20 overflow-hidden bg-black" role="region" aria-label={`Clip: ${spotlight.clip.name}`}>
+              {spotlight.clip.kind === "video" ? (
                 <video
-                  key={activeClip.clip.id}
+                  key={spotlightKey}
                   ref={(el) => {
-                    pipMediaRef.current = el;
+                    spotlightMediaRef.current = el;
                   }}
-                  src={activeClip.clip.url}
-                  autoPlay
-                  muted
-                  loop
+                  src={spotlight.clip.url}
+                  muted={clipMuted}
                   playsInline
-                  className="aspect-video w-full object-cover"
+                  onLoadedMetadata={(e) => setClipPlayS(spotlight.clip.id, e.currentTarget.duration)}
+                  onEnded={endSpotlight}
+                  onError={endSpotlight}
+                  className="h-full w-full object-cover"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
+                  key={spotlightKey}
                   ref={(el) => {
-                    pipMediaRef.current = el;
+                    spotlightMediaRef.current = el;
+                    // slow Ken Burns push-in over the photo's hold (paused/resumed with the replay)
+                    if (el && !el.getAnimations().length) {
+                      el.animate([{ transform: "scale(1)" }, { transform: `scale(${KEN_BURNS_SCALE})` }], {
+                        duration: spotlight.durationS * 1000,
+                        easing: "ease-out",
+                        fill: "forwards",
+                      });
+                    }
                   }}
-                  src={activeClip.clip.url}
-                  alt={activeClip.clip.name}
-                  className="aspect-video w-full object-cover"
+                  src={spotlight.clip.url}
+                  alt={spotlight.clip.name}
+                  className="h-full w-full object-cover will-change-transform"
                 />
               )}
-              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]">
-                <span className="truncate font-medium text-ink">{activeClip.clip.name}</span>
-                <span className="shrink-0 text-accent">{activeClip.clip.matchedBy === "timestamp" ? "Time synced" : "Run snap"}</span>
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" aria-hidden />
+              {hud && (
+                <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-8.5rem)] items-center gap-2.5 rounded-full border border-white/10 bg-bg/70 py-1.5 pr-3 pl-1.5 text-xs shadow-xl backdrop-blur">
+                  <span className="shrink-0 rounded-full bg-accent-dim px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent">
+                    CLIP · {spotlight.clip.matchedBy === "timestamp" ? "Time synced" : "Run snap"}
+                  </span>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hud.icon }} aria-hidden />
+                  <span className="truncate font-medium text-ink">{hud.label}</span>
+                  <span className="num shrink-0 text-ink-soft">{hud.clock}</span>
+                  <span className="num hidden shrink-0 text-ink-soft sm:inline">{hud.verticalFt.toLocaleString()} ft</span>
+                </div>
+              )}
+              <div className={`absolute right-3 flex items-center gap-1.5 ${recording ? "top-14" : "top-3"}`}>
+                {spotlight.clip.kind === "video" && (
+                  <button
+                    type="button"
+                    onClick={toggleClipMuted}
+                    aria-label={clipMuted ? "Unmute clip" : "Mute clip"}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-bg/70 text-ink shadow-xl backdrop-blur hover:bg-bg/90"
+                  >
+                    {clipMuted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={endSpotlight}
+                  className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-bg/70 px-3 text-xs font-semibold text-ink shadow-xl backdrop-blur hover:bg-bg/90"
+                >
+                  <SkipForward size={13} aria-hidden /> Back to 3D
+                </button>
+              </div>
+              <div className="pointer-events-none absolute right-3 bottom-4 left-3 truncate text-xs font-medium text-white/80 drop-shadow">{spotlight.clip.name}</div>
+              <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15" aria-hidden>
+                <div className="h-full bg-accent transition-[width] duration-100 ease-linear" style={{ width: `${spotlightPct * 100}%` }} />
               </div>
             </div>
           )}
@@ -1024,16 +1297,30 @@ function ReplayViewer3D(props: ReplayViewerProps) {
           >
             {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
           </button>
-          <input
-            type="range"
-            min={0}
-            max={1000}
-            value={Math.round(progress * 1000)}
-            onChange={(e) => engine.current?.seek(Number(e.target.value) / 1000)}
-            className="min-w-36 flex-1 accent-[#5cc8ff]"
-            aria-label="Replay position"
-            disabled={!!recording && !recording.error}
-          />
+          <div className="relative flex min-w-36 flex-1 items-center">
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              value={Math.round(progress * 1000)}
+              onChange={(e) => engine.current?.seek(Number(e.target.value) / 1000)}
+              className="w-full accent-[#5cc8ff]"
+              aria-label="Replay position"
+              disabled={!!recording && !recording.error}
+            />
+            {/* synced clip pins (the Director Cut reel isn't a day axis, so they only show on the full day) */}
+            {!ghost && !director && clips.length > 0 && (
+              <div className="pointer-events-none absolute inset-x-2 top-1/2 h-0" aria-hidden>
+                {clips.map((c) => (
+                  <span
+                    key={c.id}
+                    className="absolute -top-[3px] h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-speed ring-2 ring-surface"
+                    style={{ left: `${(clockToProgress ? clockToProgress(effectiveClipStartMs(c)) : clipTimelineFraction(c, trackStartMs, trackEndMs)) * 100}%` }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
           <span className="num w-24 text-sm text-ink-soft">
             {fmt(progress * total)} / {fmt(total)}
           </span>
@@ -1133,7 +1420,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
                 className="btn-ghost px-3! py-1.5!"
                 onClick={() => clipInputRef.current?.click()}
                 disabled={!!recording && !recording.error}
-                title="Drop GoPro, Insta360, or phone clips to auto-sync PiP onto the 3D replay"
+                title="Drop GoPro, Insta360, or phone clips: the replay auto-cuts to each one at the moment it was shot"
               >
                 <Video size={13} aria-hidden /> Sync clip
               </button>
@@ -1146,19 +1433,49 @@ function ReplayViewer3D(props: ReplayViewerProps) {
         </div>
       )}
       {clips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-ink-faint">Synced action-cam clips:</span>
-          {clips.map((c) => (
-            <span key={c.id} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1">
-              <button type="button" onClick={() => engine.current?.seekToClock(c.startMs)} className="font-medium text-accent hover:underline">
-                {c.name}
-              </button>
-              <span className="text-[10px] text-ink-faint">({c.matchedBy === "timestamp" ? "time" : "run"})</span>
-              <button type="button" onClick={() => removeClip(c.id)} aria-label={`Remove ${c.name}`} className="text-ink-faint hover:text-bad">
-                <X size={11} aria-hidden />
-              </button>
-            </span>
-          ))}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs text-ink-faint">
+            <span className="h-1.5 w-1.5 rounded-full bg-speed" aria-hidden /> Auto-Cut clips: the replay cuts to each one at the moment it was shot
+          </div>
+          <ul className="flex flex-wrap gap-2 text-xs">
+            {clips.map((c) => {
+              const live = spotlight?.clip.id === c.id;
+              const busy = !!recording && !recording.error;
+              return (
+                <li key={c.id} className={`inline-flex items-center gap-2 rounded-lg border bg-surface py-1 pr-1.5 pl-2.5 ${live ? "border-accent/50" : "border-line"}`}>
+                  <span className="max-w-40 truncate font-medium text-ink" title={c.name}>
+                    {c.name}
+                  </span>
+                  <span className="shrink-0 rounded-md bg-accent-dim px-1.5 py-0.5 text-[10px] font-semibold text-accent">{c.matchedBy === "timestamp" ? "Time synced" : "Run snap"}</span>
+                  <span className="num shrink-0 text-ink-soft">
+                    {clipClockFmt.format(effectiveClipStartMs(c))}
+                    {c.nudgeS !== 0 && <span className="ml-1 text-speed">{c.nudgeS > 0 ? `+${c.nudgeS}` : c.nudgeS}s</span>}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center rounded-md border border-line" role="group" aria-label={`Nudge sync for ${c.name}`}>
+                    <button type="button" onClick={() => nudgeSync(c.id, -NUDGE_STEP_S)} disabled={busy} className="num px-1.5 py-0.5 text-ink-soft hover:bg-hover hover:text-ink" title="Clip plays 5s earlier">
+                      -{NUDGE_STEP_S}s
+                    </button>
+                    <button type="button" onClick={() => nudgeSync(c.id, NUDGE_STEP_S)} disabled={busy} className="num border-l border-line px-1.5 py-0.5 text-ink-soft hover:bg-hover hover:text-ink" title="Clip plays 5s later">
+                      +{NUDGE_STEP_S}s
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => engine.current?.playClip(c)}
+                    disabled={busy}
+                    aria-label={`Play ${c.name}`}
+                    title="Jump here and play the clip"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-accent hover:bg-accent-dim"
+                  >
+                    <Play size={11} fill="currentColor" aria-hidden />
+                  </button>
+                  <button type="button" onClick={() => removeClip(c.id)} aria-label={`Remove ${c.name}`} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:bg-hover hover:text-bad">
+                    <X size={12} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>
