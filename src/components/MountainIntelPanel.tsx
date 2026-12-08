@@ -23,7 +23,7 @@ const inches = (v: number | null | undefined) => (v == null ? "–" : v < 0.5 ? 
 const spread = (min: number | null, max: number | null) =>
   min == null || max == null || Math.round(min) === Math.round(max) ? null : `${inches(min)}–${inches(max)}`;
 
-/** Collapsed 1-line Alpine Conditions strip; expands into a dark Powcast forecast drawer. */
+/** Alpine Conditions telemetry tiles with expandable 5-day Powcast multi-model drawer. */
 function PowcastStrip({ weather }: { weather: AlpineWeather }) {
   const [open, setOpen] = useState(false);
   const [elevation, setElevation] = useState<"summit" | "base">("summit");
@@ -31,45 +31,84 @@ function PowcastStrip({ weather }: { weather: AlpineWeather }) {
   const pow = weather.powcast ?? null;
   const win = pow?.summit.slrWindow;
   const win72 = spread(win?.min ?? null, win?.max ?? null);
+  const hasFreezing = weather.freezingLevelFt !== null;
 
   return (
     <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm">
-        <div className="flex items-center gap-2 font-medium">
-          <CloudSnow size={16} className="text-accent" aria-hidden />
-          <span>Alpine conditions</span>
-          <span className="text-ink-soft">· {weather.summary}</span>
-        </div>
-        <div className="num flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-soft">
-          <span className="inline-flex items-center gap-1 text-ink">
-            <Thermometer size={13} className="text-accent" aria-hidden /> {weather.tempF}°F
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Wind size={13} aria-hidden /> {weather.windMph} mph
-          </span>
-          <span>
-            24h snow: <strong className="text-ink">{weather.snowfall24hIn}&Prime;</strong>
-            {weather.snow24FromSnotel && <span className="ml-1 rounded bg-good/15 px-1 py-0.5 text-[10px] font-semibold text-good">SNOTEL</span>}
-          </span>
-          <span>
-            Next 72h: <strong className="text-accent">{weather.snowfall72hIn}&Prime;</strong>
-            {win72 && <span className="text-ink-faint"> ({win72}″)</span>}
-          </span>
-          {weather.freezingLevelFt !== null && (
-            <span>
-              Freezing level: <strong className="text-ink">{weather.freezingLevelFt.toLocaleString()} ft</strong>
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-accent/30 bg-accent-dim">
+              <CloudSnow size={15} className="text-accent" aria-hidden />
             </span>
-          )}
+            <div>
+              <span className="label block text-accent">Alpine Conditions</span>
+              <span className="text-sm font-medium text-ink">{weather.summary}</span>
+            </div>
+          </div>
+
           {pow && (
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              className="inline-flex items-center gap-1 text-ink-faint transition-colors hover:text-accent"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                open ? "border-accent bg-accent-dim text-accent" : "border-line bg-raised text-ink hover:border-line-strong hover:bg-hover"
+              }`}
             >
               5-day Powcast
               <ChevronDown size={13} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
+          )}
+        </div>
+
+        {/* Conditions Telemetry Tiles */}
+        <div className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${hasFreezing ? "lg:grid-cols-5" : ""}`}>
+          <div className="card-raised flex flex-col gap-0.5 p-3">
+            <span className="label flex items-center gap-1">
+              <Thermometer size={11} className="text-accent" aria-hidden /> Summit Temp
+            </span>
+            <span className="num text-xl font-bold text-ink">{weather.tempF}°F</span>
+          </div>
+
+          <div className="card-raised flex flex-col gap-0.5 p-3">
+            <span className="label flex items-center gap-1">
+              <Wind size={11} className="text-speed" aria-hidden /> Wind
+            </span>
+            <span className={`num text-xl font-bold ${weather.windMph >= 25 ? "text-speed" : "text-ink"}`}>
+              {weather.windMph}
+              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mph</span>
+            </span>
+          </div>
+
+          <div className="card-raised flex flex-col gap-0.5 p-3">
+            <span className="label flex items-center justify-between gap-1">
+              <span>24h Snow</span>
+              {weather.snow24FromSnotel && <span className="rounded bg-good/15 px-1 py-0.5 text-[10px] font-semibold tracking-normal text-good normal-case">SNOTEL</span>}
+            </span>
+            <span className={`num text-xl font-bold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
+              {weather.snowfall24hIn > 0 ? `+${weather.snowfall24hIn}` : weather.snowfall24hIn}&Prime;
+            </span>
+          </div>
+
+          <div className="card-raised flex flex-col gap-0.5 p-3">
+            <span className="label">Next 72h</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="num text-xl font-bold text-vert">
+                {weather.snowfall72hIn > 0 ? `+${weather.snowfall72hIn}` : weather.snowfall72hIn}&Prime;
+              </span>
+              {win72 && <span className="num text-xs text-ink-faint">({win72}″)</span>}
+            </div>
+          </div>
+
+          {hasFreezing && (
+            <div className="card-raised col-span-2 flex flex-col gap-0.5 p-3 sm:col-span-4 lg:col-span-1">
+              <span className="label">Freezing Level</span>
+              <span className="num text-xl font-bold text-ink">
+                {weather.freezingLevelFt!.toLocaleString()}
+                <span className="ml-1 font-sans text-xs font-medium text-ink-soft">ft</span>
+              </span>
+            </div>
           )}
         </div>
       </div>
@@ -94,18 +133,27 @@ function PowcastDrawer({
 }) {
   const totals: PowcastElevationTotals = pow[elevation];
   const days = totals[method];
+  const barDays = days.slice(0, 5);
   const win = method === "slr" ? totals.slrWindow : totals.rawWindow;
   const maxMed = Math.max(1, ...days.map((d) => d.median ?? 0));
+  const fiveDayTotal = barDays.reduce((acc, d) => acc + (d.median ?? 0), 0);
 
   return (
-    <div className="space-y-4 border-t border-line bg-[#0b1016] px-5 py-4 text-sm">
+    <div className="space-y-4 border-t border-line bg-bg/70 px-5 py-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div>
+          <span className="label text-accent">Powcast Multi-Model Forecast</span>
+          <h3 className="mt-0.5 text-base font-semibold tracking-tight text-ink">
+            5-Day Storm Window
+            {fiveDayTotal >= 0.5 && <span className="num ml-2 text-vert">· +{inches(fiveDayTotal)}″ Expected</span>}
+          </h3>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Seg<"summit" | "base">
             value={elevation}
             onChange={setElevation}
             options={[
-              ["summit", `Summit ${totals.elevFt.toLocaleString()}′`],
+              ["summit", `Summit ${pow.summit.elevFt.toLocaleString()}′`],
               ["base", `Base ${pow.base.elevFt.toLocaleString()}′`],
             ]}
           />
@@ -118,21 +166,57 @@ function PowcastDrawer({
             ]}
           />
         </div>
-        <span className="num text-xs text-ink-faint">
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-faint">
+        <span className="num">
           Next 72h <strong className="text-accent">{inches(win.median)}″</strong>
           {spread(win.min, win.max) && <span> ({spread(win.min, win.max)}″)</span>}
-          {pow.modelsUsed.length > 0 && <span className="ml-3 rounded border border-line bg-raised px-1.5 py-0.5 text-[10px] text-ink-soft">{pow.modelsUsed.join(" · ")}</span>}
         </span>
+        {pow.modelsUsed.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {pow.modelsUsed.map((model) => (
+              <span key={model} className="num rounded-md border border-line bg-raised px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+                {model}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {days.length === 0 ? (
         <p className="text-xs text-ink-soft">No forecast snow in the next 5 ski days.</p>
       ) : (
-        <ul className="space-y-1.5">
-          {days.map((d) => (
-            <PowcastDayRow key={d.key} day={d} maxMed={maxMed} method={method} />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          {/* 5-Day Snow Bar Strip */}
+          <div
+            className="grid h-36 grid-cols-5 items-end gap-2 rounded-xl border border-line bg-raised px-3 pt-4 pb-3 sm:gap-3 sm:px-4"
+            aria-label="5-day snowfall bar chart"
+          >
+            {barDays.map((d) => {
+              const med = d.median ?? 0;
+              const isPeak = med > 0 && med === maxMed;
+              const barPx = med > 0 ? Math.max(10, Math.round((med / maxMed) * 72)) : 6;
+              const barOpacity = med <= 0 ? "bg-line-strong" : isPeak ? "bg-accent" : med / maxMed >= 0.45 ? "bg-accent/75" : "bg-accent/45";
+              const valLabel = med >= 0.5 ? `+${inches(med)}″` : `${inches(med)}″`;
+              const valTone = isPeak && med >= 1 ? "text-good" : med >= 0.5 ? "text-ink" : "text-ink-faint";
+              return (
+                <div key={d.key} className="flex h-full flex-col items-center justify-end gap-1.5">
+                  <span className={`num text-sm font-semibold sm:text-base ${valTone}`}>{valLabel}</span>
+                  <div className={`w-full max-w-[48px] rounded-sm transition-all ${barOpacity}`} style={{ height: `${barPx}px` }} aria-hidden />
+                  <span className={`text-[11px] font-semibold tracking-[0.08em] uppercase ${isPeak ? "text-ink" : "text-ink-soft"}`}>{dayWeekday(d.key)}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Ensemble Model Breakdown Table */}
+          <ul className="space-y-1.5">
+            {days.map((d) => (
+              <PowcastDayRow key={d.key} day={d} maxMed={maxMed} method={method} />
+            ))}
+          </ul>
+        </div>
       )}
 
       {pow.snotel && <SnotelReadout snotel={pow.snotel} />}

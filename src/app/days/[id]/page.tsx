@@ -1,4 +1,4 @@
-import { ArrowDownRight, Gauge, Mountain, Play, Route, Timer, TrendingUp, Armchair, Hash, Lock, Wrench } from "lucide-react";
+import { ArrowLeft, Gauge, Mountain, Play, Route, Timer, TrendingUp, Armchair, Hash, Lock, Wrench } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteCommentAction, deleteDay, setDayVisibilityAction } from "@/app/actions";
@@ -88,65 +88,102 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const topTrails = [...trailCount.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   const topLifts = [...liftCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
+  const bigVert = day.verticalM >= 6096; // >= 20,000 ft
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <Link href={`/u/${day.user.username}`} className="flex items-center gap-2 text-sm text-ink-soft hover:text-ink">
-            <Avatar user={day.user} size={22} />
-            {day.user.displayName} · {prettyDate(day.localDate)}
-          </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{day.resortName ?? (day.uphillM > 0 ? "Backcountry tour" : "Backcountry laps")}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="chip">{KIND_LABEL[day.kind] ?? "Resort"}</span>
-            {day.resortCountry && <span className="chip">{day.resortCountry}</span>}
-            <span className="chip num">
-              {clockTime(day.startedAt, day.timezone)} – {clockTime(day.endedAt, day.timezone)}
-            </span>
-            {!isMine && day.visibility !== "public" && (
-              <span className="chip">
-                <Lock size={11} aria-hidden /> {day.visibility === "friends" ? "Friends only" : "Only you"}
+      <header className="space-y-4">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="min-w-0 space-y-2">
+            <Link href="/" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-accent transition-colors hover:text-accent-strong">
+              <ArrowLeft size={14} aria-hidden />
+              <span>Back to feed</span>
+            </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{day.resortName ?? (day.uphillM > 0 ? "Backcountry tour" : "Backcountry laps")}</h1>
+              <span
+                className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                  day.kind === "backcountry"
+                    ? "border-uphill/40 bg-uphill/15 text-uphill"
+                    : "border-line-strong bg-raised text-ink-soft"
+                }`}
+              >
+                {KIND_LABEL[day.kind] ?? "Resort"}
               </span>
-            )}
-            {day.gear && (
-              <span className="chip">
-                <Wrench size={11} aria-hidden /> {day.gear.name}
+              {bigVert && (
+                <span className="rounded-md border border-good/40 bg-good/15 px-2.5 py-0.5 text-xs font-semibold tracking-wide text-good uppercase">
+                  Big Vert
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-ink-soft">
+              <Link href={`/u/${day.user.username}`} className="inline-flex items-center gap-2 font-medium text-ink transition-colors hover:text-accent">
+                <Avatar user={day.user} size={22} />
+                {day.user.displayName}
+              </Link>
+              <span aria-hidden>·</span>
+              <span>{prettyDate(day.localDate)}</span>
+              <span aria-hidden>·</span>
+              <span className="num">
+                {clockTime(day.startedAt, day.timezone)} – {clockTime(day.endedAt, day.timezone)}
               </span>
+              {day.resortCountry && <span className="chip">{day.resortCountry}</span>}
+              {!isMine && day.visibility !== "public" && (
+                <span className="chip">
+                  <Lock size={11} aria-hidden /> {day.visibility === "friends" ? "Friends only" : "Only you"}
+                </span>
+              )}
+              {day.gear && (
+                <span className="chip">
+                  <Wrench size={11} aria-hidden /> {day.gear.name}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-4 sm:flex-col sm:items-end">
+            <div className="flex flex-col sm:items-end">
+              <span className="label">Day Vertical</span>
+              <span className="num text-4xl font-extrabold tracking-tight text-vert sm:text-5xl">
+                +{feet(day.verticalM)}
+                <span className="ml-1.5 font-sans text-base font-medium text-ink-soft">ft</span>
+              </span>
+            </div>
+            {slug && (
+              <div className="flex flex-wrap items-center gap-2">
+                {isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
+                <Link href={`/days/${day.id}/replay`} className="btn-primary">
+                  <Play size={15} fill="currentColor" aria-hidden /> 3D replay
+                </Link>
+              </div>
             )}
           </div>
-          {isMine && (
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-soft">
-              <div className="flex items-center gap-2">
-                <Lock size={12} aria-hidden />
-                <span>Who sees this day</span>
-                <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Who sees this day">
-                  {VISIBILITIES.map((v) => (
-                    <form key={v} action={setDayVisibilityAction.bind(null, day.id, v)}>
-                      <button aria-pressed={day.visibility === v} className={`rounded-md px-2.5 py-1 ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
-                        {VISIBILITY_LABEL[v]}
-                      </button>
-                    </form>
-                  ))}
-                </div>
-              </div>
-              {gearOptions.length > 0 && <DayGearPicker dayId={day.id} currentGearId={day.gear?.id ?? null} options={gearOptions} />}
-              {sameDayOthers.map((other) => (
-                <MergeDayButton
-                  key={other.id}
-                  primaryId={day.id}
-                  otherId={other.id}
-                  otherLabel={`${clockTime(other.startedAt, day.timezone)} (${other.runCount} runs)`}
-                />
-              ))}
-            </div>
-          )}
         </div>
-        {slug && (
-          <div className="flex flex-wrap items-center gap-2">
-            {isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
-            <Link href={`/days/${day.id}/replay`} className="btn-primary">
-              <Play size={15} fill="currentColor" aria-hidden /> 3D replay
-            </Link>
+
+        {isMine && (
+          <div className="flex flex-wrap items-center gap-4 border-t border-line pt-3 text-xs text-ink-soft">
+            <div className="flex items-center gap-2">
+              <Lock size={12} aria-hidden />
+              <span>Who sees this day</span>
+              <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Who sees this day">
+                {VISIBILITIES.map((v) => (
+                  <form key={v} action={setDayVisibilityAction.bind(null, day.id, v)}>
+                    <button aria-pressed={day.visibility === v} className={`rounded-md px-2.5 py-1 ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
+                      {VISIBILITY_LABEL[v]}
+                    </button>
+                  </form>
+                ))}
+              </div>
+            </div>
+            {gearOptions.length > 0 && <DayGearPicker dayId={day.id} currentGearId={day.gear?.id ?? null} options={gearOptions} />}
+            {sameDayOthers.map((other) => (
+              <MergeDayButton
+                key={other.id}
+                primaryId={day.id}
+                otherId={other.id}
+                otherLabel={`${clockTime(other.startedAt, day.timezone)} (${other.runCount} runs)`}
+              />
+            ))}
           </div>
         )}
       </header>
@@ -164,20 +201,82 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         initialPhotos={dayPhotos.map((p) => ({ id: p.id, url: `/api/photos/${p.id}`, width: p.width, height: p.height }))}
       />
 
-      <section className="card grid grid-cols-2 gap-x-6 gap-y-6 p-5 sm:grid-cols-4 lg:grid-cols-8">
-        <div className="col-span-2">
-          <Stat label="Vertical" value={feet(day.verticalM)} unit="ft" icon={ArrowDownRight} accent="var(--color-vert)" size="lg" />
+      {/* Session Telemetry Bento */}
+      <section className="card space-y-3 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="label">Session Telemetry</span>
+          <span className="num text-xs text-ink-soft">
+            {day.runCount} {day.runCount === 1 ? "descent" : "descents"}
+            {day.liftCount > 0 ? ` · ${day.liftCount} ${day.liftCount === 1 ? "lift" : "lifts"}` : ""}
+          </span>
         </div>
-        <Stat label="Runs" value={String(day.runCount)} icon={Hash} />
-        <Stat label="Top speed" value={mph(day.maxSpeedMps)} unit="mph" icon={Gauge} accent="var(--color-speed)" />
-        <Stat label="Distance" value={miles(day.distanceM)} unit="mi" icon={Route} />
-        <Stat label="Ski time" value={duration(day.skiTimeS * 1000)} icon={Timer} />
-        {day.uphillM > 0 ? (
-          <Stat label="Uphill" value={feet(day.uphillM)} unit="ft" icon={TrendingUp} accent="var(--color-uphill)" />
-        ) : (
-          <Stat label="Lifts" value={String(day.liftCount)} icon={Armchair} accent="var(--color-lift)" />
-        )}
-        <Stat label="Peak" value={feet(day.peakEleM)} unit="ft" icon={Mountain} />
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="card-raised flex flex-col gap-1 p-3.5">
+            <span className="label flex items-center gap-1.5">
+              <Gauge size={13} className="text-speed" aria-hidden /> Max Speed
+            </span>
+            <span className="num text-2xl font-bold text-speed">
+              {mph(day.maxSpeedMps)}
+              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mph</span>
+            </span>
+          </div>
+          <div className="card-raised flex flex-col gap-1 p-3.5">
+            <span className="label flex items-center gap-1.5">
+              <Route size={13} className="text-ink-soft" aria-hidden /> Distance
+            </span>
+            <span className="num text-2xl font-bold text-ink">
+              {miles(day.distanceM)}
+              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mi</span>
+            </span>
+          </div>
+          <div className="card-raised flex flex-col gap-1 p-3.5">
+            <span className="label flex items-center gap-1.5">
+              <Timer size={13} className="text-vert" aria-hidden /> Ski Time
+            </span>
+            <span className="num text-2xl font-bold text-vert">{duration(day.skiTimeS * 1000)}</span>
+          </div>
+          <div className="card-raised flex flex-col gap-1 p-3.5">
+            <span className="label flex items-center gap-1.5">
+              <Armchair size={13} className="text-lift" aria-hidden /> Lift Time
+            </span>
+            <span className="num text-2xl font-bold text-lift">{duration(day.liftTimeS * 1000)}</span>
+          </div>
+        </div>
+
+        <div className={`grid gap-3 ${day.uphillM > 0 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"}`}>
+          <div className="card-raised flex items-center justify-between gap-2 px-3.5 py-2.5">
+            <span className="label flex items-center gap-1.5">
+              <Hash size={12} className="text-ink-soft" aria-hidden /> Runs
+            </span>
+            <span className="num text-base font-semibold text-ink">{day.runCount}</span>
+          </div>
+          {day.uphillM > 0 ? (
+            <div className="card-raised flex items-center justify-between gap-2 border-uphill/30 px-3.5 py-2.5">
+              <span className="label flex items-center gap-1.5 text-uphill">
+                <TrendingUp size={12} className="text-uphill" aria-hidden /> Uphill
+              </span>
+              <span className="num text-base font-semibold text-uphill">
+                +{feet(day.uphillM)} <span className="font-sans text-[11px] font-normal text-ink-soft">ft</span>
+              </span>
+            </div>
+          ) : (
+            <div className="card-raised flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <span className="label flex items-center gap-1.5">
+                <Armchair size={12} className="text-lift" aria-hidden /> Lifts
+              </span>
+              <span className="num text-base font-semibold text-lift">{day.liftCount}</span>
+            </div>
+          )}
+          <div className="card-raised col-span-2 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:col-span-1">
+            <span className="label flex items-center gap-1.5">
+              <Mountain size={12} className="text-accent" aria-hidden /> Peak
+            </span>
+            <span className="num text-base font-semibold text-ink">
+              {feet(day.peakEleM)} <span className="font-sans text-[11px] font-normal text-ink-soft">ft</span>
+            </span>
+          </div>
+        </div>
       </section>
 
       <DayExplorer track={track} segments={segments} labels={labels} timeZone={day.timezone} runs={runSocial} />
@@ -211,15 +310,15 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                   </li>
                 ))}
               </ul>
-              <div className="mt-5 grid grid-cols-2 gap-6 border-t border-line pt-4 text-sm">
+              <div className="mt-5 grid grid-cols-1 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-2">
                 <div>
                   <div className="label mb-2">Most skied</div>
                   <ul className="space-y-1.5">
                     {topTrails.map(([name, v]) => (
-                      <li key={name} className="flex items-center gap-2">
-                        <Difficulty level={v.difficulty} size={10} />
-                        <span className="truncate">{name}</span>
-                        <span className="num ml-auto text-ink-soft">×{v.n}</span>
+                      <li key={name} className="flex items-center gap-2.5 rounded-lg border border-line bg-raised px-3 py-2">
+                        <Difficulty level={v.difficulty} size={11} />
+                        <span className="truncate font-medium text-ink">{name}</span>
+                        <span className="num ml-auto text-xs font-semibold text-vert">×{v.n}</span>
                       </li>
                     ))}
                   </ul>
@@ -228,10 +327,10 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                   <div className="label mb-2">Lifts</div>
                   <ul className="space-y-1.5">
                     {topLifts.map(([name, n]) => (
-                      <li key={name} className="flex items-center gap-2">
-                        <Armchair size={12} className="shrink-0 text-lift" aria-hidden />
-                        <span className="truncate">{name}</span>
-                        <span className="num ml-auto text-ink-soft">×{n}</span>
+                      <li key={name} className="flex items-center gap-2.5 rounded-lg border border-lift/25 bg-bg px-3 py-2">
+                        <Armchair size={13} className="shrink-0 text-lift" aria-hidden />
+                        <span className="truncate font-medium text-lift">{name}</span>
+                        <span className="num ml-auto text-xs font-semibold text-lift">×{n}</span>
                       </li>
                     ))}
                   </ul>

@@ -1,6 +1,7 @@
 import { Download, Mail, Sparkles, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
+import { ThemePicker } from "@/components/ThemePicker";
 import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -65,6 +66,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <CharacterDesigner initialKit={kit} compact />
         </section>
       )}
+
+      <section id="appearance">
+        <ThemePicker />
+      </section>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section>

@@ -143,13 +143,15 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{data.name}</h1>
-          <p className="num mt-1 text-sm text-ink-soft">
-            {catalog.size} named runs · {data.lifts.filter((l) => l.name).length} lifts · ~{vert.toLocaleString()} ft of relief
-            {resorts.length > 1 && ` · ${resorts.join(" + ")}`}
-          </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="label text-accent">Mountain Hub{resorts.length > 1 ? ` · ${resorts.join(" + ")}` : ""}</span>
+          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{data.name}</h1>
+          <div className="num flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+            <span className="chip">{catalog.size} named runs</span>
+            <span className="chip">{data.lifts.filter((l) => l.name).length} lifts</span>
+            <span className="chip text-vert">~{vert.toLocaleString()} ft relief</span>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/mountains/${slug}/planner`} className="btn-ghost text-sm">
@@ -159,7 +161,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
             <Radio size={14} className="text-good" aria-hidden /> Crew Radar
           </Link>
         </div>
-      </div>
+      </header>
       <div className="space-y-2">
         <MountainViewer slug={slug} skiedRuns={myProgress?.skiedNames} liftWaits={liftWaits} pins={pins} canDropPin={!!me} />
         <p className="text-xs text-ink-faint">{data.attribution} Terrain height exaggerated 1.25× for the low-poly look.</p>
@@ -208,15 +210,15 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
         <div className="grid gap-6 lg:grid-cols-3">
           <section>
             <SectionTitle right={seasonLabel(season)}>Top skiers here</SectionTitle>
-            <ol className="card divide-y divide-line overflow-hidden">
+            <ol className="card space-y-2 p-4">
               {board.slice(0, 8).map((r, i) => (
                 <li key={r.user.id}>
-                  <Link href={`/u/${r.user.username}`} className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-raised">
-                    <span className={`num w-5 text-right ${i < 3 ? "text-accent" : "text-ink-faint"}`}>{i + 1}</span>
-                    <Avatar user={r.user} size={26} />
-                    <span className="min-w-0 flex-1 truncate">{r.user.displayName}</span>
+                  <Link href={`/u/${r.user.username}`} className="flex items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2.5 text-sm transition-colors hover:border-line-strong hover:bg-hover">
+                    <span className={`num w-5 text-right font-semibold ${i < 3 ? "text-accent" : "text-ink-faint"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <Avatar user={r.user} size={28} />
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">{r.user.displayName}</span>
                     <span className="num text-xs text-ink-soft">{r.days}d</span>
-                    <span className="num w-20 text-right font-medium">{feet(r.verticalM)}</span>
+                    <span className={`num w-20 text-right font-semibold ${i === 0 ? "text-vert" : "text-ink"}`}>+{feet(r.verticalM)}</span>
                   </Link>
                 </li>
               ))}

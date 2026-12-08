@@ -7,7 +7,15 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
   const path = usePathname();
   const active = href === "/" ? path === "/" : path.startsWith(href);
   return (
-    <Link href={href} className={`rounded-md px-2 py-1.5 sm:px-2.5 transition-colors ${active ? "bg-raised text-ink" : "text-ink-soft hover:text-ink"}`}>
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-lg border px-2.5 py-1.5 font-medium transition-colors sm:px-3 ${
+        active
+          ? "border-line-strong bg-raised text-accent"
+          : "border-transparent text-ink-soft hover:bg-raised hover:text-ink"
+      }`}
+    >
       {children}
     </Link>
   );

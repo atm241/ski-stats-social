@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Dark, data-first theme. One accent (ice blue), neutral surfaces stepping up in lightness,
- * and a small set of data colours used consistently across charts and stats.
+ * Gapr design system — "Alpine Instrument meets Editorial Ski Journal".
+ * Default theme: Obsidian Night (nocturnal obsidian canvas + Glacier Ice & Alpenglow Coral).
+ * Alternate theme: Alpenglow Sunset (`[data-theme="alpenglow"]`, warm dusk-basalt + coral & amber).
  */
 @theme {
   --color-bg: #090b10;
@@ -40,31 +41,82 @@
   /* kept so older markup using font-display still renders in the new face */
   --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.6);
 }
 
 :root {
   color-scheme: dark;
+  --canvas-glow-primary: rgb(92 200 255 / 0.09);
+  --canvas-glow-secondary: rgb(255 122 89 / 0.05);
+  --scrim-rgb: 9 11 16;
+}
+
+:root[data-theme="alpenglow"] {
+  --color-bg: #151120;
+  --color-surface: #1d1928;
+  --color-raised: #211d2d;
+  --color-hover: #2c2837;
+  --color-line: #3b2d38;
+  --color-line-strong: #58423c;
+
+  --color-ink: #e7dff5;
+  --color-ink-soft: #dfc0b8;
+  --color-ink-faint: #a68b84;
+
+  --color-accent: #ff7a59;
+  --color-accent-strong: #ffb4a2;
+  --color-accent-dim: rgb(255 122 89 / 0.14);
+
+  --color-vert: #ff7a59;
+  --color-speed: #ffc640;
+  --color-good: #34d399;
+  --color-uphill: #ffc640;
+  --color-lift: #7bd0ff;
+  --color-warn: #ffc640;
+  --color-bad: #ffb4ab;
+
+  --shadow-card: inset 0 1px 0 rgb(255 180 162 / 0.06), 0 12px 32px -16px rgb(0 0 0 / 0.65);
+  --canvas-glow-primary: rgb(255 122 89 / 0.11);
+  --canvas-glow-secondary: rgb(255 198 64 / 0.06);
+  --scrim-rgb: 21 17 32;
 }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 70% -200px, rgb(92 200 255 / 0.08), transparent 70%),
-    var(--color-bg);
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(ellipse 75% 38% at 50% 0%, var(--canvas-glow-primary), transparent 70%),
+    radial-gradient(ellipse 40% 25% at 85% 12%, var(--canvas-glow-secondary), transparent 65%);
+  background-repeat: no-repeat;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "ss01", "cv11";
 }
 
 ::selection {
-  background: rgb(92 200 255 / 0.3);
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 
+@utility alpine-canvas {
+  background-image:
+    radial-gradient(ellipse 75% 38% at 50% 0%, var(--canvas-glow-primary), transparent 70%),
+    radial-gradient(ellipse 40% 25% at 85% 12%, var(--canvas-glow-secondary), transparent 65%);
+}
 @utility card {
   @apply rounded-2xl border border-line bg-surface shadow-card;
 }
 @utility card-raised {
   @apply rounded-xl border border-line bg-raised;
+}
+@utility glass-hud {
+  @apply rounded-full border border-ink/15 bg-bg/85 backdrop-blur-md;
+}
+@utility scrim-bottom {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--scrim-rgb) / 0.12) 0%,
+    rgb(var(--scrim-rgb) / 0.72) 55%,
+    rgb(var(--scrim-rgb) / 0.96) 100%
+  );
 }
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50;
