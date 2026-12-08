@@ -1,6 +1,7 @@
 import { Download, Mail, Sparkles, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
+import { MapModePicker } from "@/components/MapModePicker";
 import { ThemePicker } from "@/components/ThemePicker";
 import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -67,8 +68,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      <section id="appearance">
+      <section id="appearance" className="space-y-6">
         <ThemePicker />
+        <MapModePicker />
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">

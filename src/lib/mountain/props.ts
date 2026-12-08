@@ -24,8 +24,10 @@ export const SNOW = new THREE.Color("#fbfcfa");
 export const CLIFF_ROCK = new THREE.Color("#5e6c80");
 export const CLIFF_ROCK_DARK = new THREE.Color("#3f4b5e");
 export const SNOW_SHADE = new THREE.Color("#c7dcf2");
-export const SNOW_AO = new THREE.Color("#9ab6db");
-export const SNOW_CREST = new THREE.Color("#fffdf7");
+/** alpine periwinkle shadow pooled in concave gullies, chutes and bowls (curvature AO) */
+export const SNOW_AO = new THREE.Color("#9ab8de");
+/** warm sunlit snow on convex crests and ridgelines */
+export const SNOW_CREST = new THREE.Color("#fffcf7");
 export const ROCK = new THREE.Color("#8d9fb5");
 export const EARTH_TOP = new THREE.Color("#c9b094");
 export const EARTH_BOTTOM = new THREE.Color("#7f6a58");

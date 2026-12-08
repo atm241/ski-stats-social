@@ -2,8 +2,11 @@
 
 import { Check, Clock, Compass, Layers, Mountain, MapPin, Pause, PlusCircle, RotateCw, Route, Sparkles, Sun, Triangle, X, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Difficulty } from "./ui";
+import { MapModeToggle } from "./MapModePicker";
+import { MountainMap2D } from "./MountainMap2D";
+import { useMapMode } from "@/lib/mapMode";
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import type { LiftWaitSummary } from "@/lib/liftWaits";
@@ -28,18 +31,16 @@ export interface MountainPin {
 type Hover = { x: number; y: number; title: string; sub: string } | null;
 const LANDMARK_ICON: Record<string, LucideIcon> = { cliff: Mountain, park: Sparkles, pipe: Sparkles, peak: Triangle };
 const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-2.5 py-1.5 text-xs text-ink backdrop-blur transition-colors hover:bg-bg/90";
+const GLASS_ON = GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent");
+const LITE_LEGEND = [
+  ["Green", "#34d399"],
+  ["Blue", "#3b82f6"],
+  ["Black", "#e5e7eb"],
+  ["Extreme / park", "#fb923c"],
+] as const;
 const FT = 3.28084;
 
-/** `skiedRuns`: runs to highlight for the "My runs" / trip conquest overlay and hover ticks. */
-export function MountainViewer({
-  slug,
-  skiedRuns,
-  initialMine = false,
-  initialMood = "bluebird",
-  liftWaits,
-  pins,
-  canDropPin = false,
-}: {
+interface MountainViewerProps {
   slug: string;
   skiedRuns?: string[];
   initialMine?: boolean;
@@ -47,7 +48,81 @@ export function MountainViewer({
   liftWaits?: LiftWaitSummary[];
   pins?: MountainPin[];
   canDropPin?: boolean;
-}) {
+}
+
+/**
+ * `skiedRuns`: runs to highlight for the "My runs" / trip conquest overlay and hover ticks.
+ * In 2D Lite mode no Three.js scene or WebGL context is created: the JSON is fetched once and drawn as SVG.
+ */
+export function MountainViewer(props: MountainViewerProps) {
+  const [mode] = useMapMode();
+  return mode === "lite" ? <MountainViewerLite {...props} /> : <MountainViewer3D {...props} />;
+}
+
+function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: MountainViewerProps) {
+  const [data, setData] = useState<MountainData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [mine, setMine] = useState(initialMine && !!skiedRuns?.length);
+  const [labels, setLabels] = useState(true);
+  const [showPins, setShowPins] = useState(true);
+  const skied = useMemo(() => new Set(skiedRuns ?? []), [skiedRuns]);
+
+  useEffect(() => {
+    let disposed = false;
+    fetch(mountainUrl(slug))
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<MountainData>;
+      })
+      .then((d) => !disposed && setData(d))
+      .catch(() => !disposed && setFailed(true));
+    return () => {
+      disposed = true;
+    };
+  }, [slug]);
+
+  return (
+    <div className="relative h-[72vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      {data ? (
+        <MountainMap2D data={data} slug={slug} skiedRuns={skied} mine={mine} pins={showPins ? pins : undefined} showLabels={labels} />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center text-sm text-ink-soft">
+          {failed ? "Couldn't load this mountain." : <span className="animate-pulse">Drawing the trail map…</span>}
+        </div>
+      )}
+      <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-4rem)] flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
+        {LITE_LEGEND.map(([label, color]) => (
+          <span key={label} className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} aria-hidden /> {label}
+          </span>
+        ))}
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-3 border-t-2 border-dashed" style={{ borderColor: "var(--color-lift)" }} aria-hidden /> Lifts
+        </span>
+      </div>
+      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
+          <MapModeToggle />
+          {!!pins?.length && (
+            <button type="button" onClick={() => setShowPins((v) => !v)} className={showPins ? GLASS_ON : GLASS_BTN} aria-pressed={showPins}>
+              <MapPin size={13} aria-hidden /> Pins ({pins.length})
+            </button>
+          )}
+          {!!skiedRuns?.length && (
+            <button type="button" onClick={() => setMine((v) => !v)} className={mine ? GLASS_ON : GLASS_BTN} aria-pressed={mine}>
+              <Check size={13} aria-hidden /> My runs
+            </button>
+          )}
+          <button type="button" onClick={() => setLabels((v) => !v)} className={GLASS_BTN} aria-pressed={labels}>
+            {labels ? "Hide labels" : "Show labels"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = "bluebird", liftWaits, pins, canDropPin = false }: MountainViewerProps) {
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -558,7 +633,10 @@ export function MountainViewer({
       {status !== "ready" && (
         <div className="absolute inset-0 flex items-center justify-center text-ink-soft">
           {status === "loading" ? (
-            <span className="animate-pulse text-sm text-[#5d6678]">Building the mountain…</span>
+            <span className="flex flex-col items-center gap-2">
+              <span className="animate-pulse text-sm text-[#5d6678]">Building the mountain…</span>
+              <MapModeToggle />
+            </span>
           ) : (
             <span>Couldn&apos;t load this mountain.</span>
           )}
@@ -698,6 +776,7 @@ export function MountainViewer({
               Drag to orbit · scroll to zoom · hover a run
             </p>
             <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5">
+              <MapModeToggle />
               {/* X-Ray Terrain Studio: Snow / Slope° / Aspect */}
               <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Terrain layer">
                 {(

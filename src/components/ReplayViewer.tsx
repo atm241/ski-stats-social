@@ -22,6 +22,9 @@ import { type Activity, buildTimeline, indexAt, type ReplayPoint } from "@/lib/m
 import { createSkier } from "@/lib/mountain/skier";
 import { createStage, isMobileGpu, MOOD_LIST, MOODS, type MountainMood } from "@/lib/mountain/stage";
 import type { MountainData } from "@/lib/mountain/types";
+import { useMapMode } from "@/lib/mapMode";
+import { MapModeToggle } from "./MapModePicker";
+import { ReplayViewer2D } from "./ReplayViewer2D";
 
 const FT = 3.28084;
 const LENGTHS_MIN = [1, 3, 5];
@@ -88,7 +91,7 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-export function ReplayViewer(props: {
+interface ReplayViewerProps {
   slug: string;
   track: StoredTrack;
   segments: Segment[];
@@ -98,7 +101,15 @@ export function ReplayViewer(props: {
   companions?: ReplayCompanion[];
   ghost?: ReplayGhost;
   measuredTricks?: MeasuredTrick[];
-}) {
+}
+
+/** 3D fly-along replay, or (2D Lite mode) a zero-WebGL animated SVG replay. Switching remounts cleanly. */
+export function ReplayViewer(props: ReplayViewerProps) {
+  const [mode] = useMapMode();
+  return mode === "lite" ? <ReplayViewer2D {...props} /> : <ReplayViewer3D {...props} />;
+}
+
+function ReplayViewer3D(props: ReplayViewerProps) {
   const { slug, track, segments, timeZone, rider, title, companions, ghost, measuredTricks } = props;
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
@@ -314,9 +325,11 @@ export function ReplayViewer(props: {
       scene.add(trail);
 
       // Instanced low-poly powder spray ("rooster tail") — 1 draw call, scale-to-zero lifecycle (no alpha sorting)
-      const SPRAY_N = mobile ? 48 : 84;
-      const sprayGeo = new THREE.IcosahedronGeometry(1.8, 0);
-      const sprayMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });
+      const SPRAY_N = 64;
+      const SPRAY_PEAK = 2.6; // instance scale at the puff's fullest (geometry radius 1.1)
+      const SPRAY_MIN_SPEED = 6; // m/s: no rooster tail when crawling along a cat track
+      const sprayGeo = new THREE.IcosahedronGeometry(1.1, 0);
+      const sprayMat = new THREE.MeshLambertMaterial({ color: "#f5f9ff", flatShading: true });
       const sprayMesh = new THREE.InstancedMesh(sprayGeo, sprayMat, SPRAY_N);
       sprayMesh.frustumCulled = false;
       scene.add(sprayMesh);
@@ -341,11 +354,12 @@ export function ReplayViewer(props: {
         p.x = px - Math.sin(dirYaw) * 4 + (Math.random() - 0.5) * 3;
         p.y = py + 2.2;
         p.z = pz - Math.cos(dirYaw) * 4 + (Math.random() - 0.5) * 3;
-        p.vx = perpX * (8 + Math.random() * 10) - Math.sin(dirYaw) * 6;
-        p.vy = 6 + Math.random() * 8;
-        p.vz = perpZ * (8 + Math.random() * 10) - Math.cos(dirYaw) * 6;
+        // slight outward (away from the carving edge) + upward drift, trailing behind the tails
+        p.vx = perpX * (6 + Math.random() * 8) - Math.sin(dirYaw) * 5;
+        p.vy = 7 + Math.random() * 6;
+        p.vz = perpZ * (6 + Math.random() * 8) - Math.cos(dirYaw) * 5;
         p.age = 0;
-        p.life = 0.42 + Math.random() * 0.25;
+        p.life = 0.5 + Math.random() * 0.2; // ~0.6 s
       };
       const tickSpray = (dt: number) => {
         let dirty = false;
@@ -362,9 +376,9 @@ export function ReplayViewer(props: {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.z += p.vz * dt;
-          p.vy -= 18 * dt;
+          p.vy -= 9 * dt; // light powder hangs: gentle gravity so the drift stays upward early on
           const u = p.age / p.life;
-          const s = Math.sin(u * Math.PI) * (0.7 + u * 0.9);
+          const s = SPRAY_PEAK * Math.min(1, u / 0.12) * (1 - u) ** 1.5; // quick pop, scale-to-zero decay
           sprayMat4.compose(sprayPosV.set(p.x, p.y, p.z), sprayQ, sprayScaleV.setScalar(s));
           sprayMesh.setMatrixAt(k, sprayMat4);
         }
@@ -669,7 +683,8 @@ export function ReplayViewer(props: {
         skier.pose(a.activity, isPlaying ? dt * Math.min(2, speedX) : 0, trick);
         const groundY = built.terrain.yAt(pos.x, pos.z);
         skier.setGroundY(groundY, a.activity !== "lift");
-        if (isPlaying && a.activity === "run" && (!trick || trick.pose === "ride")) {
+        const groundSpeed = Math.hypot(dx, dz) / Math.max(0.001, (b.t - a.t) / 1000); // real m/s on the snow
+        if (isPlaying && a.activity === "run" && groundSpeed > SPRAY_MIN_SPEED && (!trick || trick.pose === "ride")) {
           const roll = skier.carveRoll();
           sprayAcc += dt * (Math.abs(roll) > 0.14 ? 26 : 10);
           while (sprayAcc >= 1) {
@@ -895,7 +910,10 @@ export function ReplayViewer(props: {
           <div ref={host} className="absolute inset-0" />
           {status !== "ready" && (
             <div className="absolute inset-0 flex items-center justify-center text-ink-soft">
-              {status === "loading" ? <span className="animate-pulse text-sm text-[#5d6678]">Loading replay…</span> : <span className="text-sm text-[#5d6678]">Couldn&apos;t load the replay.</span>}
+              <span className="flex flex-col items-center gap-2">
+                {status === "loading" ? <span className="animate-pulse text-sm text-[#5d6678]">Loading replay…</span> : <span className="text-sm text-[#5d6678]">Couldn&apos;t load the replay.</span>}
+                <MapModeToggle />
+              </span>
             </div>
           )}
           {hud && (
@@ -1124,6 +1142,7 @@ export function ReplayViewer(props: {
           <button type="button" className="btn-ghost px-3! py-1.5!" onClick={() => engine.current?.startRecording()} disabled={!!recording && !recording.error}>
             <Circle size={10} fill="var(--color-bad)" className="text-bad" /> {portrait ? "Record 9:16" : "Record video"}
           </button>
+          <MapModeToggle variant="card" />
         </div>
       )}
       {clips.length > 0 && (

@@ -27,7 +27,9 @@ export function createSkier(kitOrJacket?: string | Partial<SkierKit>, scale = SK
 
   const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const goggleMat = new THREE.MeshStandardMaterial({ color: kit.goggles, roughness: 0.16, metalness: 0.48, flatShading: true });
-  const shadowMat = new THREE.MeshBasicMaterial({ color: "#3d5a85", transparent: true, opacity: 0.24, depthWrite: false });
+  const SHADOW_OPACITY = 0.28;
+  // dark alpine-blue, faded to clear at the rim by per-vertex alpha (a radial gradient with no texture)
+  const shadowMat = new THREE.MeshBasicMaterial({ color: "#2c4670", vertexColors: true, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false });
 
   const cJacket = new THREE.Color(kit.jacket);
   const cPants = new THREE.Color(kit.pants);
@@ -51,7 +53,15 @@ export function createSkier(kitOrJacket?: string | Partial<SkierKit>, scale = SK
   root.scale.setScalar(scale);
 
   // Soft ground-projected contact shadow disk (stays glued to snow during jumps)
-  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(0.52, 14).rotateX(-Math.PI / 2), shadowMat);
+  const shadowGeo = new THREE.CircleGeometry(0.62, 18).rotateX(-Math.PI / 2);
+  {
+    // vertex 0 is the disc centre: opaque there, transparent on the rim (RGBA → three picks up vertex alpha)
+    const count = shadowGeo.attributes.position.count;
+    const rgba = new Float32Array(count * 4).fill(1);
+    for (let i = 1; i < count; i++) rgba[i * 4 + 3] = 0;
+    shadowGeo.setAttribute("color", new THREE.BufferAttribute(rgba, 4));
+  }
+  const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
   contactShadow.position.y = 0.04;
   contactShadow.renderOrder = 3;
   root.add(contactShadow);
@@ -220,7 +230,7 @@ export function createSkier(kitOrJacket?: string | Partial<SkierKit>, scale = SK
     contactShadow.position.y = (groundY - root.position.y) / scale + 0.04;
     const sc = Math.max(0.4, 1 - airM / (5 * scale));
     contactShadow.scale.setScalar(sc);
-    shadowMat.opacity = Math.max(0.1, 0.24 * sc);
+    shadowMat.opacity = Math.max(0.1, SHADOW_OPACITY * sc);
   };
 
   return {

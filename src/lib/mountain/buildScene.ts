@@ -110,14 +110,18 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const pos = plane.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrain.yForElevation(data.grid.heights[i]));
 
-  // Fast 3x3 Laplacian concavity map: positive in gullies/bowls (cool blue AO), negative on ridges/crests (bright warm snow).
+  // Fast full 3x3 Laplacian concavity map over the elevation grid (edge neighbours weight 1, corners 0.5):
+  // positive in gullies/chutes/bowls (cool periwinkle AO), negative on ridges/crests (bright warm snow).
   const heights = data.grid.heights;
   const curvAt = (x: number, z: number) => {
+    if (cols < 3 || rows < 3) return 0;
     const c = Math.max(1, Math.min(cols - 2, Math.round(((x + widthM / 2) / widthM) * (cols - 1))));
     const r = Math.max(1, Math.min(rows - 2, Math.round(((z + depthM / 2) / depthM) * (rows - 1))));
-    const center = heights[r * cols + c];
-    const avg = (heights[(r - 1) * cols + c] + heights[(r + 1) * cols + c] + heights[r * cols + c - 1] + heights[r * cols + c + 1]) * 0.25;
-    return avg - center;
+    const at = (rr: number, cc: number) => heights[rr * cols + cc] ?? heights[r * cols + c];
+    const center = at(r, c);
+    const edges = at(r - 1, c) + at(r + 1, c) + at(r, c - 1) + at(r, c + 1);
+    const corners = at(r - 1, c - 1) + at(r - 1, c + 1) + at(r + 1, c - 1) + at(r + 1, c + 1);
+    return (edges + corners * 0.5) / 6 - center;
   };
 
   const surface = track(plane.toNonIndexed());

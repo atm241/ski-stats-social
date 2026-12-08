@@ -9,6 +9,7 @@ import { DayGearPicker } from "@/components/DayGearPicker";
 import { DayMediaBar } from "@/components/DayMediaBar";
 import { MergeDayButton } from "@/components/MergeDayButton";
 import { SafetyActions } from "@/components/SafetyActions";
+import { ShareCardStudio } from "@/components/ShareCardStudio";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
@@ -90,6 +91,15 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
 
   const bigVert = day.verticalM >= 6096; // >= 20,000 ft
 
+  // ~100 [lon, lat] pairs for the share card silhouette, plus the summit point for its marker
+  const cardTrack = (() => {
+    const step = Math.max(1, Math.ceil(track.pts.length / 100));
+    const sampled = track.pts.filter((_, i) => i % step === 0);
+    let peakIndex = 0;
+    sampled.forEach((p, i) => p[3] > sampled[peakIndex][3] && (peakIndex = i));
+    return { points: sampled.map(([, lat, lon]): [number, number] => [lon, lat]), peakIndex: sampled.length ? peakIndex : undefined };
+  })();
+
   return (
     <div className="space-y-6">
       <header className="space-y-4">
@@ -149,14 +159,29 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 <span className="ml-1.5 font-sans text-base font-medium text-ink-soft">ft</span>
               </span>
             </div>
-            {slug && (
-              <div className="flex flex-wrap items-center gap-2">
-                {isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
+            <div className="flex flex-wrap items-center gap-2">
+              <ShareCardStudio
+                skierName={day.user.displayName}
+                resortName={day.resortName}
+                localDate={day.localDate}
+                kind={day.kind}
+                verticalM={day.verticalM}
+                uphillM={day.uphillM}
+                maxSpeedMps={day.maxSpeedMps}
+                runCount={day.runCount}
+                distanceM={day.distanceM}
+                caption={day.caption ?? null}
+                photoIds={dayPhotos.map((p) => p.id)}
+                trackPoints={cardTrack.points}
+                peakIndex={cardTrack.peakIndex}
+              />
+              {slug && isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
+              {slug && (
                 <Link href={`/days/${day.id}/replay`} className="btn-primary">
                   <Play size={15} fill="currentColor" aria-hidden /> 3D replay
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
