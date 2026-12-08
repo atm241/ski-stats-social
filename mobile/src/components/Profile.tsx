@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import type { ApiProfile } from "@shared/apiTypes";
 import { feet } from "@shared/format";
-import { Avatar, Card, DayRow, Loading, s, Section, Stat } from "@/components/ui";
-import { C, seasonLabel } from "@/lib/theme";
+import { Avatar, Card, DayRow, Loading, Section, Stat, useStyles } from "@/components/ui";
+import { seasonLabel, useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 /** A skier's season, lifetime, runs-skied progress per mountain, and days. */
 export function ProfileView({ username, footer }: { username: string; footer?: ReactNode }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { data, error, loading, reload } = useApi<ApiProfile>(`/api/users/${encodeURIComponent(username)}`);
   if (!data) return <Loading error={error} />;
   return (

@@ -22,6 +22,7 @@ export interface ApiDaySummary {
   runCount: number;
   liftCount: number;
   flagged: boolean;
+  caption?: string | null;
   /** the 3D mountain this day can replay on, if we have one */
   mountain: string | null;
 }

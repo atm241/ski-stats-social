@@ -4,9 +4,10 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import type { ApiDaySummary, ApiUser } from "@shared/apiTypes";
 import { AVATAR_COLORS, initials } from "@shared/avatars";
 import { feet, mph } from "@shared/format";
-import { C } from "@/lib/theme";
+import { C as OBSIDIAN, useTheme, type ThemeColors } from "@/lib/theme";
 
 export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" | "color">; size?: number }) {
+  const { colors: C } = useTheme();
   const color = AVATAR_COLORS[user.color] ?? C.accent;
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}26`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}40` }}>
@@ -19,6 +20,8 @@ const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "O
 
 /** One ski day in a list: date, who, where, runs, top speed, vertical. Tapping opens the day. */
 export function DayRow({ day, showUser = true }: { day: ApiDaySummary; showUser?: boolean }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const [, m, d] = day.localDate.split("-");
   return (
     <Pressable onPress={() => router.push({ pathname: "/day/[id]", params: { id: day.id } })} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.raised }]}>
@@ -45,6 +48,7 @@ export function DayRow({ day, showUser = true }: { day: ApiDaySummary; showUser?
 }
 
 export function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  const s = useStyles();
   return (
     <View style={s.stat}>
       <Text style={s.statLabel}>{label}</Text>
@@ -57,6 +61,7 @@ export function Stat({ label, value, unit }: { label: string; value: string; uni
 }
 
 export function Section({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  const s = useStyles();
   return (
     <View style={{ marginTop: 22 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8, paddingHorizontal: 16 }}>
@@ -69,14 +74,19 @@ export function Section({ title, right, children }: { title: string; right?: Rea
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
+  const s = useStyles();
   return <View style={[s.card, style]}>{children}</View>;
 }
 
 export function Loading({ error }: { error?: string | null }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   return <View style={s.center}>{error ? <Text style={{ color: C.bad }}>{error}</Text> : <ActivityIndicator color={C.accent} />}</View>;
 }
 
 export function Button({ title, onPress, kind = "primary", disabled }: { title: string; onPress: () => void; kind?: "primary" | "ghost"; disabled?: boolean }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   return (
     <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.btn, kind === "primary" ? s.btnPrimary : s.btnGhost, (pressed || disabled) && { opacity: 0.6 }]}>
       <Text style={[s.btnText, { color: kind === "primary" ? C.bg : C.ink }]}>{title}</Text>
@@ -84,26 +94,45 @@ export function Button({ title, onPress, kind = "primary", disabled }: { title: 
   );
 }
 
-export const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, padding: 24 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  month: { color: C.inkFaint, fontSize: 10, letterSpacing: 1 },
-  date: { color: C.ink, fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  title: { color: C.ink, fontSize: 15, fontWeight: "500" },
-  sub: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
-  vert: { color: C.vert, fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  unit: { color: C.inkFaint, fontSize: 10 },
-  stat: { flexBasis: "30%", flexGrow: 1, paddingVertical: 10 },
-  statLabel: { color: C.inkFaint, fontSize: 10, letterSpacing: 1, textTransform: "uppercase" },
-  statValue: { color: C.ink, fontSize: 20, fontWeight: "600", marginTop: 4, fontVariant: ["tabular-nums"] },
-  statUnit: { color: C.inkSoft, fontSize: 12, fontWeight: "400" },
-  sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "600" },
-  card: { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, marginHorizontal: 16, overflow: "hidden" },
-  btn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
-  btnPrimary: { backgroundColor: C.accent },
-  btnGhost: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong },
-  btnText: { fontSize: 15, fontWeight: "600" },
-  input: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: C.ink, fontSize: 16 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 },
-});
+/** Shared styles for one palette. */
+export const makeStyles = (C: ThemeColors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: C.bg },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, padding: 24 },
+    row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+    month: { color: C.inkFaint, fontSize: 10, letterSpacing: 1 },
+    date: { color: C.ink, fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] },
+    title: { color: C.ink, fontSize: 15, fontWeight: "500" },
+    sub: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
+    vert: { color: C.vert, fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
+    unit: { color: C.inkFaint, fontSize: 10 },
+    stat: { flexBasis: "30%", flexGrow: 1, paddingVertical: 10 },
+    statLabel: { color: C.inkFaint, fontSize: 10, letterSpacing: 1, textTransform: "uppercase" },
+    statValue: { color: C.ink, fontSize: 20, fontWeight: "600", marginTop: 4, fontVariant: ["tabular-nums"] },
+    statUnit: { color: C.inkSoft, fontSize: 12, fontWeight: "400" },
+    sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "600" },
+    card: { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, marginHorizontal: 16, overflow: "hidden" },
+    btn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
+    btnPrimary: { backgroundColor: C.accent },
+    btnGhost: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong },
+    btnText: { fontSize: 15, fontWeight: "600" },
+    input: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: C.ink, fontSize: 16 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 },
+  });
+
+type Styles = ReturnType<typeof makeStyles>;
+const styleCache = new Map<ThemeColors, Styles>();
+
+/** Shared styles for the active theme (built once per palette). */
+export function useStyles(): Styles {
+  const { colors } = useTheme();
+  let styles = styleCache.get(colors);
+  if (!styles) {
+    styles = makeStyles(colors);
+    styleCache.set(colors, styles);
+  }
+  return styles;
+}
+
+/** Obsidian Night shared styles, for files that haven't moved to `useStyles()`. */
+export const s = makeStyles(OBSIDIAN);

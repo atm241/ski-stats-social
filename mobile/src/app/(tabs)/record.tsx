@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { getActiveSession, startSkiTracking, stopSkiTracking, subscribeMetrics, type TrackingMode } from "@/lib/backgroundLocation";
 import { type LiveMetrics, type LiveState } from "@/lib/recorder";
-import { C } from "@/lib/theme";
+import { useTheme, type ThemeColors } from "@/lib/theme";
 import { enqueue, flushQueue, listPending } from "@/lib/uploadQueue";
 
 const EMPTY: LiveMetrics = {
@@ -22,15 +22,14 @@ const EMPTY: LiveMetrics = {
   carve: { maxTurnG: 1.0, carveScore: 0 },
 };
 
-const SPEED_COLOR = "#ff7a59";
 const M_TO_FT = 3.28084;
 const M_TO_MI = 1609.344;
 
-const STATE_UI: Record<LiveState, { label: string; color: string }> = {
+const stateUi = (C: ThemeColors): Record<LiveState, { label: string; color: string }> => ({
   idle: { label: "READY TO SKI", color: C.inkFaint },
   lift: { label: "ON A LIFT", color: C.lift },
   run: { label: "SKIING A RUN", color: C.good },
-};
+});
 
 function computeDistanceMi(fixes: { latitude: number; longitude: number }[]): number {
   if (fixes.length < 2) return 0;
@@ -56,6 +55,9 @@ function fmtClock(sec: number) {
 }
 
 export default function RecordTab() {
+  const { colors: C } = useTheme();
+  const s = useMemo(() => makeStyles(C), [C]);
+  const STATE_UI = useMemo(() => stateUi(C), [C]);
   const router = useRouter();
   const { token } = useAuth();
   const [recording, setRecording] = useState(() => getActiveSession() !== null);
@@ -236,7 +238,7 @@ export default function RecordTab() {
       : trackingMode === "background"
         ? "RECORDING · BG GPS"
         : "RECORDING · GPS LOCK";
-  const statusColor = !recording ? C.inkFaint : paused ? C.uphill : SPEED_COLOR;
+  const statusColor = !recording ? C.inkFaint : paused ? C.uphill : C.speed;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.body}>
@@ -393,15 +395,15 @@ export default function RecordTab() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (C: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   body: { padding: 16, gap: 16 },
   hudCard: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 20, padding: 20, gap: 16 },
   card: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   statusPill: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, borderWidth: 1 },
-  statusPillLive: { backgroundColor: "rgba(255,122,89,0.14)", borderColor: "rgba(255,122,89,0.4)" },
-  statusPillPaused: { backgroundColor: "rgba(251,191,36,0.14)", borderColor: "rgba(251,191,36,0.4)" },
+  statusPillLive: { backgroundColor: `${C.speed}24`, borderColor: `${C.speed}66` },
+  statusPillPaused: { backgroundColor: `${C.uphill}24`, borderColor: `${C.uphill}66` },
   statusPillIdle: { backgroundColor: C.raised, borderColor: C.line },
   dot: { width: 8, height: 8, borderRadius: 4 },
   statusPillText: { fontSize: 11, fontWeight: "700", letterSpacing: 0.7 },
@@ -413,7 +415,7 @@ const s = StyleSheet.create({
   heroLabel: { color: C.inkSoft, fontSize: 11, fontWeight: "700", letterSpacing: 1.4 },
   heroValueRow: { flexDirection: "row", alignItems: "baseline", gap: 6 },
   vertNum: { color: C.vert, fontSize: 64, fontWeight: "800", fontVariant: ["tabular-nums"], lineHeight: 68, letterSpacing: -1.5 },
-  speedNum: { color: SPEED_COLOR, fontSize: 52, fontWeight: "800", fontVariant: ["tabular-nums"], lineHeight: 56, letterSpacing: -1.2 },
+  speedNum: { color: C.speed, fontSize: 52, fontWeight: "800", fontVariant: ["tabular-nums"], lineHeight: 56, letterSpacing: -1.2 },
   heroUnit: { color: C.inkSoft, fontSize: 20, fontWeight: "700" },
   hairline: { width: "100%", height: 1, backgroundColor: C.line },
   tileStrip: { flexDirection: "row", gap: 8 },
@@ -421,7 +423,7 @@ const s = StyleSheet.create({
   tileLabel: { color: C.inkSoft, fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
   tileVal: { color: C.ink, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   subTelemetry: { color: C.inkFaint, fontSize: 12, fontWeight: "600", textAlign: "center", fontVariant: ["tabular-nums"] },
-  banner: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(251,191,36,0.12)", borderColor: C.uphill, borderWidth: 1, borderRadius: 16, padding: 16 },
+  banner: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: `${C.uphill}1f`, borderColor: C.uphill, borderWidth: 1, borderRadius: 16, padding: 16 },
   bannerTitle: { color: C.ink, fontSize: 15, fontWeight: "700" },
   bannerSub: { color: C.inkSoft, fontSize: 13, marginTop: 2 },
   controlsWrap: { gap: 10 },
@@ -440,6 +442,6 @@ const s = StyleSheet.create({
   trickRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: C.raised, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   trickLabel: { color: C.accent, fontSize: 14, fontWeight: "700" },
   trickMeta: { color: C.inkSoft, fontSize: 12, fontVariant: ["tabular-nums"] },
-  msg: { color: C.good, backgroundColor: "rgba(52,211,153,0.12)", padding: 12, borderRadius: 12, fontSize: 13 },
-  err: { color: C.bad, backgroundColor: "rgba(248,113,113,0.12)", padding: 12, borderRadius: 12, fontSize: 13 },
+  msg: { color: C.good, backgroundColor: `${C.good}1f`, padding: 12, borderRadius: 12, fontSize: 13 },
+  err: { color: C.bad, backgroundColor: `${C.bad}1f`, padding: 12, borderRadius: 12, fontSize: 13 },
 });

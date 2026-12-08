@@ -24,6 +24,7 @@ export async function apiDay(d: Day & { user: User }): Promise<ApiDaySummary> {
     runCount: d.runCount,
     liftCount: d.liftCount,
     flagged: d.flagged,
+    caption: d.caption ?? null,
     mountain: await mountainSlugForResort(d.resortName),
   };
 }

@@ -1,29 +1,36 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { HealthSection } from "@/components/HealthSync";
 import { ProfileView } from "@/components/Profile";
-import { Button, Loading, s, Section } from "@/components/ui";
+import { Button, Loading, Section, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { C } from "@/lib/theme";
+import { PALETTES, THEME_META, useTheme, type GaprThemeName } from "@/lib/theme";
 
 export default function YouScreen() {
   const { ready, me } = useAuth();
+  const { colors: C } = useTheme();
+  const s = useStyles();
   if (!ready) return <Loading />;
   if (!me)
     return (
-      <View style={[s.center, { gap: 14 }]}>
-        <Text style={{ color: C.ink, fontSize: 22, fontWeight: "600" }}>Gapr</Text>
-        <Text style={{ color: C.inkSoft, textAlign: "center", maxWidth: 300 }}>Sign in to see your days, your crew&apos;s, and where you stand.</Text>
-        <Button title="Sign in" onPress={() => router.push("/sign-in")} />
-      </View>
+      <ScrollView style={s.screen} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
+        <View style={{ alignItems: "center", gap: 14, paddingHorizontal: 24, paddingTop: 80, paddingBottom: 16 }}>
+          <Text style={{ color: C.ink, fontSize: 22, fontWeight: "600" }}>Gapr</Text>
+          <Text style={{ color: C.inkSoft, textAlign: "center", maxWidth: 300 }}>Sign in to see your days, your crew&apos;s, and where you stand.</Text>
+          <Button title="Sign in" onPress={() => router.push("/sign-in")} />
+        </View>
+        <AppearanceSection />
+      </ScrollView>
     );
   return (
     <ProfileView
       username={me.username}
       footer={
         <>
+          <AppearanceSection />
           <HealthSection />
           <AccountActions username={me.username} />
         </>
@@ -32,8 +39,74 @@ export default function YouScreen() {
   );
 }
 
+const THEME_ORDER: GaprThemeName[] = ["obsidian", "alpenglow"];
+
+/** Stitch "Appearance — Color Concept": pick a palette; the whole app re-themes immediately. */
+function AppearanceSection() {
+  const { name: active, colors: C, setTheme } = useTheme();
+  return (
+    <Section title="Appearance — Color Concept">
+      <View style={{ paddingHorizontal: 16, gap: 10 }}>
+        {THEME_ORDER.map((name) => {
+          const meta = THEME_META[name];
+          const isActive = name === active;
+          const p = PALETTES[name];
+          return (
+            <Pressable
+              key={name}
+              onPress={() => setTheme(name)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={meta.label}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 14,
+                padding: 14,
+                borderRadius: 16,
+                borderWidth: isActive ? 1.5 : 1,
+                borderColor: isActive ? C.accent : C.line,
+                backgroundColor: pressed ? C.raised : C.surface,
+              })}
+            >
+              <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: p.bg, borderWidth: 1, borderColor: p.lineStrong, padding: 6, justifyContent: "space-between" }}>
+                <View style={{ height: 8, width: 30, borderRadius: 4, backgroundColor: p.accent }} />
+                <View style={{ height: 6, width: 22, borderRadius: 3, backgroundColor: p.surface, borderWidth: 1, borderColor: p.line }} />
+                <View style={{ height: 6, width: 36, borderRadius: 3, backgroundColor: p.speed }} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ color: C.ink, fontSize: 15, fontWeight: "700" }} numberOfLines={1}>
+                    {meta.label}
+                  </Text>
+                  {isActive && (
+                    <View style={{ borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: `${C.accent}22`, borderWidth: 1, borderColor: `${C.accent}66` }}>
+                      <Text style={{ color: C.accent, fontSize: 9, fontWeight: "800", letterSpacing: 1 }}>ACTIVE</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={{ color: C.inkSoft, fontSize: 12 }} numberOfLines={2}>
+                  {meta.blurb}
+                </Text>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {meta.swatches.map((hex) => (
+                    <View key={hex} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: hex, borderWidth: 1, borderColor: "rgba(255,255,255,0.22)" }} />
+                  ))}
+                </View>
+              </View>
+              <Ionicons name={isActive ? "checkmark-circle" : "ellipse-outline"} size={22} color={isActive ? C.accent : C.inkFaint} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </Section>
+  );
+}
+
 function AccountActions({ username }: { username: string }) {
   const { token, signOut } = useAuth();
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
