@@ -314,17 +314,27 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
     const avgSpeed = distanceM / activeS;
     const verticalRate = vertical / activeS;
 
+    // If more than half a leg's vertical change happened across recording pause gaps (>90s with
+    // zero GPS samples, e.g. Slopes auto-pausing during a lodge break and resuming mid-mountain),
+    // it is an unrecorded break/transfer, not an actual ski run or backcountry skin.
+    let gapVerticalM = 0;
+    for (let i = s; i < e; i++) {
+      if (paused(i)) gapVerticalM += Math.abs(ele[i + 1] - ele[i]);
+    }
+    const mostlyUnrecordedGap = vertical > 0 && gapVerticalM >= vertical * 0.5;
+
     let kind: Leg["kind"];
-    if (vertical < MIN_LEG_M || stationary) kind = "minor";
+    if (vertical < MIN_LEG_M || stationary || mostlyUnrecordedGap) kind = "minor";
     else if (up) {
       const path = pathDistance(s, e);
       const grade = vertical / Math.max(path, 1);
       const moving = movingStats(s, e);
       const climbRate = moving?.verticalRate ?? verticalRate;
       const groundSpeed = moving?.speed ?? path / activeS;
+      const shortSurfaceLift = vertical < 65 && activeS < 240 && climbRate >= 0.25;
       if (path < DRIFT_MAX_PATH_M && (activeS > DRIFT_MAX_ACTIVE_S || grade > DRIFT_MAX_GRADE)) kind = "minor"; // altitude drift in place
       else if (avgSpeed > UP_DRIVE_MIN_SPEED || (avgSpeed > UP_SLOW_DRIVE_MIN_SPEED && grade < ROAD_MAX_GRADE)) kind = "drive";
-      else if (climbRate >= LIFT_MIN_VERTICAL_RATE || groundSpeed >= SKIN_MAX_SPEED) kind = "lift";
+      else if (climbRate >= LIFT_MIN_VERTICAL_RATE || groundSpeed >= SKIN_MAX_SPEED || shortSurfaceLift) kind = "lift";
       else kind = "skin";
     } else {
       const grade = vertical / Math.max(distanceM, 1);

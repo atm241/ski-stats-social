@@ -183,6 +183,15 @@ class Track {
     this.t += seconds * 1000;
     return this;
   }
+  /** Recording paused while moving (e.g. Slopes auto-paused during a break + lift): one big time & position jump. */
+  teleport(dx: number, dy: number, dEle: number, seconds: number) {
+    this.t += seconds * 1000;
+    this.x += dx;
+    this.y += dy;
+    this.ele += dEle;
+    this.emit();
+    return this;
+  }
 }
 
 describe("real-world lift vs. skin edge cases", () => {
@@ -275,5 +284,29 @@ describe("real-world lift vs. skin edge cases", () => {
     expect(day.uphillM).toBeLessThan(450 * 1.05);
     expect(day.skinTimeS).toBeGreaterThan(35 * 60 * 0.9);
     expect(day.skinTimeS).toBeLessThan(35 * 60 * 1.1);
+  });
+
+  it("drops an unrecorded break/pause elevation teleport instead of calling it a skin", () => {
+    // Mirrors Deer Valley Dec 5: Slopes auto-paused at the base lodge (2204m) and resumed 46 min later at mid-mountain (2488m)
+    const tr = new Track(2200).wait(60).move(1400, 0, 350, 380).wait(30).move(-1400, 200, -350, 200).wait(120);
+    // Simulate a 45-minute recording pause that teleports +280m uphill & 1600m across the mountain
+    tr.teleport(1400, 700, 280, 45 * 60);
+    tr.move(200, -100, -280, 180).wait(60);
+    const day = analyzeDay(tr.points);
+
+    expect(day.uphillM).toBe(0);
+    expect(day.skinTimeS).toBe(0);
+    expect(day.kind).toBe("resort");
+  });
+
+  it("classifies a short slow surface or connector lift as a lift instead of a skin", () => {
+    // +48m over 210m in 130s (~0.37 m/s vert, ~1.6 m/s ground) — typical magic carpet / short beginner chair
+    const tr = new Track(2450).wait(60).move(210, 0, 48, 130).wait(30).move(-250, 80, -48, 45).wait(60);
+    const day = analyzeDay(tr.points);
+
+    expect(kinds(day)).toEqual(["lift", "run"]);
+    expect(day.uphillM).toBe(0);
+    expect(day.skinTimeS).toBe(0);
+    expect(day.kind).toBe("resort");
   });
 });
