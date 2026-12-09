@@ -130,10 +130,23 @@ struct RecordingView: View {
                 MiniTile(value: Format.mph(workout.currentSpeedMps), label: "MPH", tint: .cyan, dimmed: isLuminanceReduced)
             }
 
-            Text(Format.clock(workout.elapsed))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(Format.clock(workout.elapsed))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                if !isLuminanceReduced {
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(workout.gpsFixCount > 0 ? Color.green : Color.orange)
+                            .frame(width: 5, height: 5)
+                        Text(workout.gpsAccuracyM.map { "GPS ±\(Int($0.rounded()))m" } ?? "GPS…")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
         .padding(.horizontal, 4)
     }

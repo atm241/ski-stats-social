@@ -29,7 +29,7 @@ targets:
       path: GaprWatch/GaprWatch.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.gapr.watch.beta
+        PRODUCT_BUNDLE_IDENTIFIER: app.gapr.mobile.pierce.watchkitapp
         INFOPLIST_FILE: GaprWatch/Info.plist
         CODE_SIGN_ENTITLEMENTS: GaprWatch/GaprWatch.entitlements
         TARGETED_DEVICE_FAMILY: "4"

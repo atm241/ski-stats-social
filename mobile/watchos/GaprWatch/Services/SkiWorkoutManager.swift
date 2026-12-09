@@ -40,14 +40,17 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var savedToHealth = false
     @Published private(set) var authorizationFailed = false
     @Published private(set) var hasInterruptedBackup = false
+    @Published private(set) var gpsFixCount = 0
+    @Published private(set) var gpsAccuracyM: Double?
     @Published private(set) var completedSession: CompletedSkiSession?
 
     // MARK: Tuning constants
 
     private enum Tuning {
-        static let distanceFilter: CLLocationDistance = 8      // metres — saves battery in lift lines
+        static let distanceFilter: CLLocationDistance = 5      // metres — crisp turns, low lift-line chatter
         static let minFixInterval: TimeInterval = 1.0          // ~1 Hz logging cadence
-        static let maxHorizontalAccuracy: CLLocationDistance = 30
+        static let maxHorizontalAccuracy: CLLocationDistance = 50 // allow storm/tree-run fixes up to 50m
+        static let maxFixAgeS: TimeInterval = 15.0             // ignore stale cached fixes on session start
         static let plausibleDropPerFix = 0.5 ... 40.0          // metres; matches Gapr phone recorder
         static let plausibleTopSpeedMps = 65.0                 // ~145 mph cap
         static let descendEnter = -0.6                         // m/s vertical velocity => skiing down
@@ -307,6 +310,7 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         currentSpeedMps = 0; topSpeedMps = 0; heartRate = 0
         currentRunVerticalM = 0; currentRunTopSpeedMps = 0
         runCount = 0; liftCount = 0; elapsed = 0; savedToHealth = false
+        gpsFixCount = 0; gpsAccuracyM = nil
         lastFixAt = nil; lastAltitudeM = nil
         baselineBaroAltitude = nil; relativeBaroM = 0; lastBaroSampleAt = nil; verticalVelocity = 0
         candidateSegment = .lift; candidateSince = nil
@@ -428,10 +432,12 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
 
     private func ingest(_ location: CLLocation) {
         guard isRunning, !isPaused else { return }
+        guard abs(location.timestamp.timeIntervalSinceNow) <= Tuning.maxFixAgeS else { return }
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= Tuning.maxHorizontalAccuracy else { return }
 
         let now = location.timestamp
         if let last = lastFixAt, now.timeIntervalSince(last) < Tuning.minFixInterval { return }
+        let prevFixAt = lastFixAt
         lastFixAt = now
 
         if baselineBaroAltitude == nil, location.verticalAccuracy >= 0 {
@@ -442,6 +448,15 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         if let prev = lastAltitudeM {
             let delta = fusedAltitude - prev
             let drop = -delta
+            // Fallback vertical velocity from GPS altitude whenever barometer hasn't ticked in >5s
+            let baroStale = lastBaroSampleAt.map { now.timeIntervalSince($0) > 5.0 } ?? true
+            if baroStale, let prevFixAt {
+                let dt = now.timeIntervalSince(prevFixAt)
+                if dt >= 0.5, abs(delta) < 50 {
+                    let instV = delta / dt
+                    verticalVelocity = verticalVelocity * 0.7 + instV * 0.3
+                }
+            }
             if Tuning.plausibleDropPerFix.contains(drop) {
                 verticalDescendedM += drop
                 if segment == .run {
@@ -469,6 +484,10 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
         }
         segmentLastCoord = location
 
+        let effectiveVAcc = location.verticalAccuracy >= 0
+            ? location.verticalAccuracy
+            : (baselineBaroAltitude != nil ? 10.0 : -1.0)
+
         points.append(TrackPoint(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
@@ -476,10 +495,12 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
             speed: location.speed,
             course: location.course,
             horizontalAccuracy: location.horizontalAccuracy,
-            verticalAccuracy: location.verticalAccuracy,
+            verticalAccuracy: effectiveVAcc,
             heartRate: heartRate > 0 ? heartRate : nil,
             timestamp: now
         ))
+        gpsFixCount = points.count
+        gpsAccuracyM = location.horizontalAccuracy
 
         routeBuffer.append(location)
         if routeBuffer.count >= 15 {
@@ -530,8 +551,15 @@ extension SkiWorkoutManager: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
-            Task { @MainActor in self.authorizationFailed = true }
+        let status = manager.authorizationStatus
+        Task { @MainActor in
+            if status == .denied || status == .restricted {
+                self.authorizationFailed = true
+            } else if (status == .authorizedWhenInUse || status == .authorizedAlways),
+                      self.isRunning, !self.isPaused {
+                self.authorizationFailed = false
+                self.locationManager.startUpdatingLocation()
+            }
         }
     }
 }
