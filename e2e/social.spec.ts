@@ -24,7 +24,7 @@ test("comment on a friend's day, then delete it", async ({ page }) => {
 test("like a run and take it back", async ({ page }) => {
   await signIn(page, "Priya");
   await openDanasDay(page);
-  const hearts = page.locator("button[aria-pressed]");
+  const hearts = page.locator('button[aria-pressed][title*="this run"]');
   const states = await hearts.evaluateAll((els) => els.map((e) => e.getAttribute("aria-pressed")));
   const heart = hearts.nth(states.indexOf("false"));
   await heart.click();

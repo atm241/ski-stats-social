@@ -2,7 +2,7 @@
 
 import { Flame } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const BASE = "num inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors";
 const IDLE = "border-line bg-raised text-ink-soft";
@@ -26,7 +26,7 @@ export function KudosButton({
   signedIn: boolean;
 }) {
   const [state, setState] = useState({ liked: initialLiked, count: initialCount });
-  const [pending, setPending] = useState(false);
+  const seqRef = useRef(0);
   const label = `${state.count} ${state.count === 1 ? "kudo" : "kudos"}`;
 
   if (!canLike) {
@@ -48,11 +48,10 @@ export function KudosButton({
   }
 
   async function toggle() {
-    if (pending) return;
+    const seq = ++seqRef.current;
     const prev = state;
     const next = { liked: !prev.liked, count: Math.max(0, prev.count + (prev.liked ? -1 : 1)) };
     setState(next);
-    setPending(true);
     try {
       const res = await fetch(`/api/days/${dayId}/kudos`, {
         method: "POST",
@@ -61,11 +60,9 @@ export function KudosButton({
       });
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { liked: boolean; count: number };
-      setState({ liked: data.liked, count: data.count });
+      if (seq === seqRef.current) setState({ liked: data.liked, count: data.count });
     } catch {
-      setState(prev);
-    } finally {
-      setPending(false);
+      if (seq === seqRef.current) setState(prev);
     }
   }
 
