@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Art";
+import { MoreMenu } from "@/components/MoreMenu";
 import { NavLink } from "@/components/NavLink";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
@@ -49,28 +50,25 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 {APP_SHORT_NAME}
               </span>
             </Link>
-            <nav aria-label="Primary" className="flex items-center gap-1 text-[13px] sm:text-sm">
+            <nav aria-label="Primary" className="flex min-w-0 items-center gap-0.5 text-[13px] whitespace-nowrap sm:gap-1 sm:text-sm">
               {user && (
                 <span className="hidden sm:inline">
                   <NavLink href="/">Feed</NavLink>
                 </span>
               )}
-              <NavLink href="/leaderboard">Leaderboard</NavLink>
-              <NavLink href="/mountains">3D</NavLink>
-              <span className="hidden md:inline">
-                <NavLink href="/explore">Atlas</NavLink>
-              </span>
-              <span className="hidden md:inline">
-                <NavLink href="/trips/plan">Plan</NavLink>
-              </span>
+              <NavLink href="/leaderboard">
+                <span className="sm:hidden">Ranks</span>
+                <span className="hidden sm:inline">Leaderboard</span>
+              </NavLink>
+              <NavLink href="/mountains">Mountains</NavLink>
               {user && (
-                <span className="hidden lg:inline">
-                  <NavLink href="/people">People</NavLink>
+                <span className="hidden sm:inline">
+                  <NavLink href={`/u/${user.username}`}>Stats</NavLink>
                 </span>
               )}
+              <MoreMenu signedIn={!!user} username={user?.username} />
               {user ? (
                 <>
-                  <NavLink href={`/u/${user.username}`}>Stats</NavLink>
                   <Link href="/upload" className="btn-primary ml-1.5 px-2.5! py-1.5! font-semibold sm:ml-2 sm:px-3.5!" aria-label="Upload">
                     <Upload size={14} aria-hidden />
                     <span className="hidden sm:inline">Upload</span>

@@ -57,7 +57,8 @@ export default async function Home() {
           id: true,
           segments: true,
           photos: { take: 1, orderBy: { createdAt: "asc" }, select: { id: true } },
-          _count: { select: { comments: true } },
+          _count: { select: { comments: true, dayLikes: true } },
+          dayLikes: me ? { where: { userId: me.id }, select: { userId: true } } : false,
           runs: { select: { difficulty: true } },
         },
       })
@@ -99,6 +100,8 @@ export default async function Home() {
       caption: d.caption,
       firstPhotoId: meta?.photos[0]?.id ?? null,
       commentCount: meta?._count.comments ?? 0,
+      kudosCount: meta?._count.dayLikes ?? 0,
+      likedByMe: (meta?.dayLikes?.length ?? 0) > 0,
       mountainSlug: d.resortName ? (resortToSlug.get(d.resortName) ?? null) : null,
       profile: meta?.segments ? parseProfile(meta.segments) : [],
       difficulties,
@@ -202,12 +205,35 @@ export default async function Home() {
       {/* Asymmetric 2-Column Layout: 8-Col Main Feed + 4-Col Telemetry Rail */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <FeedView days={feedItems} everyone={everyone} signedIn={!!me} seasonLabelText={seasonLabel(season)} />
+          <FeedView days={feedItems} everyone={everyone} signedIn={!!me} viewerId={me?.id ?? null} seasonLabelText={seasonLabel(season)} />
         </div>
 
         <aside className="flex flex-col gap-6 lg:col-span-4">
-          {/* 1. Your Season Telemetry Bento */}
-          {me && (
+          {/* 1. Zero-day onboarding (brand-new friend) or Your Season Telemetry Bento */}
+          {me && t.days === 0 && (
+            <section className="card relative flex flex-col gap-4 overflow-hidden p-5">
+              <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-accent/15 blur-3xl" aria-hidden />
+              <div className="relative">
+                <div className="label flex items-center gap-1.5 text-accent">
+                  <Sparkles size={12} aria-hidden />
+                  Welcome, {me.displayName}
+                </div>
+                <h2 className="mt-1 text-lg font-bold tracking-tight">Import your first ski day</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                  Got Slopes, Strava, Garmin, or Ski Tracks? Drop your files to join the leaderboard &amp; unlock 3D replays.
+                </p>
+              </div>
+              <Link href="/upload" className="btn-primary relative w-full py-2.5! font-semibold">
+                <Upload size={15} aria-hidden />
+                Upload your first day
+              </Link>
+              <p className="card-raised relative p-3 text-xs leading-relaxed text-ink-soft">
+                <span className="font-semibold text-ink">iPhone Slopes tip:</span> tap Upload → Browse → iCloud Drive → Slopes → GPSLogs to
+                batch-import your whole season.
+              </p>
+            </section>
+          )}
+          {me && t.days > 0 && (
             <section className="card flex flex-col gap-4 p-5">
               <header className="flex items-center justify-between gap-2">
                 <div className="min-w-0">

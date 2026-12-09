@@ -7,6 +7,7 @@ import { DayBreakdown } from "@/components/DayBreakdown";
 import { DayExplorer, type RunSocial } from "@/components/DayExplorer";
 import { DayGearPicker } from "@/components/DayGearPicker";
 import { DayMediaBar } from "@/components/DayMediaBar";
+import { KudosButton } from "@/components/KudosButton";
 import { MergeDayButton } from "@/components/MergeDayButton";
 import { SafetyActions } from "@/components/SafetyActions";
 import { ShareCardStudio } from "@/components/ShareCardStudio";
@@ -48,7 +49,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const view = await loadDay(id, me);
   if (!view) notFound();
   const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment } = view;
-  const [gearOptions, sameDayOthers, dayPhotos] = await Promise.all([
+  const [gearOptions, sameDayOthers, dayPhotos, kudosCount, myKudos] = await Promise.all([
     isMine
       ? prisma.gearItem.findMany({
           where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
@@ -68,6 +69,8 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
       orderBy: { createdAt: "asc" },
       select: { id: true, width: true, height: true },
     }),
+    prisma.dayLike.count({ where: { dayId: day.id } }),
+    me ? prisma.dayLike.findUnique({ where: { userId_dayId: { userId: me.id, dayId: day.id } }, select: { userId: true } }) : Promise.resolve(null),
   ]);
   const runSocial: RunSocial = Object.fromEntries(
     [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
@@ -160,6 +163,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <KudosButton dayId={day.id} initialCount={kudosCount} initialLiked={!!myKudos} canLike={!!me && !isMine} signedIn={!!me} />
               <ShareCardStudio
                 skierName={day.user.displayName}
                 resortName={day.resortName}

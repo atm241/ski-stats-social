@@ -60,4 +60,5 @@ ios/**/DerivedData/
 WatchSecrets.local.swift
 /mobile/ios/build-device/
 /mobile/watchos/build/
+/mobile/watchos/build-device/
 /mobile/watchos/GaprWatch.xcodeproj/

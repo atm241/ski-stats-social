@@ -1,6 +1,7 @@
 import { AlertTriangle, Footprints, MessageSquare, Mountain, Play, Zap } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { KudosButton } from "@/components/KudosButton";
 import { DIFFICULTY_ORDER, Difficulty } from "@/components/ui";
 import { duration, feet, miles, prettyDate, toFeet } from "@/lib/format";
 
@@ -31,6 +32,8 @@ export interface FeedDayItem {
   caption: string | null;
   firstPhotoId: string | null;
   commentCount: number;
+  kudosCount: number;
+  likedByMe: boolean;
   mountainSlug: string | null;
   profile: FeedElevationSegment[];
   difficulties: Partial<Record<DifficultyKey, number>>;
@@ -179,7 +182,7 @@ function MiniElevationSparkline({ profile }: { profile: FeedElevationSegment[] }
   );
 }
 
-export function FeedHeroCard({ day }: { day: FeedDayItem }) {
+export function FeedHeroCard({ day, viewerId }: { day: FeedDayItem; viewerId: string | null }) {
   const resortTitle = day.resortName ?? (day.uphillM > 0 ? "Backcountry Tour" : "Backcountry Laps");
   const isBigVert = toFeet(day.verticalM) >= BIG_VERT_FT;
   const isBackcountry = day.kind === "backcountry";
@@ -386,14 +389,23 @@ export function FeedHeroCard({ day }: { day: FeedDayItem }) {
         {day.caption && <p className="text-[15px] leading-snug text-ink italic">&ldquo;{day.caption}&rdquo;</p>}
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <Link
-            href={`/days/${day.id}#comments`}
-            className="num inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
-          >
-            <MessageSquare size={14} aria-hidden />
-            <span>{day.commentCount}</span>
-            <span className="font-sans">{day.commentCount === 1 ? "comment" : "comments"}</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <KudosButton
+              dayId={day.id}
+              initialCount={day.kudosCount}
+              initialLiked={day.likedByMe}
+              canLike={!!viewerId && viewerId !== day.user.id}
+              signedIn={!!viewerId}
+            />
+            <Link
+              href={`/days/${day.id}#comments`}
+              className="num inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+            >
+              <MessageSquare size={14} aria-hidden />
+              <span>{day.commentCount}</span>
+              <span className="font-sans">{day.commentCount === 1 ? "comment" : "comments"}</span>
+            </Link>
+          </div>
 
           <div className="flex items-center gap-2">
             <Link href={`/days/${day.id}`} className="btn-ghost px-3! py-1.5! text-xs!">

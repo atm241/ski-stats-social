@@ -14,11 +14,13 @@ export function FeedView({
   days,
   everyone,
   signedIn,
+  viewerId,
   seasonLabelText,
 }: {
   days: FeedDayItem[];
   everyone: boolean;
   signedIn: boolean;
+  viewerId: string | null;
   seasonLabelText: string;
 }) {
   const [filter, setFilter] = useState<FeedFilter>("all");
@@ -93,7 +95,7 @@ export function FeedView({
       {filtered.length > 0 ? (
         <div className="flex flex-col gap-5">
           {filtered.map((day) => (
-            <FeedHeroCard key={day.id} day={day} />
+            <FeedHeroCard key={day.id} day={day} viewerId={viewerId} />
           ))}
         </div>
       ) : days.length === 0 ? (

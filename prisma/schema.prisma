@@ -44,6 +44,7 @@ model User {
   runs        Run[]
   liftRides   LiftRide[]
   runLikes    RunLike[]
+  dayLikes    DayLike[]
   seasons     SeasonTotal[]
   shareLinks  ShareLink[]
   trips       Trip[]
@@ -188,6 +189,7 @@ model SkiDay {
   companionsTo   DayCompanion[] @relation("companionTo")
   shareLinks     ShareLink[]
   photos         DayPhoto[]
+  dayLikes       DayLike[]
 
   @@unique([userId, startedAt])
   @@index([seasonKey, flagged])
@@ -557,6 +559,18 @@ model RunLike {
 
   @@id([userId, runId])
   @@index([runId])
+}
+
+/// 1-tap kudos/fire reaction on a ski day.
+model DayLike {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayId     String
+  day       SkiDay   @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, dayId])
+  @@index([dayId])
 }
 
 /// A trail a run went down, with the top speed on that stretch: "fastest down McConkey's Bowl" means
