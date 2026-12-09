@@ -1,5 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { downsample, MAX_CARD_TRACK_POINTS, normalizeTrackForCard, truncateCaption } from "./shareCardCanvas";
+import {
+  contrastRatio,
+  downsample,
+  MAX_CARD_TRACK_POINTS,
+  normalizeTrackForCard,
+  SHARE_CARD_PALETTES,
+  SHARE_CARD_THEMES,
+  truncateCaption,
+} from "./shareCardCanvas";
+
+describe("share card palettes", () => {
+  it("defines a palette for every theme, including Swiss Topo Paper", () => {
+    expect(SHARE_CARD_THEMES).toEqual(["obsidian", "alpenglow", "paper"]);
+    for (const t of SHARE_CARD_THEMES) expect(SHARE_CARD_PALETTES[t]).toBeDefined();
+  });
+
+  it("exposes the paper editorial tokens", () => {
+    const p = SHARE_CARD_PALETTES.paper;
+    expect(p).toMatchObject({
+      light: true,
+      bg0: "#F6F5F1",
+      bg1: "#EAE7DF",
+      bgRgb: "246, 245, 241",
+      ink: "#1C2330",
+      labelInk: "#5B6475",
+      trackA: "#E2482B",
+      dot: "#E2482B",
+      vert: "#E2482B",
+      casing: "#FFFFFF",
+      contourLine: "rgba(28, 35, 48, 0.08)",
+      contourBand: "rgba(134, 179, 209, 0.18)",
+      stickerFill: "rgba(246, 245, 241, 0.94)",
+      photoFooter: "paper",
+    });
+    // the dark themes keep their scrim / glow behaviour
+    expect(SHARE_CARD_PALETTES.obsidian).toMatchObject({ light: false, casing: null, photoFooter: "scrim" });
+    expect(SHARE_CARD_PALETTES.alpenglow).toMatchObject({ light: false, casing: null, photoFooter: "scrim" });
+  });
+
+  it("keeps paper text at WCAG contrast — never light-on-light", () => {
+    const p = SHARE_CARD_PALETTES.paper;
+    for (const bg of [p.bg0, p.bg1]) {
+      expect(contrastRatio(p.ink, bg)).toBeGreaterThanOrEqual(7); // AAA body text
+      expect(contrastRatio(p.labelInk, bg)).toBeGreaterThanOrEqual(4.5); // AA small labels
+      expect(contrastRatio(p.vert, bg)).toBeGreaterThanOrEqual(3); // AA large display numbers
+    }
+  });
+
+  it("keeps primary ink legible on every theme's background", () => {
+    for (const t of SHARE_CARD_THEMES) expect(contrastRatio(SHARE_CARD_PALETTES[t].ink, SHARE_CARD_PALETTES[t].bg0)).toBeGreaterThanOrEqual(7);
+  });
+
+  it("computes textbook contrast ratios", () => {
+    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21);
+    expect(contrastRatio("#777777", "#777777")).toBeCloseTo(1);
+  });
+});
 
 const bounds = (pts: { x: number; y: number }[]) => ({
   minX: Math.min(...pts.map((p) => p.x)),

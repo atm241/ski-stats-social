@@ -7,7 +7,9 @@ import * as THREE from "three";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { Line2 } from "three/addons/lines/Line2.js";
+import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { AvalancheCard } from "./AvalancheCard";
+import { SunTimeSlider } from "./MountainViewer";
 import { SectionTitle } from "./ui";
 import type { AvalancheBulletin } from "@/lib/avalancheShared";
 import { feet, miles } from "@/lib/format";
@@ -29,6 +31,21 @@ function pitchColor(deg: number): string {
   if (deg >= 30) return "#f59e0b";
   if (deg >= 27) return "#f6d55c";
   return "#34d399";
+}
+
+const WP_START = "#34d399";
+const WP_MID = "#5cc8ff";
+const WP_END = "#f59e0b";
+
+/** A, B, … Z, AA, AB … (spreadsheet-style) */
+function waypointLetter(i: number): string {
+  let s = "";
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+function waypointColor(i: number, count: number): string {
+  return i === 0 ? WP_START : i === count - 1 ? WP_END : WP_MID;
 }
 
 export function TourPlanner3D({
@@ -58,6 +75,8 @@ export function TourPlanner3D({
   const [sunHour, setSunHour] = useState<number | null>(null);
   const [drawMode, setDrawMode] = useState(true);
   const [waypoints, setWaypoints] = useState<TourWaypoint[]>([]);
+  /** waypoint hovered in the list, the profile or (via both) highlighted on the 3D pins */
+  const [hoveredWaypointIdx, setHoveredWaypointIdx] = useState<number | null>(null);
   const [tourName, setTourName] = useState("");
   const [notes, setNotes] = useState("");
   const [visibility, setVisibility] = useState<"private" | "friends" | "public">("private");
@@ -74,6 +93,7 @@ export function TourPlanner3D({
     setLayer: (l: TerrainLayer) => void;
     setSunHour: (h: number | null) => void;
     setRoute: (wps: TourWaypoint[]) => void;
+    highlightWaypoint: (idx: number | null) => void;
     resetView: () => void;
   } | null>(null);
 
@@ -142,15 +162,28 @@ export function TourPlanner3D({
       const routeGroup = new THREE.Group();
       stage.scene.add(routeGroup);
       const pinGeo = new THREE.SphereGeometry(14, 10, 8);
-      const pinMatStart = new THREE.MeshBasicMaterial({ color: "#34d399" });
-      const pinMatMid = new THREE.MeshBasicMaterial({ color: "#5cc8ff" });
-      const pinMatEnd = new THREE.MeshBasicMaterial({ color: "#f59e0b" });
+      const pinMatStart = new THREE.MeshBasicMaterial({ color: WP_START });
+      const pinMatMid = new THREE.MeshBasicMaterial({ color: WP_MID });
+      const pinMatEnd = new THREE.MeshBasicMaterial({ color: WP_END });
       let routeLine: Line2 | null = null;
       let routeLineGeo: LineGeometry | null = null;
       let routeLineMat: LineMaterial | null = null;
+      // lettered pins: mesh + floating badge; highlighting only scales / restyles, never rebuilds
+      let markers: { mesh: THREE.Mesh; badge: HTMLDivElement }[] = [];
+      let highlighted: number | null = null;
+      const highlightWaypoint = (idx: number | null) => {
+        highlighted = idx;
+        markers.forEach(({ mesh, badge }, k) => {
+          const on = k === idx;
+          mesh.scale.setScalar(on ? 1.8 : 1);
+          badge.style.boxShadow = on ? "0 0 0 2px #ffffff, 0 0 14px rgba(255,255,255,0.75)" : "0 2px 6px rgba(0,0,0,0.45)";
+          badge.style.zIndex = on ? "10" : "";
+        });
+      };
 
       const setRoute = (wps: TourWaypoint[]) => {
         while (routeGroup.children.length) routeGroup.remove(routeGroup.children[0]);
+        markers = [];
         if (routeLine) {
           routeLineGeo?.dispose();
           if (routeLineMat) {
@@ -171,7 +204,16 @@ export function TourPlanner3D({
           const m = new THREE.Mesh(pinGeo, mat);
           m.position.set(x, y, z);
           routeGroup.add(m);
+          const badge = document.createElement("div");
+          badge.className = "rounded-full border border-white/70 px-1.5 text-[10px] leading-4 font-bold text-[#090b10]";
+          badge.style.background = waypointColor(idx, wps.length);
+          badge.textContent = waypointLetter(idx);
+          const label = new CSS2DObject(badge);
+          label.position.set(x, y + 34, z);
+          routeGroup.add(label);
+          markers.push({ mesh: m, badge });
         });
+        highlightWaypoint(highlighted);
 
         if (wps.length >= 2) {
           const dense = densify(
@@ -218,6 +260,7 @@ export function TourPlanner3D({
         setLayer: (l) => built.setTerrainLayer(l),
         setSunHour: (h) => stage.setSunHour(h),
         setRoute,
+        highlightWaypoint,
         resetView: () => stage.homeView(),
       };
 
@@ -250,10 +293,28 @@ export function TourPlanner3D({
   useEffect(() => {
     api.current?.setRoute(waypoints);
   }, [waypoints, status]);
+  // a removed waypoint can't stay hovered
+  const hoveredIdx = hoveredWaypointIdx !== null && hoveredWaypointIdx < waypoints.length ? hoveredWaypointIdx : null;
+  useEffect(() => {
+    api.current?.highlightWaypoint(hoveredIdx);
+  }, [hoveredIdx, status]);
 
   const analysis = useMemo(() => {
     if (!terrain || waypoints.length < 2) return null;
     return analyzeTourWaypoints(waypoints, terrain);
+  }, [waypoints, terrain]);
+
+  /** each waypoint's distance along the route and terrain elevation, matching the profile's samples */
+  const stops = useMemo(() => {
+    if (!terrain) return waypoints.map(([, , ele]) => ({ distM: 0, eleM: ele }));
+    let distM = 0;
+    let prev: [number, number] | null = null;
+    return waypoints.map(([lon, lat]) => {
+      const xz = terrain.toXZ(lon, lat);
+      if (prev) distM += Math.hypot(xz[0] - prev[0], xz[1] - prev[1]);
+      prev = xz;
+      return { distM, eleM: terrain.elevationAt(xz[0], xz[1]) };
+    });
   }, [waypoints, terrain]);
 
   function onDownloadGpx() {
@@ -340,8 +401,13 @@ export function TourPlanner3D({
       const y2 = H - 10 - ((p.eleM - minEle) / spanEle) * (H - 22);
       return { x1, y1, x2, y2, color: pitchColor(p.pitchDeg) };
     });
-    return { W, H, minEle, maxEle, segs };
-  }, [analysis]);
+    const marks = stops.map((s, idx) => ({
+      x: Math.max(0, Math.min(W, (s.distM / maxDist) * W)),
+      y: Math.max(4, Math.min(H - 4, H - 10 - ((s.eleM - minEle) / spanEle) * (H - 22))),
+      color: waypointColor(idx, stops.length),
+    }));
+    return { W, H, minEle, maxEle, segs, marks };
+  }, [analysis, stops]);
 
   return (
     <div className="space-y-6">
@@ -396,25 +462,7 @@ export function TourPlanner3D({
         {/* Bottom HUD stack (Sun Scrubber sits cleanly above toolbar without overlap) */}
         {status === "ready" && (
           <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
-            {sunHour !== null && (
-              <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-white/15 bg-bg/85 px-3.5 py-2 text-xs shadow-xl backdrop-blur">
-                <Sun size={14} className="shrink-0 text-warn" aria-hidden />
-                <span className="num w-16 shrink-0 font-semibold text-ink">{formatSolarHour(sunHour)}</span>
-                <input
-                  type="range"
-                  min={7}
-                  max={18}
-                  step={0.25}
-                  value={sunHour}
-                  onChange={(e) => setSunHour(Number(e.target.value))}
-                  aria-label="Winter sun time of day"
-                  className="h-1.5 flex-1 accent-amber-400"
-                />
-                <button type="button" onClick={() => setSunHour(null)} className="text-[11px] text-ink-soft hover:text-ink">
-                  Reset
-                </button>
-              </div>
-            )}
+            <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
             <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -548,10 +596,41 @@ export function TourPlanner3D({
 
             {svgProfile && (
               <div className="rounded-xl border border-line bg-raised p-3">
-                <svg viewBox={`0 0 ${svgProfile.W} ${svgProfile.H}`} className="h-28 w-full" role="img" aria-label="Tour elevation and slope profile">
+                <svg viewBox={`0 0 ${svgProfile.W} ${svgProfile.H}`} className="h-28 w-full overflow-visible" role="img" aria-label="Tour elevation and slope profile">
                   {svgProfile.segs.map((s, idx) => (
                     <line key={idx} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.color} strokeWidth={3} strokeLinecap="round" />
                   ))}
+                  {hoveredIdx !== null && svgProfile.marks[hoveredIdx] && (
+                    <line
+                      x1={svgProfile.marks[hoveredIdx].x}
+                      x2={svgProfile.marks[hoveredIdx].x}
+                      y1={0}
+                      y2={svgProfile.H}
+                      stroke="var(--color-ink-faint, #5d6678)"
+                      strokeDasharray="3 3"
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="none"
+                    />
+                  )}
+                  {svgProfile.marks.map((m, idx) => {
+                    const on = idx === hoveredIdx;
+                    return (
+                      <g
+                        key={idx}
+                        transform={`translate(${m.x} ${m.y})`}
+                        className="cursor-pointer"
+                        onPointerEnter={() => setHoveredWaypointIdx(idx)}
+                        onPointerLeave={() => setHoveredWaypointIdx((h) => (h === idx ? null : h))}
+                      >
+                        <circle r={on ? 9 : 5.5} fill={m.color} stroke={on ? "#ffffff" : "var(--color-bg, #090b10)"} strokeWidth={on ? 2.5 : 1.5} />
+                        {on && (
+                          <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#090b10" pointerEvents="none">
+                            {waypointLetter(idx)}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
                 </svg>
                 <div className="num mt-1 flex justify-between text-[11px] text-ink-faint">
                   <span>Min {feet(svgProfile.minEle)} ft</span>
@@ -560,6 +639,35 @@ export function TourPlanner3D({
                 </div>
               </div>
             )}
+
+            <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Tour waypoints" onPointerLeave={() => setHoveredWaypointIdx(null)}>
+              {stops.map((s, idx) => {
+                const on = idx === hoveredIdx;
+                return (
+                  <li
+                    key={idx}
+                    onPointerEnter={() => setHoveredWaypointIdx(idx)}
+                    onFocus={() => setHoveredWaypointIdx(idx)}
+                    tabIndex={0}
+                    className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors outline-none ${on ? "border-accent/60 bg-accent/10" : "border-line bg-raised"}`}
+                  >
+                    <span
+                      className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-[#090b10] transition-shadow ${on ? "ring-2 ring-white" : ""}`}
+                      style={{ background: waypointColor(idx, stops.length) }}
+                      aria-hidden
+                    >
+                      {waypointLetter(idx)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-ink-soft">
+                      <span className="sr-only">Waypoint {waypointLetter(idx)}: </span>
+                      {idx === 0 ? "Start" : idx === stops.length - 1 ? "Finish" : `Waypoint ${waypointLetter(idx)}`}
+                    </span>
+                    <span className="num shrink-0 text-ink">{feet(s.eleM)} ft</span>
+                    <span className="num w-14 shrink-0 text-right text-ink-faint">{miles(s.distM)} mi</span>
+                  </li>
+                );
+              })}
+            </ul>
 
             {signedIn && (
               <form onSubmit={onSaveTour} className="grid gap-3 border-t border-line pt-4 sm:grid-cols-4">

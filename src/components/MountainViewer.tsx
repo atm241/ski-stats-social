@@ -39,6 +39,40 @@ const LITE_LEGEND = [
   ["Extreme / park", "#fb923c"],
 ] as const;
 const FT = 3.28084;
+const SUN_GRADIENT = "linear-gradient(90deg, #3b4b75 0%, #f59e6b 18%, #fde68a 50%, #ff7a59 80%, #1e2942 100%)";
+const SUN_THUMB =
+  "[&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-bg [&::-webkit-slider-thumb]:shadow-md " +
+  "[&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-bg [&::-moz-range-track]:bg-transparent";
+
+/**
+ * Compact Sunrise → Night solar scrubber (6:00–20:00, quarter-hour steps) over a dawn-to-dusk gradient
+ * track, with a live clock readout and an Auto reset back to mood lighting. Renders nothing when
+ * `hour` is null (auto lighting).
+ */
+export function SunTimeSlider({ hour, onChange }: { hour: number | null; onChange: (hour: number | null) => void }) {
+  if (hour === null) return null;
+  return (
+    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2.5 rounded-xl border border-white/15 bg-bg/85 px-3 py-1.5 text-xs shadow-xl backdrop-blur">
+      <Sun size={13} className="shrink-0 text-warn" aria-hidden />
+      <span className="num w-16 shrink-0 font-mono font-semibold text-ink tabular-nums">{formatSolarHour(hour)}</span>
+      <input
+        type="range"
+        min={6}
+        max={20}
+        step={0.25}
+        value={hour}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label="Sun time of day, sunrise to night"
+        aria-valuetext={formatSolarHour(hour)}
+        className={`h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full ${SUN_THUMB}`}
+        style={{ background: SUN_GRADIENT }}
+      />
+      <button type="button" onClick={() => onChange(null)} title="Back to auto / live lighting" className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[11px] text-ink-soft hover:text-ink">
+        Auto
+      </button>
+    </div>
+  );
+}
 
 interface MountainViewerProps {
   slug: string;
@@ -751,25 +785,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {status === "ready" && (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
-          {sunHour !== null && (
-            <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-white/15 bg-bg/85 px-3.5 py-2 text-xs shadow-xl backdrop-blur">
-              <Sun size={14} className="shrink-0 text-warn" aria-hidden />
-              <span className="num w-16 shrink-0 font-semibold text-ink">{formatSolarHour(sunHour)}</span>
-              <input
-                type="range"
-                min={7}
-                max={18}
-                step={0.25}
-                value={sunHour}
-                onChange={(e) => setSunHour(Number(e.target.value))}
-                aria-label="Winter sun time of day"
-                className="h-1.5 flex-1 accent-amber-400"
-              />
-              <button type="button" onClick={() => setSunHour(null)} className="text-[11px] text-ink-soft hover:text-ink">
-                Reset
-              </button>
-            </div>
-          )}
+          <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
           <div className="flex flex-wrap items-end justify-between gap-2">
             <p className="hidden rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur 2xl:block">

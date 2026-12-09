@@ -4,7 +4,7 @@ import { Minus, Plus, Scan, X } from "lucide-react";
 import Link from "next/link";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DIFFICULTY, difficultyOf } from "@/lib/mountain/difficulty";
-import { contourPaths, createProjector, pathD, type Projector, runColor2D } from "@/lib/mountain/map2d";
+import { bandOpacity, contourPaths, createProjector, elevationBands, pathD, type Projector, runColor2D } from "@/lib/mountain/map2d";
 import type { MountainData } from "@/lib/mountain/types";
 import type { MountainPin } from "./MountainViewer";
 
@@ -140,6 +140,7 @@ export const MountainMap2D = memo(function MountainMap2D({
   };
 
   const contours = useMemo(() => contourPaths(data.grid, proj), [data.grid, proj]);
+  const bands = useMemo(() => elevationBands(data.grid, proj, 7), [data.grid, proj]);
   const runPaths = useMemo(() => data.runs.map((r) => pathD(r.coords, proj)), [data.runs, proj]);
   const liftPaths = useMemo(() => data.lifts.map((l) => pathD(l.coords, proj)), [data.lifts, proj]);
   const parkPaths = useMemo(() => (data.parks ?? []).map((p) => pathD(p.coords, proj)), [data.parks, proj]);
@@ -155,6 +156,20 @@ export const MountainMap2D = memo(function MountainMap2D({
         const isActive = i === active;
         return (
           <g key={r.id ?? i}>
+            {isActive && (
+              // contrasting casing so the selected trail pops off the shaded relief
+              <path
+                d={runPaths[i]}
+                fill="none"
+                stroke="var(--color-bg, #090b10)"
+                strokeOpacity={0.9}
+                strokeWidth={8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+                pointerEvents="none"
+              />
+            )}
             <path
               d={runPaths[i]}
               fill="none"
@@ -220,6 +235,12 @@ export const MountainMap2D = memo(function MountainMap2D({
           </radialGradient>
         </defs>
         <rect x={0} y={0} width={proj.width} height={proj.height} fill="url(#gapr-map2d-snow)" stroke="var(--color-line, #222936)" vectorEffect="non-scaling-stroke" />
+        {/* stepped hypsometric tiers: cumulative, so they brighten toward the summits (one path per tier) */}
+        <g fill="var(--color-ink, #e8edf5)" stroke="none" pointerEvents="none" aria-hidden>
+          {bands.map((b) => (
+            <path key={b.tier} d={b.d} fillOpacity={bandOpacity(b.tier, bands.length)} />
+          ))}
+        </g>
         <g fill="none" stroke="#7f9cc4" vectorEffect="non-scaling-stroke" pointerEvents="none">
           {contours.map((c) => (
             <path key={c.level} d={c.d} strokeOpacity={c.major ? 0.3 : 0.13} strokeWidth={c.major ? 1 : 0.6} vectorEffect="non-scaling-stroke" />

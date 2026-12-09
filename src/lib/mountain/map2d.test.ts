@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contourPaths, contourStep, createProjector, pathD, runColor2D } from "./map2d";
+import { bandOpacity, contourPaths, contourStep, createProjector, elevationBands, pathD, runColor2D } from "./map2d";
 
 describe("createProjector", () => {
   it("maps bbox corners to the viewBox corners", () => {
@@ -49,5 +49,48 @@ describe("contourPaths", () => {
   it("returns nothing for a flat or empty grid", () => {
     expect(contourPaths({ cols: 2, rows: 2, cellM: 1, widthM: 1, depthM: 1, heights: [5, 5, 5, 5] }, { width: 10, height: 10 })).toEqual([]);
     expect(contourPaths({ cols: 1, rows: 1, cellM: 1, widthM: 1, depthM: 1, heights: [5] }, { width: 10, height: 10 })).toEqual([]);
+  });
+});
+
+describe("elevationBands", () => {
+  const slope = { cols: 5, rows: 5, cellM: 10, widthM: 40, depthM: 40, heights: Array.from({ length: 25 }, (_, i) => (i % 5) * 100) };
+
+  it("returns nothing for a flat, empty or truncated grid", () => {
+    expect(elevationBands({ cols: 2, rows: 2, cellM: 1, widthM: 1, depthM: 1, heights: [5, 5, 5, 5] }, { width: 10, height: 10 })).toEqual([]);
+    expect(elevationBands({ cols: 1, rows: 1, cellM: 1, widthM: 1, depthM: 1, heights: [5] }, { width: 10, height: 10 })).toEqual([]);
+    expect(elevationBands({ cols: 3, rows: 3, cellM: 1, widthM: 1, depthM: 1, heights: [1, 2] }, { width: 10, height: 10 })).toEqual([]);
+  });
+
+  it("builds one cumulative RLE path per round-elevation tier", () => {
+    const bands = elevationBands(slope, { width: 400, height: 400 }, 4);
+    expect(bands.map((b) => b.tier)).toEqual([0, 1, 2, 3]);
+    expect(bands.map((b) => b.level)).toEqual([0, 100, 200, 300]);
+    // valley tier covers the whole map, one full-width run per row
+    expect(bands[0].d.startsWith("M0 0H400V50H0Z")).toBe(true);
+    expect(bands[0].d.match(/M/g)).toHaveLength(5);
+    // tier 2 = columns ≥ 200 m, starting half a cell west of column 2 and running to the east edge
+    expect(bands[2].d).toContain("M150 0H400V50H150Z");
+    expect(bands[3].d).toContain("M250 350H400V400H250Z");
+  });
+
+  it("emits only valid closed M/H/V/Z subpaths with a small DOM footprint", () => {
+    const cols = 60;
+    const rows = 40;
+    const heights = Array.from({ length: cols * rows }, (_, i) => 1500 + 900 * Math.sin((i % cols) / 9) * Math.cos(Math.floor(i / cols) / 7));
+    const bands = elevationBands({ cols, rows, cellM: 30, widthM: 1770, depthM: 1170, heights }, { width: 1000, height: 660 }, 7);
+    expect(bands.length).toBeGreaterThanOrEqual(5);
+    expect(bands.length).toBeLessThanOrEqual(12);
+    for (const b of bands) expect(b.d).toMatch(/^(M-?[\d.]+ -?[\d.]+H-?[\d.]+V-?[\d.]+H-?[\d.]+Z)+$/);
+    // the valley tier is one merged run per row
+    expect(bands[0].d.split("M").length - 1).toBe(rows);
+  });
+
+  it("ramps composited opacity from valley to summit", () => {
+    const n = 7;
+    let remaining = 1;
+    for (let k = 0; k < n; k++) remaining *= 1 - bandOpacity(k, n);
+    expect(1 - remaining).toBeCloseTo(0.18, 6);
+    expect(bandOpacity(0, n)).toBeCloseTo(0.03, 6);
+    expect(bandOpacity(3, n)).toBeGreaterThan(0);
   });
 });

@@ -113,6 +113,7 @@ export function ReplayViewer2D({
 
   const dotRef = useRef<SVGGElement>(null);
   const playedRef = useRef<SVGPathElement>(null);
+  const casingRef = useRef<SVGPathElement>(null);
   const crewRefs = useRef<(SVGGElement | null)[]>([]);
   const state = useRef({ playhead: 0, playing: true, speed: 1, lengthS: 180, hudTimer: 0, forceHud: true });
 
@@ -176,7 +177,9 @@ export function ReplayViewer2D({
       if (st.hudTimer <= 0 || st.forceHud) {
         st.hudTimer = 0.12;
         st.forceHud = false;
-        playedRef.current?.setAttribute("d", main.d.slice(0, main.ends[i]) + `L${x.toFixed(1)} ${y.toFixed(1)}`);
+        const played = main.d.slice(0, main.ends[i]) + `L${x.toFixed(1)} ${y.toFixed(1)}`;
+        playedRef.current?.setAttribute("d", played);
+        casingRef.current?.setAttribute("d", played);
         const label =
           a.activity === "run"
             ? `Skiing ${a.place ?? "a run"}`
@@ -205,6 +208,8 @@ export function ReplayViewer2D({
           {model.main.spans.map((s, k) => (
             <path key={k} d={s.d} fill="none" stroke={s.color} strokeOpacity={0.3} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           ))}
+          {/* dark halo casing so the live GPS track pops off the shaded topo relief */}
+          <path ref={casingRef} d="" fill="none" stroke="var(--color-bg, #090b10)" strokeOpacity={0.85} strokeWidth={6.4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
           <path ref={playedRef} d="" fill="none" stroke="var(--color-accent, #5cc8ff)" strokeWidth={3.2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
           {model.crew.map((c, k) => (
             <g

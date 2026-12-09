@@ -12,6 +12,7 @@ const FORMATS: { id: ShareCardFormat; label: string; aspect: string }[] = [
 const THEMES: { id: ShareCardTheme; label: string; swatch: string }[] = [
   { id: "obsidian", label: "Obsidian Night", swatch: "linear-gradient(135deg, #090B10, #101A2C 60%, #5CC8FF)" },
   { id: "alpenglow", label: "Alpenglow Sunset", swatch: "linear-gradient(135deg, #151120, #2A1829 60%, #FF7A59)" },
+  { id: "paper", label: "Swiss Paper", swatch: "linear-gradient(135deg, #F6F5F1, #EAE7DF 55%, #E2482B 56%)" },
 ];
 
 const chip = (active: boolean) =>
@@ -224,10 +225,16 @@ export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
 
                 <fieldset>
                   <legend className="label mb-2">Palette</legend>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {THEMES.map((t) => (
-                      <button key={t.id} type="button" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)} className={`${chip(theme === t.id)} inline-flex items-center gap-2`}>
-                        <span className="h-4 w-4 shrink-0 rounded-full border border-line-strong" style={{ background: t.swatch }} aria-hidden />
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={theme === t.id}
+                        onClick={() => setTheme(t.id)}
+                        className={`${chip(theme === t.id)} inline-flex flex-col items-center justify-center gap-1.5 text-center leading-tight`}
+                      >
+                        <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong" style={{ background: t.swatch }} aria-hidden />
                         {t.label}
                       </button>
                     ))}

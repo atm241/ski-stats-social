@@ -145,3 +145,103 @@ export function contourPaths(
   }
   return out;
 }
+
+const BAND_STEPS = [2000, 1500, 1000, 750, 500, 400, 300, 250, 200, 150, 100, 75, 50, 25, 20, 10, 5, 2, 1];
+
+export interface ElevationBand {
+  /** 0 = valley floor (whole map) … `count - 1` = summit tier */
+  tier: number;
+  /** cells at or above this elevation (m) are inside the band */
+  level: number;
+  d: string;
+}
+
+/**
+ * Stepped (hypsometric) elevation tiers over the grid for Swiss-style shaded relief. Bands are
+ * *cumulative*: tier k covers every cell at or above its level, so stacking them with low opacity
+ * darkens/brightens toward the summit with no anti-aliasing seams between tiers. Each tier is one
+ * SVG path of horizontal run-length-encoded cell rectangles (`M x0 y0 H x1 V y1 H x0 Z`), so a whole
+ * resort costs `stepCount`-ish DOM nodes. Levels snap to a round interval (the one giving a tier count
+ * closest to `stepCount`) so band edges mostly coincide with contour strokes. [] for empty/flat grids.
+ */
+export function elevationBands(
+  grid: MountainData["grid"],
+  size: { width: number; height: number },
+  stepCount = 7,
+  opts: { maxCells?: number } = {},
+): ElevationBand[] {
+  const { cols, rows, heights } = grid;
+  if (cols < 2 || rows < 2 || heights.length < cols * rows) return [];
+  const stride = Math.max(1, Math.ceil(Math.max(cols, rows) / (opts.maxCells ?? 160)));
+  const gc = Math.floor((cols - 1) / stride) + 1;
+  const gr = Math.floor((rows - 1) / stride) + 1;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let r = 0; r < gr; r++)
+    for (let c = 0; c < gc; c++) {
+      const v = heights[r * stride * cols + c * stride];
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  if (!(max > min)) return [];
+  const levelsFor = (step: number) => {
+    const ls = [min];
+    for (let level = Math.ceil(min / step) * step; level < max; level += step) if (level > min) ls.push(level);
+    return ls;
+  };
+  // the round interval whose tier count lands closest to `stepCount`
+  let levels = levelsFor(max - min);
+  for (const step of BAND_STEPS) {
+    const ls = levelsFor(step);
+    if (Math.abs(ls.length - stepCount) < Math.abs(levels.length - stepCount)) levels = ls;
+    if (ls.length > stepCount * 3) break;
+  }
+
+  // tier per downsampled sample
+  const tiers = new Uint8Array(gc * gr);
+  for (let r = 0; r < gr; r++)
+    for (let c = 0; c < gc; c++) {
+      const v = heights[r * stride * cols + c * stride];
+      let t = 0;
+      while (t + 1 < levels.length && v >= levels[t + 1]) t++;
+      tiers[r * gc + c] = t;
+    }
+
+  // cell edges: each sample owns the half-cell around it, clamped to (and stretched to fill) the viewBox
+  const sx = (stride * size.width) / (cols - 1);
+  const sy = (stride * size.height) / (rows - 1);
+  const xEdge = (c: number) => (c <= 0 ? 0 : c >= gc ? size.width : r1((c - 0.5) * sx));
+  const yEdge = (r: number) => (r <= 0 ? 0 : r >= gr ? size.height : r1((r - 0.5) * sy));
+
+  const out: ElevationBand[] = [];
+  for (let k = 0; k < levels.length; k++) {
+    let d = "";
+    for (let r = 0; r < gr; r++) {
+      const y0 = yEdge(r);
+      const y1 = yEdge(r + 1);
+      let c = 0;
+      while (c < gc) {
+        if (tiers[r * gc + c] < k) {
+          c++;
+          continue;
+        }
+        const start = c;
+        while (c < gc && tiers[r * gc + c] >= k) c++;
+        const x0 = xEdge(start);
+        d += `M${x0} ${y0}H${xEdge(c)}V${y1}H${x0}Z`;
+      }
+    }
+    if (d) out.push({ tier: k, level: levels[k], d });
+  }
+  return out;
+}
+
+/**
+ * Per-layer fill opacity for cumulative bands so the *composited* opacity of tier k ramps linearly
+ * from `lo` (valley) to `hi` (summit): solves 1 − ∏(1 − aᵢ) = target for each stacked layer.
+ */
+export function bandOpacity(tier: number, count: number, lo = 0.03, hi = 0.18): number {
+  const target = (k: number) => (count <= 1 ? lo : lo + ((hi - lo) * k) / (count - 1));
+  if (tier <= 0) return target(0);
+  return 1 - (1 - target(tier)) / (1 - target(tier - 1));
+}
