@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ApiDaySummary, ApiUser } from "@shared/apiTypes";
 import { AVATAR_COLORS, initials } from "@shared/avatars";
@@ -14,12 +14,19 @@ const absUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `${API_URL}${
 export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" | "color" | "avatarUrl">; size?: number }) {
   const { colors: C } = useTheme();
   const color = AVATAR_COLORS[user.color] ?? C.accent;
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [user.avatarUrl]);
+
+  const showPhoto = Boolean(user.avatarUrl) && !failed;
   return (
     <View
       style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: `${color}26`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}40` }}
     >
-      {user.avatarUrl ? (
-        <Image source={{ uri: absUrl(user.avatarUrl) }} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={user.displayName} />
+      {showPhoto && user.avatarUrl ? (
+        <Image source={{ uri: absUrl(user.avatarUrl) }} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={user.displayName} onError={() => setFailed(true)} />
       ) : (
         <Text style={{ color, fontSize: size * 0.36, fontWeight: "600" }}>{initials(user.displayName)}</Text>
       )}

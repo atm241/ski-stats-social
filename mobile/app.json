@@ -37,6 +37,13 @@
           "locationAlwaysAndWhenInUsePermission": "Gapr uses background GPS while your phone is locked in your jacket pocket so every run and chairlift ride is recorded accurately.",
           "isIosBackgroundLocationEnabled": true
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gapr accesses your photo library so you can set a profile picture.",
+          "cameraPermission": "Gapr uses the camera so you can take a profile picture."
+        }
       ]
     ],
     "scheme": "gapr",

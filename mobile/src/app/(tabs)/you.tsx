@@ -28,6 +28,7 @@ export default function YouScreen() {
   return (
     <ProfileView
       username={me.username}
+      editable
       footer={
         <>
           <AppearanceSection />

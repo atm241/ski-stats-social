@@ -44,3 +44,27 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   if (!res.ok) throw new ApiError((body as { error?: string }).error ?? `Request failed (${res.status})`, res.status);
   return body as T;
 }
+
+/** Uploads a pre-cropped 256×256 JPEG avatar to POST /api/me/avatar using multipart/form-data. */
+export async function uploadAvatar(uri: string, token: string): Promise<{ avatarUrl: string }> {
+  const form = new FormData();
+  if (Platform.OS === "web") {
+    const blob = await (await fetch(uri)).blob();
+    form.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+  } else {
+    form.append("file", { uri, name: "avatar.jpg", type: "image/jpeg" } as unknown as Blob);
+  }
+  const res = await fetch(`${API_URL}/api/me/avatar`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError((body as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
+  return body as { avatarUrl: string };
+}
+
+/** Clears the caller's profile photo so avatars fall back to their initials monogram. */
+export async function deleteAvatar(token: string): Promise<{ ok: true }> {
+  return api<{ ok: true }>("/api/me/avatar", { method: "DELETE", token });
+}
