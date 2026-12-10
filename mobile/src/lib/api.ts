@@ -1,3 +1,4 @@
+import { File as ExpoFile, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -45,23 +46,40 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   return body as T;
 }
 
-/** Uploads a pre-cropped 256×256 JPEG avatar to POST /api/me/avatar using multipart/form-data. */
+/** Uploads a pre-cropped 256×256 JPEG avatar to POST /api/me/avatar using native multipart upload. */
 export async function uploadAvatar(uri: string, token: string): Promise<{ avatarUrl: string }> {
-  const form = new FormData();
   if (Platform.OS === "web") {
+    const form = new FormData();
     const blob = await (await fetch(uri)).blob();
     form.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
-  } else {
-    form.append("file", { uri, name: "avatar.jpg", type: "image/jpeg" } as unknown as Blob);
+    const res = await fetch(`${API_URL}/api/me/avatar`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError((body as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
+    return body as { avatarUrl: string };
   }
-  const res = await fetch(`${API_URL}/api/me/avatar`, {
-    method: "POST",
+
+  const res = await new ExpoFile(uri).upload(`${API_URL}/api/me/avatar`, {
+    httpMethod: "POST",
+    uploadType: UploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: "image/jpeg",
+    sessionType: "foreground",
     headers: { Authorization: `Bearer ${token}` },
-    body: form,
   });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError((body as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
-  return body as { avatarUrl: string };
+  let body: { avatarUrl?: string; error?: string } = {};
+  try {
+    body = JSON.parse(res.body) as { avatarUrl?: string; error?: string };
+  } catch {
+    // ignore non-JSON body
+  }
+  if (res.status < 200 || res.status >= 300 || !body.avatarUrl) {
+    throw new ApiError(body.error ?? `Upload failed (${res.status})`, res.status);
+  }
+  return { avatarUrl: body.avatarUrl };
 }
 
 /** Clears the caller's profile photo so avatars fall back to their initials monogram. */
