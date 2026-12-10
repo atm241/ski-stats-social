@@ -7,6 +7,8 @@ export interface ApiUser {
   username: string;
   displayName: string;
   color: string;
+  /** site-relative profile photo URL (versioned, immutable); null/absent → monogram */
+  avatarUrl?: string | null;
 }
 
 export interface ApiDaySummary {

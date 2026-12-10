@@ -17,7 +17,7 @@ function makeCrewCode(): string {
 }
 
 export interface RadarMemberView {
-  user: { username: string; displayName: string; color: string };
+  user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   lat: number;
   lon: number;
   eleM: number;
@@ -38,7 +38,7 @@ export interface CrewSessionView {
   mountain: string;
   title: string;
   expiresAt: string;
-  host: { username: string; displayName: string; color: string };
+  host: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   members: RadarMemberView[];
 }
 
@@ -53,7 +53,7 @@ export async function createCrewSession(userId: string, mountain: string, title?
       title: cleanTitle,
       expiresAt: new Date(Date.now() + SESSION_TTL_MS),
     },
-    include: { host: { select: { username: true, displayName: true, color: true } } },
+    include: { host: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
   return session;
 }
@@ -62,10 +62,10 @@ export async function getCrewSession(code: string, me: User | null): Promise<Cre
   const s = await prisma.crewSession.findUnique({
     where: { code: code.toUpperCase() },
     include: {
-      host: { select: { username: true, displayName: true, color: true } },
+      host: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } },
       pings: {
         orderBy: { updatedAt: "desc" },
-        include: { user: { select: { username: true, displayName: true, color: true } } },
+        include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
       },
     },
   });
@@ -108,7 +108,7 @@ export async function activeMountainSessions(mountain: string, me: User | null) 
     orderBy: { createdAt: "desc" },
     take: 10,
     include: {
-      host: { select: { username: true, displayName: true, color: true } },
+      host: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } },
       _count: { select: { pings: true } },
     },
   });

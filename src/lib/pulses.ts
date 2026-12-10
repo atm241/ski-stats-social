@@ -29,7 +29,7 @@ export async function mountainPulses(slug: string, me: User | null): Promise<Pul
     where: { mountain: slug, expiresAt: { gt: new Date() }, ...vis },
     orderBy: [{ verifiedOnSnow: "desc" }, { createdAt: "desc" }],
     take: 40,
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -116,7 +116,7 @@ export async function createConditionPulse(
       verifiedOnSnow: !!recentDay,
       expiresAt: new Date(Date.now() + PULSE_TTL_MS),
     },
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
   return { pulse };
 }
@@ -128,7 +128,7 @@ export async function mountainLineCards(slug: string, me: User | null): Promise<
     where: { mountain: slug, ...vis },
     orderBy: [{ maxPitchDeg: "desc" }, { createdAt: "desc" }],
     take: 40,
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -196,7 +196,7 @@ export async function createLineCard(
       visibility,
       notes,
     },
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
   return { card };
 }

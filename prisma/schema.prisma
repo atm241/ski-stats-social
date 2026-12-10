@@ -63,6 +63,18 @@ model User {
   blocksReceived   UserBlock[]      @relation("blocked")
   reportsFiled     ContentReport[]
   dayPhotos        DayPhoto[]
+  /// Bumped on every profile-photo change; cache-busts /api/avatars/<username>?v=<ms>. Null → monogram.
+  avatarUpdatedAt  DateTime?
+  avatarImage      UserAvatar?
+}
+
+/// Compressed 256x256 profile photo stored out-of-band so User queries stay tiny.
+model UserAvatar {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mimeType  String
+  bytes     Bytes
+  updatedAt DateTime @default(now())
 }
 
 /// Personal access token for the iPhone sync app (Bearer auth on /api/uploads). Only the hash is stored.

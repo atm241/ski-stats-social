@@ -21,7 +21,7 @@ export async function mountainTours(mountain: string, me: User | null): Promise<
     where: { mountain, ...vis },
     orderBy: { updatedAt: "desc" },
     take: 40,
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
 
   return rows.map((r) => ({

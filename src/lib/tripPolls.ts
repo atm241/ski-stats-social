@@ -22,7 +22,7 @@ export interface TripPollOptionView {
   upvotes: number;
   vetoes: number;
   myVote: number; // -1, 0, or 1
-  voters: { username: string; displayName: string; color: string; score: number }[];
+  voters: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null; score: number }[];
 }
 
 export interface TripPollView {
@@ -33,7 +33,7 @@ export interface TripPollView {
   passFilter: string;
   notes: string | null;
   createdAt: string;
-  host: { username: string; displayName: string; color: string };
+  host: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   options: TripPollOptionView[];
   leaderSlug: string | null;
 }
@@ -75,10 +75,10 @@ export async function getTripPoll(code: string, me: User | null): Promise<TripPo
   const poll = await prisma.tripPoll.findUnique({
     where: { code: code.toUpperCase() },
     include: {
-      host: { select: { username: true, displayName: true, color: true } },
+      host: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } },
       options: {
         include: {
-          votes: { include: { user: { select: { id: true, username: true, displayName: true, color: true } } } },
+          votes: { include: { user: { select: { id: true, username: true, displayName: true, color: true, avatarUpdatedAt: true } } } },
         },
       },
     },
@@ -105,7 +105,7 @@ export async function getTripPoll(code: string, me: User | null): Promise<TripPo
         upvotes,
         vetoes,
         myVote,
-        voters: o.votes.map((v) => ({ username: v.user.username, displayName: v.user.displayName, color: v.user.color, score: v.score })),
+        voters: o.votes.map((v) => ({ username: v.user.username, displayName: v.user.displayName, color: v.user.color, avatarUpdatedAt: v.user.avatarUpdatedAt, score: v.score })),
       };
     })
     .sort((a, b) => b.score - a.score || b.upvotes - a.upvotes || a.mountainName.localeCompare(b.mountainName));

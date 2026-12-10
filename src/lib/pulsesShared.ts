@@ -29,7 +29,7 @@ export interface PulseView {
   verifiedOnSnow: boolean;
   createdAt: string;
   expiresAt: string;
-  user: { username: string; displayName: string; color: string };
+  user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   isMine: boolean;
 }
 
@@ -47,6 +47,6 @@ export interface LineCardView {
   visibility: string;
   notes: string | null;
   createdAt: string;
-  user: { username: string; displayName: string; color: string };
+  user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   isMine: boolean;
 }

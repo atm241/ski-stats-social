@@ -14,6 +14,7 @@ import { ShareCardStudio } from "@/components/ShareCardStudio";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
+import { avatarUrlFor } from "@/lib/avatarUrl";
 import { prisma } from "@/lib/db";
 import { clockTime, duration, feet, miles, mph, prettyDate } from "@/lib/format";
 import { canSeeDay } from "@/lib/privacy";
@@ -166,6 +167,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               <KudosButton dayId={day.id} initialCount={kudosCount} initialLiked={!!myKudos} canLike={!!me && !isMine} signedIn={!!me} />
               <ShareCardStudio
                 skierName={day.user.displayName}
+                avatarUrl={avatarUrlFor(day.user)}
                 resortName={day.resortName}
                 localDate={day.localDate}
                 kind={day.kind}

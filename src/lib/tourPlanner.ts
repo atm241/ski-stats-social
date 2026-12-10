@@ -110,6 +110,6 @@ export interface TourPlanView {
   aspect: string;
   avyExposurePct: number;
   createdAt: string;
-  user: { username: string; displayName: string; color: string };
+  user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   isMine: boolean;
 }

@@ -18,7 +18,7 @@ export interface StoryPinView {
   eleM: number | null;
   visibility: "public" | "friends" | "private";
   createdAt: string;
-  author: { username: string; displayName: string; color: string };
+  author: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null };
   isMine: boolean;
 }
 
@@ -35,7 +35,7 @@ export async function mountainStoryPins(slug: string, me: User | null): Promise<
     },
     orderBy: { createdAt: "desc" },
     take: 40,
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
 
   return rows.map((r) => ({
@@ -87,7 +87,7 @@ export async function createStoryPin(
 
   const pin = await prisma.mountainStoryPin.create({
     data: { userId, mountain: slug, title, body, category, lat, lon, eleM, visibility },
-    include: { user: { select: { username: true, displayName: true, color: true } } },
+    include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
   });
 
   return {

@@ -162,7 +162,7 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
       members: {
         orderBy: { joinedAt: "asc" },
         include: {
-          user: { select: { id: true, username: true, displayName: true, avatar: true, color: true, kit: true } },
+          user: { select: { id: true, username: true, displayName: true, avatar: true, color: true, avatarUpdatedAt: true, kit: true } },
         },
       },
     },

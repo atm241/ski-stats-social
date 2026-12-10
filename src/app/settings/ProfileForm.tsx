@@ -1,26 +1,23 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Avatar } from "@/components/Avatar";
+import { AvatarUploader } from "@/components/AvatarUploader";
 import { AVATAR_COLORS } from "@/lib/avatars";
 import { type ProfileState, updateProfile } from "../actions";
 
-export function ProfileForm({ user }: { user: { username: string; displayName: string; color: string } }) {
+export function ProfileForm({ user }: { user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null } }) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(updateProfile, {});
   const [name, setName] = useState(user.displayName);
   const [color, setColor] = useState(user.color);
 
   return (
     <form action={action} className="card space-y-5 p-5">
-      <div className="flex items-center gap-4">
-        <Avatar user={{ displayName: name || user.username, color }} size={56} />
-        <div className="flex-1 space-y-2">
-          <label className="block">
-            <span className="label mb-1 block">Display name</span>
-            <input name="displayName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="input" />
-          </label>
-        </div>
-      </div>
+      {/* profile photo (live-previews the monogram's name + accent while there's no photo) */}
+      <AvatarUploader user={{ ...user, displayName: name || user.username, color }} />
+      <label className="block">
+        <span className="label mb-1 block">Display name</span>
+        <input name="displayName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="input" />
+      </label>
       <label className="block">
         <span className="label mb-1 block">Username</span>
         <input name="username" required defaultValue={user.username} placeholder="username" autoComplete="username" className="input" />

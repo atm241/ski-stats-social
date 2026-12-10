@@ -17,6 +17,8 @@ export const SHARE_CARD_SIZE: Record<ShareCardFormat, { width: number; height: n
 
 export interface ShareCardData {
   skierName: string;
+  /** same-origin profile photo URL; drawn clipped into the skier badge instead of the initial */
+  avatarUrl?: string | null;
   resortName: string | null;
   /** YYYY-MM-DD */
   localDate: string;
@@ -240,21 +242,26 @@ const KIND_LABEL: Record<string, string> = { resort: "Resort", backcountry: "Bac
 
 const photoCache = new Map<string, Promise<HTMLImageElement>>();
 
-function loadPhoto(photoId: string): Promise<HTMLImageElement> {
-  let p = photoCache.get(photoId);
+function loadImage(src: string): Promise<HTMLImageElement> {
+  let p = photoCache.get(src);
   if (!p) {
     p = new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new Image();
       img.decoding = "async";
       img.onload = () => resolve(img);
       img.onerror = () => reject(new Error("Could not load photo"));
-      img.src = `/api/photos/${encodeURIComponent(photoId)}`;
+      img.src = src;
     });
-    p.catch(() => photoCache.delete(photoId));
-    photoCache.set(photoId, p);
+    p.catch(() => photoCache.delete(src));
+    photoCache.set(src, p);
   }
   return p;
 }
+
+const loadPhoto = (photoId: string) => loadImage(`/api/photos/${encodeURIComponent(photoId)}`);
+
+/** The skier's profile photo for the badge; a missing/broken avatar just falls back to the initial. */
+const loadAvatar = (url: string | null | undefined) => (url ? loadImage(url).catch(() => null) : Promise.resolve(null));
 
 function pageFonts(): { sans: string; mono: string } {
   const css = getComputedStyle(document.body);
@@ -515,7 +522,16 @@ function drawTopBar(ctx: Ctx, data: ShareCardData, f: Rect, pad: number, pal: Pa
 }
 
 /** Draws the bottom telemetry block anchored to the frame bottom; returns its top edge. */
-function drawBottomBlock(ctx: Ctx, data: ShareCardData, f: Rect, pad: number, pal: Palette, fonts: { sans: string; mono: string }, withCaption: boolean) {
+function drawBottomBlock(
+  ctx: Ctx,
+  data: ShareCardData,
+  f: Rect,
+  pad: number,
+  pal: Palette,
+  fonts: { sans: string; mono: string },
+  withCaption: boolean,
+  avatar: HTMLImageElement | null = null,
+) {
   const left = f.x + pad;
   const innerW = f.w - pad * 2;
   let y = f.y + f.h - pad;
@@ -582,24 +598,39 @@ function drawBottomBlock(ctx: Ctx, data: ShareCardData, f: Rect, pad: number, pa
   ctx.fillText("VERTICAL GAIN", left, y);
   y -= 24 + 40;
 
-  // skier row: initial disc + name + subtitle
+  // skier row: profile photo (or initial) disc + name + subtitle
   const disc = 72;
   const discY = y - disc;
+  const cx = left + disc / 2;
+  const cy = discY + disc / 2;
   ctx.beginPath();
-  ctx.arc(left + disc / 2, discY + disc / 2, disc / 2, 0, Math.PI * 2);
+  ctx.arc(cx, cy, disc / 2, 0, Math.PI * 2);
   ctx.fillStyle = hexA(pal.mark, 0.18);
   ctx.fill();
+  setSpacing(ctx, 0);
+  if (avatar && avatar.naturalWidth > 0 && avatar.naturalHeight > 0) {
+    // center-crop the photo square, then clip it to the disc
+    const side = Math.min(avatar.naturalWidth, avatar.naturalHeight);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, disc / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(avatar, (avatar.naturalWidth - side) / 2, (avatar.naturalHeight - side) / 2, side, side, left, discY, disc, disc);
+    ctx.restore();
+  } else {
+    ctx.font = `700 34px ${fonts.sans}`;
+    ctx.fillStyle = pal.mark;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText((data.skierName.trim()[0] ?? "G").toUpperCase(), cx, cy + 2);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, disc / 2, 0, Math.PI * 2);
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = hexA(pal.ink, 0.4);
   ctx.stroke();
-  ctx.font = `700 34px ${fonts.sans}`;
-  setSpacing(ctx, 0);
-  ctx.fillStyle = pal.mark;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText((data.skierName.trim()[0] ?? "G").toUpperCase(), left + disc / 2, discY + disc / 2 + 2);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
   const tx = left + disc + 22;
   ctx.font = `600 40px ${fonts.sans}`;
   ctx.fillStyle = pal.ink;
@@ -618,7 +649,7 @@ export async function renderShareCardBlob(options: ShareCardOptions): Promise<Bl
   const { width, height } = SHARE_CARD_SIZE[options.format];
   const pal = SHARE_CARD_PALETTES[options.theme] ?? SHARE_CARD_PALETTES.obsidian;
   const fonts = options.fonts ?? pageFonts();
-  const photo = options.photoId ? await loadPhoto(options.photoId) : null;
+  const [photo, avatar] = await Promise.all([options.photoId ? loadPhoto(options.photoId) : null, loadAvatar(options.avatarUrl)]);
   if (typeof document !== "undefined" && document.fonts) {
     await Promise.all([document.fonts.load(`800 100px ${fonts.mono}`), document.fonts.load(`600 40px ${fonts.sans}`), document.fonts.load(`italic 400 34px ${fonts.sans}`)]).catch(() => {});
   }
@@ -656,13 +687,13 @@ export async function renderShareCardBlob(options: ShareCardOptions): Promise<Bl
     // measure the bottom block with an invisible pass so the paper strip can sit underneath it
     ctx.save();
     ctx.globalAlpha = 0;
-    const measuredTop = drawBottomBlock(ctx, options, frame, pad, pal, fonts, !sticker);
+    const measuredTop = drawBottomBlock(ctx, options, frame, pad, pal, fonts, !sticker, avatar);
     ctx.restore();
     drawPaperStrip(ctx, frame, pad, measuredTop, pal);
   }
 
   const topBottom = drawTopBar(ctx, options, frame, pad, pal, fonts);
-  const blockTop = drawBottomBlock(ctx, options, frame, pad, pal, fonts, !sticker);
+  const blockTop = drawBottomBlock(ctx, options, frame, pad, pal, fonts, !sticker, avatar);
 
   if (photo) {
     const s = sticker ? 200 : 260;

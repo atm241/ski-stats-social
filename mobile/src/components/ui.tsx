@@ -1,17 +1,28 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ApiDaySummary, ApiUser } from "@shared/apiTypes";
 import { AVATAR_COLORS, initials } from "@shared/avatars";
 import { feet, mph } from "@shared/format";
+import { API_URL } from "@/lib/api";
 import { C as OBSIDIAN, useTheme, type ThemeColors } from "@/lib/theme";
 
-export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" | "color">; size?: number }) {
+/** Site-relative API paths (e.g. /api/avatars/…) → absolute URLs on the Gapr server. */
+const absUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`);
+
+/** Profile photo inside the circular frame when the user has one, otherwise the initials monogram. */
+export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" | "color" | "avatarUrl">; size?: number }) {
   const { colors: C } = useTheme();
   const color = AVATAR_COLORS[user.color] ?? C.accent;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}26`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}40` }}>
-      <Text style={{ color, fontSize: size * 0.36, fontWeight: "600" }}>{initials(user.displayName)}</Text>
+    <View
+      style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: `${color}26`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}40` }}
+    >
+      {user.avatarUrl ? (
+        <Image source={{ uri: absUrl(user.avatarUrl) }} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={user.displayName} />
+      ) : (
+        <Text style={{ color, fontSize: size * 0.36, fontWeight: "600" }}>{initials(user.displayName)}</Text>
+      )}
     </View>
   );
 }

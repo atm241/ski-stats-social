@@ -2,13 +2,19 @@ import "server-only";
 import type { User } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
 import type { ApiDaySummary, ApiUser } from "./apiTypes";
+import { avatarUrlFor } from "./avatarUrl";
 import { userFromRequest } from "./auth";
 import type { Day } from "./dayRecord";
 import { mountainSlugForResort } from "./mountain/registry";
 
 /** Server helpers for the JSON API the mobile app uses. */
 
-export const apiUser = (u: Pick<User, "username" | "displayName" | "color">): ApiUser => ({ username: u.username, displayName: u.displayName, color: u.color });
+export const apiUser = (u: Pick<User, "username" | "displayName" | "color"> & { avatarUpdatedAt?: Date | null }): ApiUser => ({
+  username: u.username,
+  displayName: u.displayName,
+  color: u.color,
+  avatarUrl: avatarUrlFor(u),
+});
 
 export async function apiDay(d: Day & { user: User }): Promise<ApiDaySummary> {
   return {

@@ -56,7 +56,7 @@ export async function listBlockedUsers(blockerId: string) {
   const rows = await prisma.userBlock.findMany({
     where: { blockerId },
     orderBy: { createdAt: "desc" },
-    include: { blocked: { select: { id: true, username: true, displayName: true, avatar: true, color: true } } },
+    include: { blocked: { select: { id: true, username: true, displayName: true, avatar: true, color: true, avatarUpdatedAt: true } } },
   });
   return rows.map((r) => ({ ...r.blocked, blockedAt: r.createdAt.toISOString() }));
 }
