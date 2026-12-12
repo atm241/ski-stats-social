@@ -12,7 +12,7 @@ import {
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import type { ApiUploadResponse } from "@shared/apiTypes";
-import { gpxFromLocations } from "@shared/gpx/fromLocations";
+import { gpxFromLocations, usableRouteLocations } from "@shared/gpx/fromLocations";
 import { api } from "./api";
 
 /**
@@ -94,8 +94,8 @@ export async function recentSkiWorkouts(limit = 50): Promise<HealthWorkout[]> {
 const fileName = (w: WorkoutProxyTyped) => `route_${w.startDate.toISOString().slice(0, 10)}_${w.uuid.slice(0, 8)}.gpx`;
 
 async function routeGpx(w: WorkoutProxyTyped): Promise<string | null> {
-  const locations = (await w.getWorkoutRoutes()).flatMap((r) => r.locations);
-  return locations.length < MIN_FIXES ? null : gpxFromLocations(fileName(w), locations);
+  const usable = usableRouteLocations((await w.getWorkoutRoutes()).flatMap((r) => r.locations));
+  return usable.length < MIN_FIXES ? null : gpxFromLocations(fileName(w), usable);
 }
 
 export interface SyncResult {
@@ -122,7 +122,8 @@ async function doSync(token: string, onProgress?: (message: string) => void): Pr
     const res = await api<ApiUploadResponse>("/api/uploads", { method: "POST", token, body: JSON.stringify({ source: "health", files: batch.map(({ name, gpx }) => ({ name, gpx })) }) });
     res.results.forEach((r, i) => {
       imported += r.saved.length;
-      if (!r.error) synced.add(batch[i].id);
+      // Don't retry workouts the server rejected as permanently empty/unusable.
+      if (!r.error || /no track points|too short|not enough|invalid/i.test(r.error)) synced.add(batch[i].id);
     });
     saveState({ synced: [...synced] });
     batch = [];

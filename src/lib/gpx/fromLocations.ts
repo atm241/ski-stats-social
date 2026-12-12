@@ -20,9 +20,15 @@ export interface RouteLocation {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Filters route fixes down to ones with finite coordinates and a valid altitude reading. */
+export function usableRouteLocations(locations: readonly RouteLocation[]): RouteLocation[] {
+  return locations.filter(
+    (l) => Number.isFinite(l.latitude) && Number.isFinite(l.longitude) && Number.isFinite(l.altitude) && l.verticalAccuracy >= 0,
+  );
+}
+
 export function gpxFromLocations(name: string, locations: readonly RouteLocation[]): string {
-  const pts = [...locations]
-    .filter((l) => l.verticalAccuracy >= 0) // no altitude, no vertical: skip the fix
+  const pts = usableRouteLocations(locations)
     .sort((a, b) => a.date.getTime() - b.date.getTime())
     .map((l) => {
       let ext = "";

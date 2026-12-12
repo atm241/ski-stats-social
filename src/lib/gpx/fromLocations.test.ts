@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { processGpx } from "../analysis/process";
 import { parseGpx } from "./parse";
-import { gpxFromLocations, type RouteLocation } from "./fromLocations";
+import { gpxFromLocations, type RouteLocation, usableRouteLocations } from "./fromLocations";
 import { parkCityDay } from "../test/fixtures";
 
 describe("GPX from workout route locations", () => {
@@ -23,6 +23,17 @@ describe("GPX from workout route locations", () => {
     const points = parseGpx(gpx);
     expect(points.map((p) => p.t)).toEqual([0, 2, 3].map((s) => Date.UTC(2026, 1, 15, 17, 0, s)));
     expect(points.map((p) => p.speed)).toEqual([8, 8, undefined]);
+  });
+
+  it("usableRouteLocations drops negative verticalAccuracy and non-finite coordinates before upload", () => {
+    const kept = usableRouteLocations([
+      fix(0),
+      fix(1, { verticalAccuracy: -1 }),
+      fix(2, { altitude: Number.NaN }),
+      fix(3, { latitude: Number.POSITIVE_INFINITY }),
+      fix(4),
+    ]);
+    expect(kept.map((p) => p.date.getUTCSeconds())).toEqual([0, 4]);
   });
 
   it("round-trips a whole ski day to the same stats as the original GPX", () => {
