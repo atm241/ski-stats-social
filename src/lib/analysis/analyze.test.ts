@@ -309,4 +309,32 @@ describe("real-world lift vs. skin edge cases", () => {
     expect(day.skinTimeS).toBe(0);
     expect(day.kind).toBe("resort");
   });
+
+  it("despikes isolated indoor GPS altitude drops and wakeup plateaus during a lodge break", () => {
+    // Mirrors Deer Valley Dec 11: real 350m run to Silver Lake Lodge (2465m), then while sitting
+    // indoors a single sparse point drops to 261m (-2204m in 13s) and after a 12m gap a 3-point
+    // wakeup plateau spikes to 2885m (+420m) before snapping back to 2479m (-406m in 3s).
+    const tr = new Track(2465).wait(60).move(1400, 0, 360, 360).wait(30).move(-1400, 150, -360, 210);
+    // Sitting at 2465m in the lodge with sparse indoor fixes
+    const last = () => tr.points.at(-1)!;
+    tr.points.push(
+      { t: last().t + 15_000, lat: last().lat, lon: last().lon, ele: 2465 },
+      { t: last().t + 28_000, lat: last().lat, lon: last().lon, ele: 261 }, // 1-point -2204m spike
+      { t: last().t + 103_000, lat: last().lat, lon: last().lon, ele: 2465 },
+      { t: last().t + 160_000, lat: last().lat, lon: last().lon, ele: 2465 },
+      // 12 min gap, then 3-point +420m wakeup plateau
+      { t: last().t + 890_000, lat: last().lat + 0.0001, lon: last().lon, ele: 2885 },
+      { t: last().t + 899_000, lat: last().lat + 0.0001, lon: last().lon, ele: 2885 },
+      { t: last().t + 912_000, lat: last().lat + 0.0001, lon: last().lon, ele: 2881 },
+      { t: last().t + 915_000, lat: last().lat, lon: last().lon, ele: 2479 },
+      { t: last().t + 920_000, lat: last().lat, lon: last().lon, ele: 2478 },
+    );
+    const day = analyzeDay(tr.points);
+
+    expect(kinds(day)).toEqual(["lift", "run"]);
+    expect(day.runCount).toBe(1);
+    expect(day.uphillM).toBe(0);
+    expect(day.verticalM).toBeGreaterThan(360 * 0.92);
+    expect(day.verticalM).toBeLessThan(360 * 1.08);
+  });
 });

@@ -1,7 +1,7 @@
 import { parseGpx } from "../gpx/parse";
 import { dominantResort } from "../resorts/match";
 import { localDate, seasonKey, timezoneAt } from "../season";
-import { analyzeDay } from "./analyze";
+import { analyzeDay, despikeElevation } from "./analyze";
 import type { DayStats, TrackPoint } from "./types";
 
 const MIN_POINTS = 60;
@@ -69,12 +69,13 @@ export function processGpx(xml: string): ProcessResult {
 }
 
 function downsample(pts: TrackPoint[]): StoredTrack {
+  const despiked = despikeElevation(pts);
   const step = Math.max(1, Math.ceil(pts.length / STORED_TRACK_POINTS));
   const t0 = pts[0].t;
   const out: StoredTrack["pts"] = [];
   for (let i = 0; i < pts.length; i += step) {
     const p = pts[i];
-    out.push([Math.round((p.t - t0) / 1000), +p.lat.toFixed(5), +p.lon.toFixed(5), Math.round(p.ele)]);
+    out.push([Math.round((p.t - t0) / 1000), +p.lat.toFixed(5), +p.lon.toFixed(5), Math.round(despiked[i])]);
   }
   return { t0, pts: out };
 }

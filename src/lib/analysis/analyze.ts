@@ -58,14 +58,86 @@ const ROAD_MAX_GRADE = 0.15;
 const PATH_SAMPLE_S = 60;
 const SPEED_WINDOW_S = 4;
 const GLITCH_SPEED = 70;
+/** Impossible vertical rate for skiing or chairlifts (even a 60 mph run on a 35° slope drops ~15 m/s). */
+const MAX_VERTICAL_SPEED_MPS = 25;
+const GLITCH_MIN_JUMP_M = 30;
+/** Large vertical jump with tiny horizontal travel (steeper than a 68° cliff — classic indoor GPS glitch). */
+const TELEPORT_MIN_JUMP_M = 60;
+const TELEPORT_MAX_HORIZ_RATIO = 0.4;
+const DESPIKE_MAX_SAMPLES = 30;
+const DESPIKE_MAX_WINDOW_S = 180;
 
 export const SUSPICIOUS_SPEED_MPS = 42; // ~150 km/h
 const SUSPICIOUS_LIFT_RATE = 8;
 const SUSPICIOUS_DAY_VERTICAL_M = 25000;
 const MIXED_MIN_UPHILL_M = 300;
 
+/**
+ * Removes isolated GPS/barometer altitude spikes and brief indoor glitch plateaus (e.g. a single
+ * sample dropping 2,200 m during a lodge break, or a 20 s wakeup spike jumping +400 m in place)
+ * before smoothing, because sparse indoor samples can sit alone inside a ±6 s median window.
+ */
+export function despikeElevation(points: TrackPoint[]): number[] {
+  const n = points.length;
+  const out = points.map((p) => p.ele);
+  if (n < 3) return out;
+
+  const isGlitchJump = (aIdx: number, bIdx: number, aEle: number) => {
+    const dEle = Math.abs(out[bIdx] - aEle);
+    const dt = Math.max(1, (points[bIdx].t - points[aIdx].t) / 1000);
+    if (dEle > GLITCH_MIN_JUMP_M && dEle / dt > MAX_VERTICAL_SPEED_MPS) return true;
+    if (dEle > TELEPORT_MIN_JUMP_M) {
+      const horiz = haversine(points[aIdx].lat, points[aIdx].lon, points[bIdx].lat, points[bIdx].lon);
+      if (horiz < Math.max(40, dEle * TELEPORT_MAX_HORIZ_RATIO)) return true;
+    }
+    return false;
+  };
+
+  let anchor = 0;
+  for (let i = 1; i < n; i++) {
+    if (!isGlitchJump(anchor, i, out[anchor])) {
+      anchor = i;
+      continue;
+    }
+
+    // Look ahead for the track returning to a physically plausible elevation relative to `anchor`.
+    let ret = -1;
+    const maxK = Math.min(n - 1, i + DESPIKE_MAX_SAMPLES);
+    for (let k = i + 1; k <= maxK; k++) {
+      if (points[k].t - points[i].t > DESPIKE_MAX_WINDOW_S * 1000 && k > i + 5) break;
+      if (!isGlitchJump(anchor, k, out[anchor])) {
+        ret = k;
+        break;
+      }
+    }
+
+    if (ret !== -1) {
+      const tA = points[anchor].t;
+      const tR = points[ret].t;
+      const span = Math.max(1, tR - tA);
+      const eleA = out[anchor];
+      const eleR = out[ret];
+      for (let m = i; m < ret; m++) {
+        const frac = (points[m].t - tA) / span;
+        out[m] = eleA + (eleR - eleA) * frac;
+      }
+      anchor = ret;
+      i = ret;
+    } else if (n - i <= 5) {
+      // Trailing glitch right before the user hit Stop: hold the last sane elevation.
+      for (let m = i; m < n; m++) out[m] = out[anchor];
+      break;
+    } else {
+      // Permanent baseline shift (e.g. cold-start GPS lock): accept the new baseline so the rest of the day isn't frozen.
+      anchor = i;
+    }
+  }
+  return out;
+}
+
 export function smoothElevation(points: TrackPoint[]): number[] {
   const n = points.length;
+  const despiked = despikeElevation(points);
   const t0 = points[0].t;
   const tEnd = points[n - 1].t;
   // Windows shrink symmetrically at the ends so the first/last points aren't biased.
@@ -85,7 +157,7 @@ export function smoothElevation(points: TrackPoint[]): number[] {
 
   const median = bounds(MEDIAN_HALF_WINDOW_S).map(([lo, hi]) => {
     const w = [];
-    for (let k = lo; k <= hi; k++) w.push(points[k].ele);
+    for (let k = lo; k <= hi; k++) w.push(despiked[k]);
     w.sort((a, b) => a - b);
     return w[w.length >> 1];
   });
@@ -337,8 +409,13 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
       else if (climbRate >= LIFT_MIN_VERTICAL_RATE || groundSpeed >= SKIN_MAX_SPEED || shortSurfaceLift) kind = "lift";
       else kind = "skin";
     } else {
+      const path = pathDistance(s, e);
       const grade = vertical / Math.max(distanceM, 1);
-      kind = (avgSpeed > DRIVE_MIN_SPEED && grade < DRIVE_MAX_GRADE) || avgSpeed > DRIVE_ANY_GRADE_SPEED ? "drive" : "run";
+      if ((path < DRIFT_MAX_PATH_M && (activeS > DRIFT_MAX_ACTIVE_S || grade > DRIFT_MAX_GRADE)) || verticalRate > MAX_VERTICAL_SPEED_MPS) {
+        kind = "minor"; // indoor altitude drift or impossible vertical drop
+      } else {
+        kind = (avgSpeed > DRIVE_MIN_SPEED && grade < DRIVE_MAX_GRADE) || avgSpeed > DRIVE_ANY_GRADE_SPEED ? "drive" : "run";
+      }
     }
 
     legs.push({ kind, up, a, b, s, e, verticalM: vertical, distanceM, maxSpeedMps: kind === "run" ? maxSpeedBetween(a, b) : 0, verticalRate });
@@ -355,7 +432,9 @@ export function analyzeDay(points: TrackPoint[]): DayStats {
     }
     if (leg.kind === "lift") liftRates.push(leg.verticalRate);
     const prev = segments.at(-1);
-    if (prev && prev.kind === leg.kind && leg.kind !== "drive") {
+    const onlySmallWiggles = pending.every((m) => m.verticalM < MIN_LEG_M);
+    const closeInTime = prev ? points[leg.s].t - prev.endT <= PAUSE_GAP_MS * 2 : false;
+    if (prev && prev.kind === leg.kind && leg.kind !== "drive" && onlySmallWiggles && closeInTime) {
       const ascending = leg.kind !== "run";
       for (const m of pending) {
         if (m.up === ascending) prev.verticalM += m.verticalM;
