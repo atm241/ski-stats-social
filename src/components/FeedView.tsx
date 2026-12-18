@@ -15,13 +15,11 @@ export function FeedView({
   everyone,
   signedIn,
   viewerId,
-  seasonLabelText,
 }: {
   days: FeedDayItem[];
   everyone: boolean;
   signedIn: boolean;
   viewerId: string | null;
-  seasonLabelText: string;
 }) {
   const [filter, setFilter] = useState<FeedFilter>("all");
 
@@ -59,7 +57,7 @@ export function FeedView({
           <div className="flex flex-wrap items-center gap-2">
             <span className="label text-accent">{everyone ? "Everyone" : "You & people you follow"}</span>
             <span className="num text-xs text-good">
-              · {seasonLabelText} · {days.length} {days.length === 1 ? "day" : "days"}
+              · Recent {days.length} {days.length === 1 ? "day" : "days"}
             </span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight">{everyone ? "Recent Days" : "Crew Feed"}</h2>

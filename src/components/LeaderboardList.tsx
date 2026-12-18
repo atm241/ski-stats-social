@@ -1,4 +1,4 @@
-import { Trophy } from "lucide-react";
+import { Trophy, UserPlus } from "lucide-react";
 import Link from "next/link";
 import type { LeaderboardRow, Metric } from "@/lib/days";
 import { feet } from "@/lib/format";
@@ -67,17 +67,25 @@ export function LeaderboardList({ rows, mine, metric, limit, compact }: { rows: 
     <div className="space-y-5">
       {/* Top 3 Podium Hierarchy */}
       <section aria-label="Top ranked skiers" className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
-        {second && <PodiumCard row={second} metric={metric} highlight={second.user.id === meId} className="order-2 md:order-1" />}
+        {second ? (
+          <PodiumCard row={second} metric={metric} highlight={second.user.id === meId} className="order-2 md:order-1" />
+        ) : (
+          <OpenPodiumSlot rank={2} className="order-2 md:order-1" />
+        )}
         {first && (
           <PodiumCard
             row={first}
             metric={metric}
             highlight={first.user.id === meId}
             leader
-            className={`order-1 ${second ? "md:order-2" : "md:col-start-2"}`}
+            className="order-1 md:order-2"
           />
         )}
-        {third && <PodiumCard row={third} metric={metric} highlight={third.user.id === meId} className="order-3" />}
+        {third ? (
+          <PodiumCard row={third} metric={metric} highlight={third.user.id === meId} className="order-3" />
+        ) : (
+          <OpenPodiumSlot rank={3} className="order-3" />
+        )}
       </section>
 
       {/* Remaining Standings (#04+) */}
@@ -108,6 +116,24 @@ export function LeaderboardList({ rows, mine, metric, limit, compact }: { rows: 
         </section>
       )}
     </div>
+  );
+}
+
+function OpenPodiumSlot({ rank, className = "" }: { rank: 2 | 3; className?: string }) {
+  return (
+    <Link
+      href="/people"
+      className={`group flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong/80 bg-surface/40 p-5 text-center transition-colors hover:border-accent/60 hover:bg-raised ${className}`}
+    >
+      <span className="num text-xs font-semibold text-ink-faint">#{String(rank).padStart(2, "0")}</span>
+      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-line-strong text-ink-faint transition-colors group-hover:border-accent/60 group-hover:text-accent">
+        <UserPlus size={18} aria-hidden />
+      </span>
+      <div>
+        <div className="text-sm font-medium text-ink-soft group-hover:text-ink">Open podium spot</div>
+        <div className="text-xs text-ink-faint">Invite your crew to claim #{rank}</div>
+      </div>
+    </Link>
   );
 }
 

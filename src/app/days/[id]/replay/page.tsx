@@ -114,7 +114,7 @@ export default async function ReplayPage({
       ) : (
         <p className="card p-6 text-center text-sm text-ink-soft">There&apos;s no 3D model of {day.resortName ?? "this area"} yet.</p>
       )}
-      <p className="text-xs text-ink-faint" data-embed-hide>Lunch and lift lines are sped through so the skiing gets the screen time. Switch to Director Cut or 9:16 for a quick social reel.</p>
+      <p className="text-xs text-ink-faint" data-embed-hide>Lunch and lift lines are sped through so the skiing gets the screen time. Tap Full day to switch to Director Cut, or 9:16 for a quick social reel.</p>
     </div>
   );
 }

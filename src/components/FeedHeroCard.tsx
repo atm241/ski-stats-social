@@ -42,6 +42,7 @@ export interface FeedDayItem {
     username: string;
     displayName: string;
     color: string;
+    avatarUpdatedAt?: Date | string | null;
   };
 }
 
@@ -332,45 +333,27 @@ export function FeedHeroCard({ day, viewerId }: { day: FeedDayItem; viewerId: st
       {/* Telemetry Strip, Caption & Footer */}
       <div className="flex flex-col gap-3.5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="num flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
-            <span className="text-ink">
+          <div className="num flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold">
+            <span className="whitespace-nowrap text-ink">
               {day.runCount} <span className="text-xs font-medium text-ink-soft">{day.runCount === 1 ? "run" : "runs"}</span>
             </span>
             {day.maxSpeedMps > 0 && (
-              <>
-                <span className="text-line-strong" aria-hidden>
-                  ·
-                </span>
-                <span className="text-speed">
-                  {speedOneDecimal(day.maxSpeedMps)} <span className="text-xs font-medium text-ink-soft">mph max</span>
-                </span>
-              </>
+              <span className="whitespace-nowrap text-speed">
+                {speedOneDecimal(day.maxSpeedMps)} <span className="text-xs font-medium text-ink-soft">mph max</span>
+              </span>
             )}
-            <span className="text-line-strong" aria-hidden>
-              ·
-            </span>
-            <span className="text-ink">
+            <span className="whitespace-nowrap text-ink">
               {miles(day.distanceM)} <span className="text-xs font-medium text-ink-soft">mi</span>
             </span>
             {day.peakEleM > 0 && (
-              <>
-                <span className="text-line-strong" aria-hidden>
-                  ·
-                </span>
-                <span className="text-ink">
-                  {feet(day.peakEleM)} <span className="text-xs font-medium text-ink-soft">ft peak</span>
-                </span>
-              </>
+              <span className="whitespace-nowrap text-ink">
+                {feet(day.peakEleM)} <span className="text-xs font-medium text-ink-soft">ft peak</span>
+              </span>
             )}
             {day.uphillM > 0 && !heroIsUphillOnly && (
-              <>
-                <span className="text-line-strong" aria-hidden>
-                  ·
-                </span>
-                <span className="text-uphill">
-                  +{feet(day.uphillM)} <span className="text-xs font-medium text-ink-soft">ft uphill</span>
-                </span>
-              </>
+              <span className="whitespace-nowrap text-uphill">
+                +{feet(day.uphillM)} <span className="text-xs font-medium text-ink-soft">ft uphill</span>
+              </span>
             )}
           </div>
 

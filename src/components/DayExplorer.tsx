@@ -45,7 +45,7 @@ type Item =
   | { type: "break"; from: number; to: number };
 
 /** Social bits for a named run: its likes, and where its trail's leaderboard lives. Keyed by segment index. */
-export type RunSocial = Record<number, { id: string; likes: number; liked: boolean; canLike: boolean; board: string }>;
+export type RunSocial = Record<number, { id: string; likes: number; liked: boolean; canLike: boolean; signedIn?: boolean; board: string }>;
 
 export function DayExplorer({ track, segments, labels, timeZone, runs }: { track: StoredTrack; segments: Segment[]; labels: (SegmentLabel | null)[]; timeZone: string; runs?: RunSocial }) {
   const pts = useMemo<Pt[]>(() => {
@@ -611,17 +611,28 @@ function RunActions({ social }: { social: RunSocial[number] }) {
   };
   return (
     <div className="flex shrink-0 flex-col items-center justify-center gap-1 px-3">
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={!social.canLike || pending}
-        title={social.canLike ? (state.liked ? "Unlike this run" : "Like this run") : "Likes"}
-        aria-pressed={state.liked}
-        className={`num flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs transition-colors ${state.liked ? "text-[#f472b6]" : "text-ink-faint"} ${social.canLike ? "hover:text-[#f472b6]" : "cursor-default"}`}
-      >
-        <Heart size={13} fill={state.liked ? "currentColor" : "none"} aria-hidden />
-        {state.likes > 0 && state.likes}
-      </button>
+      {social.signedIn === false ? (
+        <Link
+          href="/login"
+          title="Sign in to like this run"
+          className="num flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-[#f472b6]"
+        >
+          <Heart size={13} fill="none" aria-hidden />
+          {state.likes > 0 && state.likes}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={!social.canLike || pending}
+          title={social.canLike ? (state.liked ? "Unlike this run" : "Like this run") : "Likes"}
+          aria-pressed={state.liked}
+          className={`num flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs transition-colors ${state.liked ? "text-[#f472b6]" : "text-ink-faint"} ${social.canLike ? "hover:text-[#f472b6]" : "cursor-default"}`}
+        >
+          <Heart size={13} fill={state.liked ? "currentColor" : "none"} aria-hidden />
+          {state.likes > 0 && state.likes}
+        </button>
+      )}
       <Link href={social.board} title="This trail's leaderboard" className="text-ink-faint hover:text-accent">
         <Trophy size={13} aria-hidden />
       </Link>

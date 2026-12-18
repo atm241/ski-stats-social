@@ -110,6 +110,7 @@ export default async function Home() {
         username: d.user.username,
         displayName: d.user.displayName,
         color: d.user.color,
+        avatarUpdatedAt: d.user.avatarUpdatedAt,
       },
     };
   });
@@ -163,41 +164,43 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Quick-launch studio hub */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Link href="/explore" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+      {/* Quick-launch studio hub — compact horizontal rail on mobile so Recent Days stays above the fold */}
+      <section className={`flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 ${me ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+        <Link href="/explore" className="card group flex shrink-0 items-center gap-3 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-raised sm:shrink sm:p-4">
           <Globe2 size={18} className="shrink-0 text-accent" aria-hidden />
           <div className="min-w-0">
-            <div className="text-sm font-semibold group-hover:text-accent">Global 3D Atlas</div>
-            <div className="text-xs text-ink-soft">4,900+ resorts &amp; BC</div>
+            <div className="text-sm font-semibold whitespace-nowrap group-hover:text-accent sm:whitespace-normal">Global 3D Atlas</div>
+            <div className="text-xs whitespace-nowrap text-ink-soft sm:whitespace-normal">4,900+ resorts &amp; BC</div>
           </div>
         </Link>
-        <Link href="/challenges" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+        <Link href="/challenges" className="card group flex shrink-0 items-center gap-3 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-raised sm:shrink sm:p-4">
           <Trophy size={18} className="shrink-0 text-warn" aria-hidden />
           <div className="min-w-0">
-            <div className="text-sm font-semibold group-hover:text-accent">Crew Challenges</div>
-            <div className="text-xs text-ink-soft">Season goals &amp; clubs</div>
+            <div className="text-sm font-semibold whitespace-nowrap group-hover:text-accent sm:whitespace-normal">Crew Challenges</div>
+            <div className="text-xs whitespace-nowrap text-ink-soft sm:whitespace-normal">Season goals &amp; clubs</div>
           </div>
         </Link>
-        <Link href="/trips/plan" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+        <Link href="/trips/plan" className="card group flex shrink-0 items-center gap-3 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-raised sm:shrink sm:p-4">
           <Compass size={18} className="shrink-0 text-accent" aria-hidden />
           <div className="min-w-0">
-            <div className="text-sm font-semibold group-hover:text-accent">Crew Trip Planner</div>
-            <div className="text-xs text-ink-soft">Vote on 3D resorts</div>
+            <div className="text-sm font-semibold whitespace-nowrap group-hover:text-accent sm:whitespace-normal">Crew Trip Planner</div>
+            <div className="text-xs whitespace-nowrap text-ink-soft sm:whitespace-normal">Vote on 3D resorts</div>
           </div>
         </Link>
-        <Link href={me ? "/fit" : "/login?next=/fit"} className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
-          <Sparkles size={18} className="shrink-0 text-accent" aria-hidden />
-          <div className="min-w-0">
-            <div className="text-sm font-semibold group-hover:text-accent">3D Fit Studio</div>
-            <div className="text-xs text-ink-soft">Exact hex ski fits</div>
-          </div>
-        </Link>
-        <Link href="/mountains/compare" className="card group flex items-center gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
+        {me && (
+          <Link href="/fit" className="card group flex shrink-0 items-center gap-3 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-raised sm:shrink sm:p-4">
+            <Sparkles size={18} className="shrink-0 text-accent" aria-hidden />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold whitespace-nowrap group-hover:text-accent sm:whitespace-normal">3D Fit Studio</div>
+              <div className="text-xs whitespace-nowrap text-ink-soft sm:whitespace-normal">Customize 3D gear</div>
+            </div>
+          </Link>
+        )}
+        <Link href="/mountains/compare" className="card group flex shrink-0 items-center gap-3 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-raised sm:shrink sm:p-4">
           <Scale size={18} className="shrink-0 text-accent" aria-hidden />
           <div className="min-w-0">
-            <div className="text-sm font-semibold group-hover:text-accent">Compare 3D</div>
-            <div className="text-xs text-ink-soft">Terrain DNA &amp; waits</div>
+            <div className="text-sm font-semibold whitespace-nowrap group-hover:text-accent sm:whitespace-normal">Compare 3D</div>
+            <div className="text-xs whitespace-nowrap text-ink-soft sm:whitespace-normal">Terrain &amp; lift waits</div>
           </div>
         </Link>
       </section>
@@ -205,7 +208,7 @@ export default async function Home() {
       {/* Asymmetric 2-Column Layout: 8-Col Main Feed + 4-Col Telemetry Rail */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <FeedView days={feedItems} everyone={everyone} signedIn={!!me} viewerId={me?.id ?? null} seasonLabelText={seasonLabel(season)} />
+          <FeedView days={feedItems} everyone={everyone} signedIn={!!me} viewerId={me?.id ?? null} />
         </div>
 
         <aside className="flex flex-col gap-6 lg:col-span-4">

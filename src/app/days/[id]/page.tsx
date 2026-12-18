@@ -74,7 +74,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
     me ? prisma.dayLike.findUnique({ where: { userId_dayId: { userId: me.id, dayId: day.id } }, select: { userId: true } }) : Promise.resolve(null),
   ]);
   const runSocial: RunSocial = Object.fromEntries(
-    [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
+    [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, signedIn: !!me, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
   );
 
   const runs = segments.flatMap((s, i) => (s.kind === "run" ? [{ s, l: labels[i] }] : []));

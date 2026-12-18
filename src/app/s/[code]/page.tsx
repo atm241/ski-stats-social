@@ -151,7 +151,7 @@ export default async function SharedPage({ params }: Params) {
         <p className="card p-6 text-center text-sm text-ink-soft">There&apos;s no 3D model of {day.resortName ?? "this area"} yet.</p>
       )}
 
-      <p className="text-xs text-ink-faint">Drag to orbit the mountain or switch to 9:16 Director Cut for a quick highlight reel. Shared via {APP_NAME}.</p>
+      <p className="text-xs text-ink-faint">Drag to orbit the mountain, or tap Full day → Director Cut &amp; 9:16 for a quick highlight reel. Shared via {APP_NAME}.</p>
     </div>
   );
 }

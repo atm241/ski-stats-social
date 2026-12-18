@@ -48,9 +48,10 @@ export function formatDateRange(startDate: string, endDate: string): string {
 
 /** Generates a clean default title for a clustered trip. */
 export function defaultTripTitle(days: ClusterableDay[], primaryResort: string | null): string {
-  const startDate = days[0].localDate;
-  const endDate = days[days.length - 1].localDate;
-  const uniqueResorts = [...new Set(days.map((d) => d.resortName).filter(Boolean))] as string[];
+  const sorted = [...days].sort((a, b) => a.localDate.localeCompare(b.localDate) || a.id.localeCompare(b.id));
+  const startDate = sorted[0].localDate;
+  const endDate = sorted[sorted.length - 1].localDate;
+  const uniqueResorts = [...new Set(sorted.map((d) => d.resortName).filter(Boolean))] as string[];
   const label =
     uniqueResorts.length === 1
       ? uniqueResorts[0]
@@ -58,6 +59,22 @@ export function defaultTripTitle(days: ClusterableDay[], primaryResort: string |
         ? `${primaryResort ?? uniqueResorts[0]} + ${uniqueResorts.length - 1} more`
         : "Backcountry trip";
   return `${label} · ${formatDateRange(startDate, endDate)}`;
+}
+
+/**
+ * Keeps auto-generated trip titles in sync when new days extend a trip's date range,
+ * while preserving any custom title the skier typed by hand.
+ */
+export function refreshAutoTripTitle(
+  currentTitle: string,
+  prevDays: ClusterableDay[],
+  prevPrimaryResort: string | null,
+  nextDays: ClusterableDay[],
+  nextPrimaryResort: string | null,
+): string {
+  if (!prevDays.length) return defaultTripTitle(nextDays, nextPrimaryResort);
+  const prevAuto = defaultTripTitle(prevDays, prevPrimaryResort);
+  return currentTitle === prevAuto ? defaultTripTitle(nextDays, nextPrimaryResort) : currentTitle;
 }
 
 /** Picks the resort with the most days (tie-broken by vertical) as the trip's primary resort. */

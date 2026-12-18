@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarGapDays, clusterTripDays, formatDateRange } from "./tripCluster";
+import { calendarGapDays, clusterTripDays, formatDateRange, refreshAutoTripTitle } from "./tripCluster";
 
 const d = (id: string, localDate: string, resortName: string | null = "Park City", resortCountry: string | null = "United States", verticalM = 4000, visibility = "public") => ({
   id,
@@ -41,5 +41,14 @@ describe("trip clustering", () => {
   it("computes calendar gaps and date ranges accurately across month boundaries", () => {
     expect(calendarGapDays("2026-02-28", "2026-03-02")).toBe(2);
     expect(formatDateRange("2026-02-28", "2026-03-02")).toBe("Feb 28 – Mar 2");
+  });
+
+  it("refreshes auto-generated trip titles when new days extend a trip, without overwriting custom titles", () => {
+    const prev = [d("1", "2026-12-11", "Deer Valley Resort"), d("2", "2026-12-13", "Deer Valley Resort")];
+    const next = [...prev, d("3", "2026-12-15", "Deer Valley Resort")];
+    expect(refreshAutoTripTitle("Deer Valley Resort · Dec 11–13", prev, "Deer Valley Resort", next, "Deer Valley Resort")).toBe(
+      "Deer Valley Resort · Dec 11–15",
+    );
+    expect(refreshAutoTripTitle("Utah Powder Week", prev, "Deer Valley Resort", next, "Deer Valley Resort")).toBe("Utah Powder Week");
   });
 });

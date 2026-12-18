@@ -6,7 +6,7 @@ import { totals } from "./days";
 import { loadMountain, mountainSlugForResort } from "./mountain/registry";
 import { dayFilter, visibleDays } from "./privacy";
 import { friendIds } from "./social";
-import { calendarGapDays, clusterTripDays, pickPrimaryResort, sameTripRegion } from "./tripCluster";
+import { calendarGapDays, clusterTripDays, pickPrimaryResort, refreshAutoTripTitle, sameTripRegion } from "./tripCluster";
 import type { Visibility } from "./visibility";
 
 /**
@@ -39,16 +39,20 @@ export async function autoClusterTrips(userId: string) {
       return inBounds || calendarGapDays(day.localDate, t.startDate) <= 2 || calendarGapDays(day.localDate, t.endDate) <= 2;
     });
     if (match) {
+      const prevDays = [...match.days];
+      const prevPrimaryResort = match.primaryResort;
       match.days.push(day);
       const startDate = day.localDate < match.startDate ? day.localDate : match.startDate;
       const endDate = day.localDate > match.endDate ? day.localDate : match.endDate;
       const primaryResort = pickPrimaryResort(match.days) ?? match.primaryResort;
+      const title = refreshAutoTripTitle(match.title, prevDays, prevPrimaryResort, match.days, primaryResort);
       match.startDate = startDate;
       match.endDate = endDate;
       match.primaryResort = primaryResort;
+      match.title = title;
       await prisma.$transaction([
         prisma.skiDay.update({ where: { id: day.id }, data: { tripId: match.id } }),
-        prisma.trip.update({ where: { id: match.id }, data: { startDate, endDate, primaryResort } }),
+        prisma.trip.update({ where: { id: match.id }, data: { title, startDate, endDate, primaryResort } }),
       ]);
     } else {
       remaining.push(day);
