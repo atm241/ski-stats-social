@@ -32,7 +32,11 @@ export function cliffIndex(data: MountainData) {
   const grid = new Uint8Array(cl.cols * cl.rows);
   const cells: RockCell[] = [];
   for (let i = 0; i < cl.items.length; i += 5) {
-    const [idx, eleDm, aspect, steepDeg, heightM] = cl.items.slice(i, i + 5);
+    const idx = cl.items[i];
+    const eleDm = cl.items[i + 1];
+    const aspect = cl.items[i + 2];
+    const steepDeg = cl.items[i + 3];
+    const heightM = cl.items[i + 4];
     grid[idx] = 1;
     const r = Math.floor(idx / cl.cols);
     const c = idx % cl.cols;

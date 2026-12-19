@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, Compass, Layers, Mountain, MapPin, Pause, PlusCircle, RotateCw, Route, Sparkles, Sun, Triangle, X, type LucideIcon } from "lucide-react";
+import { Check, Clock, Compass, Layers, Mountain, MapPin, Pause, PlusCircle, RotateCcw, RotateCw, Route, Search, SlidersHorizontal, Sparkles, Sun, Triangle, X, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Difficulty } from "./ui";
@@ -30,8 +30,22 @@ export interface MountainPin {
 
 type Hover = { x: number; y: number; title: string; sub: string } | null;
 const LANDMARK_ICON: Record<string, LucideIcon> = { cliff: Mountain, park: Sparkles, pipe: Sparkles, peak: Triangle };
-const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-2.5 py-1.5 text-xs text-ink backdrop-blur transition-colors hover:bg-bg/90";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/90 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
 const GLASS_ON = GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent");
+const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-bg/92 text-ink shadow-lg active:scale-95";
+const SLOPE_KEY = [
+  { label: "27°", color: "#f6d55c" },
+  { label: "30°", color: "#f59e0b" },
+  { label: "35°", color: "#ef4444" },
+  { label: "40°", color: "#c026d3" },
+  { label: "45°+", color: "#6d28d9" },
+] as const;
+const ASPECT_KEY = [
+  { label: "N (cold)", color: "#3b82f6" },
+  { label: "E (AM sun)", color: "#14b8a6" },
+  { label: "S (solar)", color: "#f97316" },
+  { label: "W (PM sun)", color: "#a855f7" },
+] as const;
 const LITE_LEGEND = [
   ["Green", "#34d399"],
   ["Blue", "#3b82f6"],
@@ -52,7 +66,7 @@ const SUN_THUMB =
 export function SunTimeSlider({ hour, onChange }: { hour: number | null; onChange: (hour: number | null) => void }) {
   if (hour === null) return null;
   return (
-    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2.5 rounded-xl border border-white/15 bg-bg/85 px-3 py-1.5 text-xs shadow-xl backdrop-blur">
+    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2.5 rounded-xl border border-white/15 bg-bg/92 px-3 py-1.5 text-xs shadow-xl md:bg-bg/85 md:backdrop-blur">
       <Sun size={13} className="shrink-0 text-warn" aria-hidden />
       <span className="num w-16 shrink-0 font-mono font-semibold text-ink tabular-nums">{formatSolarHour(hour)}</span>
       <input
@@ -99,6 +113,7 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
   const [mine, setMine] = useState(initialMine && !!skiedRuns?.length);
   const [labels, setLabels] = useState(true);
   const [showPins, setShowPins] = useState(true);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const skied = useMemo(() => new Set(skiedRuns ?? []), [skiedRuns]);
 
   useEffect(() => {
@@ -124,7 +139,7 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
           {failed ? "Couldn't load this mountain." : <span className="animate-pulse">Drawing the trail map…</span>}
         </div>
       )}
-      <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-4rem)] flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
+      <div className="pointer-events-none absolute top-3 left-3 hidden max-w-[calc(100%-4rem)] flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur md:flex">
         {LITE_LEGEND.map(([label, color]) => (
           <span key={label} className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} aria-hidden /> {label}
@@ -134,7 +149,15 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
           <span className="inline-block w-3 border-t-2 border-dashed" style={{ borderColor: "var(--color-lift)" }} aria-hidden /> Lifts
         </span>
       </div>
-      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
+      <button
+        type="button"
+        onClick={() => setMobileSheetOpen(true)}
+        aria-label="Map controls"
+        className={`${MOBILE_ICON_BTN} absolute top-3 left-3 z-20 md:hidden`}
+      >
+        <SlidersHorizontal size={18} aria-hidden />
+      </button>
+      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 hidden flex-wrap items-center justify-end gap-1.5 md:flex">
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
           <MapModeToggle />
           {!!pins?.length && (
@@ -152,6 +175,69 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
           </button>
         </div>
       </div>
+
+      {mobileSheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Map controls">
+          <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close map controls" onClick={() => setMobileSheetOpen(false)} />
+          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+              <span className="text-sm font-semibold text-ink">Map Controls</span>
+              <div className="flex items-center gap-2">
+                <MapModeToggle variant="card" />
+                <button type="button" onClick={() => setMobileSheetOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:text-ink">
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            </div>
+            <div className="space-y-4 overflow-y-auto px-4 py-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLabels((v) => !v)}
+                  aria-pressed={labels}
+                  className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                >
+                  {labels ? "Labels: On" : "Labels: Off"}
+                </button>
+                {!!pins?.length && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPins((v) => !v)}
+                    aria-pressed={showPins}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  >
+                    <MapPin size={13} aria-hidden /> Pins ({pins.length})
+                  </button>
+                )}
+                {!!skiedRuns?.length && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMine((v) => !v);
+                      setMobileSheetOpen(false);
+                    }}
+                    aria-pressed={mine}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  >
+                    <Check size={13} aria-hidden /> My runs
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-3 border-t border-white/10 pt-3 text-xs text-ink-soft">
+                {LITE_LEGEND.map(([label, color]) => (
+                  <span key={label} className="flex items-center gap-1.5">
+                    <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} aria-hidden /> {label}
+                  </span>
+                ))}
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block w-3 border-t-2 border-dashed" style={{ borderColor: "var(--color-lift)" }} aria-hidden /> Lifts
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -160,6 +246,9 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [contextLost, setContextLost] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [hover, setHover] = useState<Hover>(null);
   const [spin, setSpin] = useState(true);
   const [labels, setLabels] = useState(true);
@@ -242,7 +331,13 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
     function mount(el: HTMLDivElement, data: MountainData) {
       const mobile = isMobileGpu();
       const built = buildMountainScene(data, { mobile, contours: true });
-      const stage = createStage(el, built, { mobile, mood: initialMoodRef.current, continuous: false });
+      const stage = createStage(el, built, {
+        mobile,
+        mood: initialMoodRef.current,
+        continuous: false,
+        onContextLost: () => setContextLost(true),
+        onContextRestored: () => setContextLost(false),
+      });
       const { renderer, camera, controls, peakLabels: labelGroup } = stage;
       // On mobile, render the hero frame and immediately settle to 0% idle GPU until the user orbits.
       controls.autoRotate = !mobile;
@@ -408,7 +503,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       const waitBadges: { lift: string; div: HTMLDivElement; obj: CSS2DObject }[] = [];
       for (const b of built.liftBases) {
         const div = document.createElement("div");
-        div.className = "rounded-full border border-white/15 bg-[#090b10]/85 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-lg backdrop-blur";
+        div.className = "rounded-full border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-lg";
         const obj = new CSS2DObject(div);
         obj.position.copy(b.position).add(new THREE.Vector3(0, 48, 0));
         waitGroup.add(obj);
@@ -457,8 +552,8 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           const div = document.createElement("div");
           div.className =
             p.kind === "crew"
-              ? "flex items-center gap-1.5 rounded-full border border-white/30 bg-[#090b10]/90 px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap shadow-xl backdrop-blur"
-              : "rounded-lg border border-white/15 bg-[#090b10]/85 px-2 py-0.5 text-[10px] font-medium text-[#e8edf5] whitespace-nowrap shadow-lg backdrop-blur";
+              ? "flex items-center gap-1.5 rounded-full border border-white/30 bg-[#090b10]/90 px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap shadow-xl"
+              : "rounded-lg border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-[10px] font-medium text-[#e8edf5] whitespace-nowrap shadow-lg";
           const dot = document.createElement("span");
           dot.style.cssText = `display:inline-block;width:7px;height:7px;border-radius:9999px;background:${p.color};margin-right:4px;`;
           div.appendChild(dot);
@@ -546,7 +641,19 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       disposed = true;
       cleanup();
     };
-  }, [slug]);
+  }, [slug, reloadKey]);
+
+  useEffect(() => {
+    if (!mobileSheetOpen && !linesOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileSheetOpen(false);
+        setLinesOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileSheetOpen, linesOpen]);
 
   useEffect(() => {
     api.current?.setSpin(spin);
@@ -627,14 +734,43 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
   const q = query.trim().toLowerCase();
   const shownLines = lines.map((l, i) => ({ ...l, i })).filter((l) => !q || l.name.toLowerCase().includes(q));
+  const hasActiveLayers = terrainLayer !== "snow" || sunHour !== null || showWaits || mine || dropPinMode || !trails || !labels;
 
   return (
     <div className="relative h-[72vh] min-h-[420px] overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-[#4f8ad1] via-[#9bc8ec] to-[#eaf2fa] shadow-card">
       <div ref={host} className={`absolute inset-0 ${dropPinMode ? "cursor-crosshair" : ""}`} />
 
+      {contextLost && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-bg/92 px-6 text-center">
+          <p className="text-sm font-medium text-ink">3D paused by device memory</p>
+          <p className="max-w-xs text-xs text-ink-soft">Reload the scene or switch to 2D Lite for lighter browsing.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setContextLost(false);
+                setStatus("loading");
+                setReloadKey((k) => k + 1);
+              }}
+              className="btn-primary px-3! py-1.5! text-xs!"
+            >
+              <RotateCw size={13} aria-hidden /> Reload 3D
+            </button>
+            <MapModeToggle variant="card" />
+          </div>
+        </div>
+      )}
+
       {dropPinMode && !draftPin && (
-        <div className="pointer-events-none absolute top-14 left-1/2 z-20 -translate-x-1/2 rounded-full border border-accent/50 bg-bg/90 px-4 py-1.5 text-xs font-medium text-accent shadow-xl backdrop-blur">
-          Click anywhere on the 3D snow to drop a Story Pin
+        <div className="pointer-events-auto absolute top-14 left-1/2 z-20 flex max-w-[calc(100%-5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-accent/50 bg-bg/95 py-1 pr-1.5 pl-3.5 text-xs font-medium text-accent shadow-xl">
+          <span className="truncate">Tap anywhere on the 3D snow to drop a Story Pin</span>
+          <button
+            type="button"
+            onClick={() => setDropPinMode(false)}
+            className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-ink hover:bg-white/10"
+          >
+            Cancel
+          </button>
         </div>
       )}
 
@@ -724,7 +860,8 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         </div>
       )}
 
-      <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1.5">
+      {/* Desktop legends */}
+      <div className="pointer-events-none absolute top-3 left-3 hidden flex-col gap-1.5 md:flex">
         <div className="flex flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
           {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
             <span key={k} className="flex items-center gap-1.5">
@@ -739,13 +876,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         {terrainLayer === "slope" && (
           <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Slope °</span>
-            {[
-              { label: "27°", color: "#f6d55c" },
-              { label: "30°", color: "#f59e0b" },
-              { label: "35°", color: "#ef4444" },
-              { label: "40°", color: "#c026d3" },
-              { label: "45°+", color: "#6d28d9" },
-            ].map((b) => (
+            {SLOPE_KEY.map((b) => (
               <span key={b.label} className="num flex items-center gap-1">
                 <span className="inline-block h-2 w-2 rounded-sm" style={{ background: b.color }} /> {b.label}
               </span>
@@ -755,12 +886,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         {terrainLayer === "aspect" && (
           <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Aspect</span>
-            {[
-              { label: "N (cold)", color: "#3b82f6" },
-              { label: "E (AM sun)", color: "#14b8a6" },
-              { label: "S (solar)", color: "#f97316" },
-              { label: "W (PM sun)", color: "#a855f7" },
-            ].map((b) => (
+            {ASPECT_KEY.map((b) => (
               <span key={b.label} className="flex items-center gap-1">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: b.color }} /> {b.label}
               </span>
@@ -769,8 +895,30 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         )}
       </div>
 
+      {/* Mobile active-layer legend pill (hidden on default snow layer) */}
+      {terrainLayer !== "snow" && (
+        <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+          <span className="font-semibold text-ink">{terrainLayer === "slope" ? "Slope °" : "Aspect"}</span>
+          {(terrainLayer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
+            <span key={b.label} className="num flex items-center gap-1">
+              <span className={`inline-block h-2 w-2 ${terrainLayer === "slope" ? "rounded-sm" : "rounded-full"}`} style={{ background: b.color }} />
+              {b.label}
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={() => setTerrainLayer("snow")}
+            aria-label="Back to snow layer"
+            className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-ink"
+          >
+            <X size={11} aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {/* Desktop landmarks */}
       {status === "ready" && landmarks.length > 0 && (
-        <div className="absolute top-3 right-3 flex max-w-[55%] flex-wrap justify-end gap-1.5">
+        <div className="absolute top-3 right-3 hidden max-w-[55%] flex-wrap justify-end gap-1.5 md:flex">
           {landmarks.map((l, i) => (
             <button key={l.name} type="button" onClick={() => api.current?.flyTo(i)} className={GLASS_BTN}>
               {(() => {
@@ -783,8 +931,42 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         </div>
       )}
 
+      {/* Mobile compact floating icon rail */}
+      {status === "ready" && (
+        <div className="absolute top-3 right-3 z-20 flex flex-col gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            aria-label="Map controls"
+            className={MOBILE_ICON_BTN}
+          >
+            <SlidersHorizontal size={18} aria-hidden />
+            {hasActiveLayers && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden />}
+          </button>
+          {lines.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setLinesOpen(true)}
+              aria-label="Search named lines"
+              className={`${MOBILE_ICON_BTN} ${picked >= 0 ? "border-accent/70 text-accent" : ""}`}
+            >
+              <Search size={18} aria-hidden />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => api.current?.resetView()}
+            aria-label="Reset camera view"
+            className={MOBILE_ICON_BTN}
+          >
+            <RotateCcw size={18} aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {/* Desktop Named lines side panel */}
       {status === "ready" && linesOpen && (
-        <div className="absolute top-14 left-3 z-20 flex max-h-[calc(100%-8rem)] w-72 flex-col overflow-hidden rounded-xl border border-white/10 bg-bg/90 shadow-2xl backdrop-blur">
+        <div className="absolute top-14 left-3 z-20 hidden max-h-[calc(100%-8rem)] w-72 flex-col overflow-hidden rounded-xl border border-white/10 bg-bg/90 shadow-2xl backdrop-blur md:flex">
           <div className="border-b border-white/10 p-3">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-sm font-medium">Named lines</span>
@@ -822,9 +1004,37 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {status === "ready" && (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
+          {showWaits && !!liftWaits?.length && (
+            <div className="pointer-events-auto mx-auto flex items-center gap-1.5 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-3 text-xs text-ink shadow-xl md:hidden">
+              <Clock size={12} className="shrink-0 text-accent" aria-hidden />
+              <span>Lift waits:</span>
+              <select
+                value={waitHour ?? ""}
+                onChange={(e) => setWaitHour(e.target.value ? Number(e.target.value) : null)}
+                aria-label="Lift wait hour"
+                className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-ink"
+              >
+                <option value="">All day</option>
+                {[9, 10, 11, 12, 13, 14, 15].map((h) => (
+                  <option key={h} value={h}>
+                    {h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowWaits(false)}
+                aria-label="Hide lift waits"
+                className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-md text-ink-soft hover:text-ink"
+              >
+                <X size={12} aria-hidden />
+              </button>
+            </div>
+          )}
+
           <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
-          <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="hidden flex-wrap items-end justify-between gap-2 md:flex">
             <p className="hidden rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur 2xl:block">
               Drag to orbit · scroll to zoom · hover a run
             </p>
@@ -953,6 +1163,279 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 Whole resort
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Map Controls Slide-Up Bottom Sheet */}
+      {status === "ready" && mobileSheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Map controls">
+          <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close map controls" onClick={() => setMobileSheetOpen(false)} />
+          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+              <span className="text-sm font-semibold text-ink">Map Controls</span>
+              <div className="flex items-center gap-2">
+                <MapModeToggle variant="card" />
+                <button type="button" onClick={() => setMobileSheetOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:text-ink">
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            </div>
+            <div className="space-y-4 overflow-y-auto px-4 py-3">
+              <section className="space-y-2">
+                <h3 className="label text-[10px]">Terrain Layer</h3>
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-raised p-1" role="group" aria-label="Terrain layer">
+                  {(
+                    [
+                      { id: "snow", label: "Snow", icon: Layers },
+                      { id: "slope", label: "Slope °", icon: Triangle },
+                      { id: "aspect", label: "Aspect", icon: Compass },
+                    ] as const
+                  ).map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTerrainLayer(id)}
+                      aria-pressed={terrainLayer === id}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${terrainLayer === id ? "bg-white/15 text-ink" : "text-ink-soft"}`}
+                    >
+                      <Icon size={13} aria-hidden /> {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="label text-[10px]">Lighting &amp; Sun</h3>
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Lighting mood">
+                  {MOOD_LIST.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setSunHour(null);
+                        setMood(m);
+                      }}
+                      aria-pressed={sunHour === null && mood === m}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour === null && mood === m ? "border-accent/60 bg-accent/15 text-ink" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: MOODS[m].swatch }} aria-hidden />
+                      <span className="truncate">{MOODS[m].label}</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sunHour === null) {
+                      setSunHour(10.5);
+                      setMobileSheetOpen(false);
+                    } else {
+                      setSunHour(null);
+                    }
+                  }}
+                  aria-pressed={sunHour !== null}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/10 bg-raised text-ink"}`}
+                >
+                  <Sun size={14} aria-hidden />
+                  {sunHour !== null ? `Sun Time: ${formatSolarHour(sunHour)} (Tap to reset)` : "Sun Time Scrubber"}
+                </button>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="label text-[10px]">Overlays</h3>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTrails((v) => !v)}
+                    aria-pressed={trails}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${trails ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  >
+                    {trails ? "Trails: On" : "Trails: Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLabels((v) => !v)}
+                    aria-pressed={labels}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  >
+                    {labels ? "Peak labels: On" : "Peak labels: Off"}
+                  </button>
+                  {lines.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setLineNames((v) => !v)}
+                      aria-pressed={lineNames}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium ${lineNames ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      {lineNames ? "Line names: On" : "Line names: Off"}
+                    </button>
+                  )}
+                  {!!skiedRuns?.length && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !mine;
+                        setMine(next);
+                        if (next) setMobileSheetOpen(false);
+                      }}
+                      aria-pressed={mine}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      <Check size={13} aria-hidden /> My runs
+                    </button>
+                  )}
+                  {!!allPins.length && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPins((v) => !v)}
+                      aria-pressed={showPins}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      <MapPin size={13} aria-hidden /> Pins ({allPins.length})
+                    </button>
+                  )}
+                  {!!liftWaits?.length && (
+                    <button
+                      type="button"
+                      onClick={() => setShowWaits((v) => !v)}
+                      aria-pressed={showWaits}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showWaits ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      <Clock size={13} aria-hidden /> Lift waits
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSpin((v) => !v)}
+                    aria-pressed={spin}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${spin ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  >
+                    {spin ? <Pause size={13} aria-hidden /> : <RotateCw size={13} aria-hidden />} Auto-spin
+                  </button>
+                  {canDropPin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !dropPinMode;
+                        setDropPinMode(next);
+                        setDraftPin(null);
+                        if (next) setMobileSheetOpen(false);
+                      }}
+                      aria-pressed={dropPinMode}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${dropPinMode ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    >
+                      <PlusCircle size={13} aria-hidden /> {dropPinMode ? "Dropping pin…" : "Drop 3D pin"}
+                    </button>
+                  )}
+                </div>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="label text-[10px]">Quick Views &amp; Landmarks</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      api.current?.resetView();
+                      setMobileSheetOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                  >
+                    <RotateCcw size={12} className="text-accent" aria-hidden /> Whole resort
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      api.current?.baseView();
+                      setMobileSheetOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                  >
+                    Lift base
+                  </button>
+                  {landmarks.map((l, i) => {
+                    const Icon = LANDMARK_ICON[l.kind] ?? MapPin;
+                    return (
+                      <button
+                        key={l.name}
+                        type="button"
+                        onClick={() => {
+                          api.current?.flyTo(i);
+                          setMobileSheetOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                      >
+                        <Icon size={12} className="text-accent" aria-hidden /> {l.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="border-t border-white/10 pt-3">
+                <div className="flex flex-wrap gap-3 text-xs text-ink-soft">
+                  {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
+                    <span key={k} className="flex items-center gap-1.5">
+                      <Difficulty level={k} size={9} />
+                      {DIFFICULTY[k].label}
+                    </span>
+                  ))}
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-sm bg-[#d8433b]" aria-hidden /> Lifts
+                  </span>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Named Lines Slide-Up Bottom Sheet */}
+      {status === "ready" && linesOpen && (
+        <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Named lines">
+          <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close named lines" onClick={() => setLinesOpen(false)} />
+          <div className="relative z-10 flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+            <div className="border-b border-white/10 px-4 py-3">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm font-semibold text-ink">Named lines</span>
+                  <span className="num text-xs text-ink-faint">{lines.length}</span>
+                </div>
+                <button type="button" onClick={() => setLinesOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:text-ink">
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search Chimney, Corbet's…" className="input py-1.5 text-sm" aria-label="Search lines" />
+              <label className="mt-2 flex items-center gap-2 text-xs text-ink-soft">
+                <input type="checkbox" checked={lineNames} onChange={(e) => setLineNames(e.target.checked)} /> Show names on map as you zoom in
+              </label>
+            </div>
+            <ul className="min-h-0 flex-1 overflow-y-auto py-1 text-sm">
+              {shownLines.map((l) => (
+                <li key={l.name}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicked(l.i);
+                      api.current?.pickLine(l.i);
+                      setLinesOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-white/5 ${picked === l.i ? "text-accent" : ""}`}
+                  >
+                    <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
+                    <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                    <span className="num shrink-0 text-[11px] text-ink-faint">
+                      {l.pitchDeg ? `${l.pitchDeg}° ${l.aspect}` : DIFFICULTY[l.difficulty]?.label}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {!shownLines.length && <li className="px-4 py-3 text-ink-faint">No line by that name on this map.</li>}
+            </ul>
+            <p className="border-t border-white/10 px-4 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
           </div>
         </div>
       )}

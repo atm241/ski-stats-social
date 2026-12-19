@@ -38,6 +38,7 @@ const PROP_SCALE = 2.2;
 const SCRUB_MAX_ELE_M = 2500;
 /** Rough cap on trees per mountain (instanced, but each still costs vertices every frame). */
 const TREE_BUDGET = 70_000;
+const MOBILE_CLIFF_BUDGET = 3_500;
 const CABIN_SPACING = { gondola: 70, chair: 45 };
 
 export interface RunPick {
@@ -107,10 +108,15 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const cliffs = cliffIndex(data);
 
   // --- terrain surface, flat shaded with Niehues curvature AO & elevation tinting
-  const plane = new THREE.PlaneGeometry(widthM, depthM, cols - 1, rows - 1);
+  const terrainStride = opts.mobile && cols * rows > 35_000 ? 2 : 1;
+  const meshCols = terrainStride === 1 ? cols : Math.ceil((cols - 1) / terrainStride) + 1;
+  const meshRows = terrainStride === 1 ? rows : Math.ceil((rows - 1) / terrainStride) + 1;
+  const plane = new THREE.PlaneGeometry(widthM, depthM, meshCols - 1, meshRows - 1);
   plane.rotateX(-Math.PI / 2); // row 0 (north) ends up at -z
   const pos = plane.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, terrain.yForElevation(data.grid.heights[i]));
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, terrainStride === 1 ? terrain.yForElevation(data.grid.heights[i]) : terrain.yAt(pos.getX(i), pos.getZ(i)));
+  }
 
   // Fast full 3x3 Laplacian concavity map over the elevation grid (edge neighbours weight 1, corners 0.5):
   // positive in gullies/chutes/bowls (cool periwinkle AO), negative on ridges/crests (bright warm snow).
@@ -224,8 +230,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
       );
   };
   const surfaceMesh = new THREE.Mesh(surface, snowMat);
-  surfaceMesh.castShadow = true; // ridges cast real alpine shadows into the static bake
-  surfaceMesh.receiveShadow = true;
+  surfaceMesh.castShadow = !opts.mobile; // ridges cast real alpine shadows into the static bake on desktop
+  surfaceMesh.receiveShadow = !opts.mobile;
   root.add(surfaceMesh);
 
   // --- earth "skirt" around the edges so it reads as a little diorama tile
@@ -249,13 +255,13 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   };
   const hw = widthM / 2;
   const hd = depthM / 2;
-  const sx = widthM / (cols - 1);
-  const sz = depthM / (rows - 1);
-  for (let i = 0; i < cols - 1; i++) {
+  const sx = widthM / (meshCols - 1);
+  const sz = depthM / (meshRows - 1);
+  for (let i = 0; i < meshCols - 1; i++) {
     edge(-hw + (i + 1) * sx, -hd, -hw + i * sx, -hd); // north (faces -z)
     edge(-hw + i * sx, hd, -hw + (i + 1) * sx, hd); // south
   }
-  for (let j = 0; j < rows - 1; j++) {
+  for (let j = 0; j < meshRows - 1; j++) {
     edge(-hw, -hd + j * sz, -hw, -hd + (j + 1) * sz); // west
     edge(hw, -hd + (j + 1) * sz, hw, -hd + j * sz); // east
   }
@@ -266,6 +272,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   root.add(new THREE.Mesh(skirt, track(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }))));
 
   // --- runs: mitered ribbons hugging the snow, one merged mesh per difficulty
+  const runLift = terrainStride > 1 ? RUN_LIFT + 1.8 : RUN_LIFT;
   const runPaths = data.runs.map((r) => densify(r.coords.map(([lon, lat]) => terrain.toXZ(lon, lat)), 12));
   const ribbon = (path: [number, number][], width: number, lift: number) => {
     const p: number[] = [];
@@ -305,7 +312,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     const positions: number[] = [];
     const faces: RunPick[] = [];
     for (const i of idxs) {
-      const p = ribbon(runPaths[i], RUN_WIDTH, RUN_LIFT);
+      const p = ribbon(runPaths[i], RUN_WIDTH, runLift);
       positions.push(...p);
       const pick = { index: i, name: data.runs[i].name, difficulty: d };
       for (let t = 0; t < p.length / 9; t++) faces.push(pick);
@@ -342,7 +349,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     const col = new THREE.Color();
     data.runs.forEach((r, i) => {
       if (!r.name || !names.has(r.name)) return;
-      const p = ribbon(runPaths[i], RUN_WIDTH * 1.2, RUN_LIFT + 0.6);
+      const p = ribbon(runPaths[i], RUN_WIDTH * 1.2, runLift + 0.6);
       positions.push(...p);
       col.set(DIFFICULTY[difficultyOf(r.difficulty)].color);
       for (let k = 0; k < p.length / 3; k++) colors.push(col.r, col.g, col.b);
@@ -414,8 +421,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const spots: Record<TreeKind, { x: number; z: number; s: number }[]> = { pine: [], aspen: [], scrub: [] };
   // One tree per STEP×STEP of forest: dense (24 m) where the budget allows, wider on the giant maps
   // (Park City, Vail) so the tree count, and the frame rate, stays about where Deer Valley's is.
-  const treeBudget = opts.mobile ? 10_000 : TREE_BUDGET;
-  const minStep = opts.mobile ? 42 : 24;
+  const treeBudget = opts.mobile ? 6_500 : TREE_BUDGET;
+  const minStep = opts.mobile ? 46 : 24;
   let woodedM2 = 0;
   if (forest) for (const ch of forest.cells) if (ch !== "0") woodedM2 += forest.cellM * forest.cellM;
   const STEP = forest ? Math.max(minStep, Math.sqrt(woodedM2 / treeBudget)) : opts.mobile ? 46 : 36;
@@ -469,7 +476,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
 
   // Normalize total procedural tree count on global tiles so huge bboxes never turn into a solid green blob.
   if (!forest) {
-    const maxProcedural = opts.mobile ? 4_500 : 7_500;
+    const maxProcedural = opts.mobile ? 3_500 : 7_500;
     const total = spots.pine.length + spots.aspen.length;
     if (total > maxProcedural) {
       const keep = maxProcedural / total;
@@ -485,7 +492,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const up = new THREE.Vector3(0, 1, 0);
   const posVec = new THREE.Vector3();
   const scaleVec = new THREE.Vector3();
-  const mobileTreeBoost = opts.mobile ? 1.15 : 1;
+  const mobileTreeBoost = opts.mobile ? 1.22 : 1;
   for (const kind of Object.keys(spots) as TreeKind[]) {
     const list = spots[kind];
     if (!list.length) continue;
@@ -500,7 +507,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
       trees.setMatrixAt(i, m);
     });
     trees.castShadow = !opts.mobile;
-    trees.receiveShadow = true;
+    trees.receiveShadow = !opts.mobile;
     root.add(trees);
     disposables.push({ dispose: () => trees.dispose() });
   }
@@ -513,7 +520,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     const onRun = new Set<number>();
     for (const path of runPaths) for (const [x, z] of densify(path, 3)) onRun.add(cliffs.indexAt(x, z));
     const variants = [0, 1, 2].map((seed) => track(outcrop(seed)));
-    const buckets: RockCellPlacement[][] = [[], [], []];
+    const kept: RockCellPlacement[] = [];
     for (const cell of cliffs.cells) {
       if (onRun.has(cell.index)) continue;
       // In winter snow still clings below ~50° (those faces get skied), so only some rock pokes through
@@ -525,7 +532,15 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
       if (cliffs.rockFraction(cell.x, cell.z, 40) > 0.6) keep *= 0.6;
       if (opts.mobile) keep *= 0.65;
       if (rand() > keep) continue;
-      buckets[Math.floor(rand() * 3)].push({ cell, jitter: rand() });
+      kept.push({ cell, jitter: rand() });
+    }
+    const buckets: RockCellPlacement[][] = [[], [], []];
+    if (opts.mobile && kept.length > MOBILE_CLIFF_BUDGET) {
+      for (let k = 0; k < MOBILE_CLIFF_BUDGET; k++) {
+        buckets[Math.floor(rand() * 3)].push(kept[Math.floor((k * kept.length) / MOBILE_CLIFF_BUDGET)]);
+      }
+    } else {
+      for (const item of kept) buckets[Math.floor(rand() * 3)].push(item);
     }
     const rm = new THREE.Matrix4();
     const rq = new THREE.Quaternion();
@@ -555,8 +570,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
         rm.compose(cliffPos, rq, cliffScale);
         mesh.setMatrixAt(i, rm);
       });
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !opts.mobile;
+      mesh.receiveShadow = !opts.mobile;
       root.add(mesh);
       disposables.push({ dispose: () => mesh.dispose() });
     });
@@ -587,8 +602,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
         parkFeatures.push({ kind: "pipe", park: park.name, path, floor0: fit.floor0, floorSlope: fit.slope, halfFlat: PIPE.FLAT / 2, radius: PIPE.R });
         const mesh = new THREE.Mesh(geo, parkMat);
         mesh.name = `pipe:${park.name ?? ""}`;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
+        mesh.castShadow = !opts.mobile;
+        mesh.receiveShadow = !opts.mobile;
         root.add(mesh);
         continue;
       }
@@ -614,8 +629,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
         mesh.position.set(x1, terrain.yAt(x1, z1) - 0.4, z1);
         mesh.quaternion.copy(q);
         mesh.scale.setScalar(PARK_SCALE);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
+        mesh.castShadow = !opts.mobile;
+        mesh.receiveShadow = !opts.mobile;
         mesh.name = `park:${kind}`;
         root.add(mesh);
         // the line a skier rides, in world space (root is untransformed)
@@ -741,7 +756,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     towerPos.set(t.pos.x, t.pos.y + 1, t.pos.z);
     place(bars, i, towerPos, t.yaw);
   });
-  poles.castShadow = bars.castShadow = true;
+  poles.castShadow = bars.castShadow = !opts.mobile;
 
   // Cabins (gondolas) and chairs hang a few meters below the cable
   const S = PROP_SCALE;
@@ -753,7 +768,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const chairMesh = new THREE.InstancedMesh(chairGeo, red, chairCabins.length);
   gondolaCabins.forEach((c, i) => place(gondolaMesh, i, c.pos, c.yaw));
   chairCabins.forEach((c, i) => place(chairMesh, i, c.pos, c.yaw));
-  gondolaMesh.castShadow = chairMesh.castShadow = true;
+  gondolaMesh.castShadow = chairMesh.castShadow = !opts.mobile;
 
   // Stations: crisp crimson body with a dark alpine-slate roof slab
   const stationParts = [
@@ -765,7 +780,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const stations = new THREE.InstancedMesh(stationGeo, stationMat, stationSpots.length);
   const gondolaStationScale = new THREE.Vector3(1.3, 1.3, 1.3);
   stationSpots.forEach((st, i) => place(stations, i, st.pos, st.yaw, st.gondola ? gondolaStationScale : defaultScale));
-  stations.castShadow = true;
+  stations.castShadow = !opts.mobile;
   root.add(poles, bars, gondolaMesh, chairMesh, stations);
   disposables.push({ dispose: () => [poles, bars, gondolaMesh, chairMesh, stations].forEach((x) => x.dispose()) });
 
@@ -808,7 +823,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     parkFeatures,
     runRibbon: (i) => {
       const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(ribbon(runPaths[i], RUN_WIDTH * 1.6, RUN_LIFT + 1), 3));
+      g.setAttribute("position", new THREE.Float32BufferAttribute(ribbon(runPaths[i], RUN_WIDTH * 1.6, runLift + 1), 3));
       return g;
     },
     dispose: () => disposables.forEach((d) => d.dispose()),

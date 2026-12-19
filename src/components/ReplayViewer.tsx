@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, Film, Pause, Play, RectangleHorizontal, RectangleVertical, SkipForward, Swords, Video, Volume2, VolumeX, X } from "lucide-react";
+import { Circle, Film, Pause, Play, RectangleHorizontal, RectangleVertical, RotateCw, SkipForward, Swords, Video, Volume2, VolumeX, X } from "lucide-react";
 import { initials } from "@/lib/avatars";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -169,6 +169,8 @@ function ReplayViewer3D(props: ReplayViewerProps) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [contextLost, setContextLost] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const [lengthMin, setLengthMin] = useState(3);
@@ -233,7 +235,11 @@ function ReplayViewer3D(props: ReplayViewerProps) {
     function mount(el: HTMLDivElement, data: MountainData) {
       const mobile = isMobileGpu();
       const built = buildMountainScene(data, { mobile });
-      const stage = createStage(el, built, { mobile });
+      const stage = createStage(el, built, {
+        mobile,
+        onContextLost: () => setContextLost(true),
+        onContextRestored: () => setContextLost(false),
+      });
       const { scene, camera, controls, renderer } = stage;
       stage.peakLabels.visible = false;
       stage.lineLabels.visible = false; // the HUD names the line you are on
@@ -302,7 +308,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       // Skier + floating avatar bubble
       const nameBubble = (name: string, color: string) => {
         const bubble = document.createElement("div");
-        bubble.className = "flex items-center gap-1.5 rounded-full border border-white/10 bg-[#090b10]/80 py-0.5 pr-2.5 pl-0.5 text-xs font-medium text-[#e8edf5] shadow-lg backdrop-blur whitespace-nowrap";
+        bubble.className = "flex items-center gap-1.5 rounded-full border border-white/10 bg-[#090b10]/90 py-0.5 pr-2.5 pl-0.5 text-xs font-medium text-[#e8edf5] shadow-lg whitespace-nowrap";
         bubble.innerHTML = `<span style="display:inline-flex;width:20px;height:20px;border-radius:999px;align-items:center;justify-content:center;font-size:9px;font-weight:600;background:${color}26;color:${color}"></span><span></span>`;
         (bubble.children[0] as HTMLElement).textContent = initials(name);
         (bubble.children[1] as HTMLElement).textContent = name;
@@ -1010,7 +1016,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       disposed = true;
       cleanup();
     };
-  }, [slug, track, segments, timeZone, rider, title, companions, ghost, measuredTricks]);
+  }, [slug, track, segments, timeZone, rider, title, companions, ghost, measuredTricks, reloadKey]);
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const total = ghost ? ghostTotalS : director ? directorTotalS : lengthMin * 60;
@@ -1148,10 +1154,30 @@ function ReplayViewer3D(props: ReplayViewerProps) {
               </span>
             </div>
           )}
+          {contextLost && (
+            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-bg/92 px-6 text-center">
+              <p className="text-sm font-medium text-ink">3D paused by device memory</p>
+              <p className="max-w-xs text-xs text-ink-soft">Reload the replay or switch to 2D Lite for lighter playback.</p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextLost(false);
+                    setStatus("loading");
+                    setReloadKey((k) => k + 1);
+                  }}
+                  className="btn-primary px-3! py-1.5! text-xs!"
+                >
+                  <RotateCw size={13} aria-hidden /> Reload 3D
+                </button>
+                <MapModeToggle variant="card" />
+              </div>
+            </div>
+          )}
           {hud && (
-            <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-24px)] rounded-xl border border-white/10 bg-bg/80 px-4 py-3 shadow-xl backdrop-blur">
+            <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-24px)] rounded-xl border border-white/10 bg-bg/90 px-2.5 py-2 shadow-xl sm:px-4 sm:py-3 md:bg-bg/80 md:backdrop-blur">
               <div className="flex items-center gap-2">
-                <span className="num text-2xl font-semibold">{hud.clock}</span>
+                <span className="num text-lg font-semibold sm:text-2xl">{hud.clock}</span>
                 {ghost && (
                   <span className="chip px-2! py-0.5! text-[10px]! text-accent">
                     <Swords size={10} aria-hidden /> Ghost race

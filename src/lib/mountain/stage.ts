@@ -7,6 +7,88 @@ import { solarLightAt } from "./solar";
 const FT = 3.28084;
 /** Line names show once the camera is this close (m): zoomed in on an area, not the whole-resort view. */
 const LINE_LABEL_DIST = 2600;
+const LINE_LABEL_DIST_SQ = LINE_LABEL_DIST * LINE_LABEL_DIST;
+
+export interface FrameSchedulerOptions {
+  schedule: (cb: (now: number) => void) => number;
+  cancel: (id: number) => void;
+  now: () => number;
+  isHidden: () => boolean;
+  continuous: boolean;
+  /** Runs one frame; returns true if animation/damping still needs another frame. */
+  tick: (dt: number) => boolean;
+  /** Called once when an on-demand burst settles to idle. */
+  onSettled?: () => void;
+}
+
+/** Single-flight rAF scheduler: guards against synchronous re-entrant requestRender() calls inside tick(). */
+export function createFrameScheduler(opts: FrameSchedulerOptions) {
+  let frame = 0;
+  let inLoop = false;
+  let dirty = false;
+  let interacting = false;
+  let paused = false;
+  let disposed = false;
+  let last = opts.now();
+
+  const run = (t: number) => {
+    frame = 0;
+    if (disposed || paused || opts.isHidden()) return;
+    inLoop = true;
+    let keepGoing = false;
+    try {
+      const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
+      last = t;
+      dirty = false;
+      const tickKeep = opts.tick(dt);
+      keepGoing = opts.continuous || interacting || tickKeep || dirty;
+      if (!keepGoing) opts.onSettled?.();
+    } finally {
+      inLoop = false;
+    }
+    if (!disposed && !paused && !opts.isHidden() && keepGoing && frame === 0) {
+      frame = opts.schedule(run);
+    }
+  };
+
+  const requestRender = () => {
+    dirty = true;
+    if (disposed || paused || inLoop || frame !== 0 || opts.isHidden()) return;
+    last = opts.now();
+    frame = opts.schedule(run);
+  };
+
+  const setInteracting = (active: boolean) => {
+    interacting = active;
+    requestRender();
+  };
+
+  const setPaused = (next: boolean) => {
+    paused = next;
+    if (next && frame !== 0) {
+      opts.cancel(frame);
+      frame = 0;
+    } else if (!next && (opts.continuous || dirty || interacting)) {
+      requestRender();
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (!opts.isHidden() && !paused && (opts.continuous || interacting || dirty)) {
+      requestRender();
+    }
+  };
+
+  const dispose = () => {
+    disposed = true;
+    if (frame !== 0) {
+      opts.cancel(frame);
+      frame = 0;
+    }
+  };
+
+  return { requestRender, setInteracting, setPaused, onVisibilityChange, dispose };
+}
 
 export type MountainMood = "bluebird" | "alpenglow" | "golden" | "storm";
 
@@ -102,11 +184,13 @@ export const MOODS: Record<MountainMood, MoodConfig> = {
 export const MOOD_LIST: MountainMood[] = ["bluebird", "alpenglow", "golden", "storm"];
 
 export interface StageOptions {
-  /** Cap DPR at 1.25 and shadow map at 1024×1024 for smooth mobile GPU performance. */
+  /** Disable MSAA/shadow maps and cap DPR at 1.5 for smooth mobile GPU performance and low VRAM. */
   mobile?: boolean;
   mood?: MountainMood;
   /** Keep a continuous 60 fps loop (true by default for Replay playback/export). Pass false for render-on-demand explorers. */
   continuous?: boolean;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 /** Heuristic for mobile browsers and Expo WKWebView where large shadow maps stall frame rates. */
@@ -125,13 +209,15 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
   const initialMood = opts.mood ?? "bluebird";
   const cfg0 = MOODS[initialMood];
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: opts.mobile ? "default" : "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.25 : 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = opts.mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-  // Static shadow bake: mountain terrain, trees, cliffs & lifts don't move, so baking once cuts iOS GPU load 2–4x!
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
+  const renderer = new THREE.WebGLRenderer({ antialias: !opts.mobile, powerPreference: opts.mobile ? "default" : "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.5 : 2));
+  renderer.shadowMap.enabled = !opts.mobile;
+  if (!opts.mobile) {
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Static shadow bake: mountain terrain, trees, cliffs & lifts don't move, so baking once cuts GPU load.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+  }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = cfg0.exposure;
   renderer.domElement.style.display = "block";
@@ -193,15 +279,16 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
 
   const sun = new THREE.DirectionalLight(cfg0.sunColor, cfg0.sunIntensity);
   sun.position.set(...cfg0.sunDir).normalize().multiplyScalar(span);
-  sun.castShadow = true;
-  const shadowRes = opts.mobile ? 1024 : 2048;
-  sun.shadow.mapSize.set(shadowRes, shadowRes);
-  const sc = sun.shadow.camera;
-  sc.left = sc.bottom = -span * 0.6;
-  sc.right = sc.top = span * 0.6;
-  sc.near = 10;
-  sc.far = span * 3;
-  sun.shadow.bias = -0.0005;
+  sun.castShadow = !opts.mobile;
+  if (!opts.mobile) {
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -span * 0.6;
+    sc.right = sc.top = span * 0.6;
+    sc.near = 10;
+    sc.far = span * 3;
+    sun.shadow.bias = -0.0005;
+  }
   scene.add(sun);
 
   let requestRender: () => void = () => {};
@@ -223,7 +310,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     sun.intensity = cfg.sunIntensity;
     sun.position.set(...cfg.sunDir).normalize().multiplyScalar(span);
     renderer.toneMappingExposure = cfg.exposure;
-    renderer.shadowMap.needsUpdate = true;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
     requestRender();
   };
 
@@ -248,7 +335,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     sun.intensity = s.sunIntensity;
     sun.position.set(...s.sunDir).normalize().multiplyScalar(span);
     renderer.toneMappingExposure = s.exposure;
-    renderer.shadowMap.needsUpdate = true;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
     requestRender();
   };
 
@@ -373,7 +460,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     if (peakLabels.visible) for (const item of peakItems) placeItem(item);
     if (lineLabels.visible)
       for (const l of lineItems) {
-        const show = camera.position.distanceTo(l.at) < LINE_LABEL_DIST && !hidden(l.at);
+        const show = camera.position.distanceToSquared(l.at) < LINE_LABEL_DIST_SQ && !hidden(l.at);
         if (l.obj.visible !== show) l.obj.visible = show;
         if (show) placeItem(l);
       }
@@ -383,45 +470,48 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
   const afterRenderCallbacks: (() => void)[] = [];
   const prevCamPos = new THREE.Vector3();
   const prevTarget = new THREE.Vector3();
-  let frame = 0;
-  let dirty = true;
-  let disposed = false;
-  let last = performance.now();
 
-  const loop = (now: number) => {
-    frame = 0;
-    if (disposed || document.hidden) return;
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    // Clear before frameCallbacks so an active animation calling requestRender() schedules the next frame.
-    dirty = false;
-    for (const cb of frameCallbacks) cb(dt);
-    prevCamPos.copy(camera.position);
-    prevTarget.copy(controls.target);
-    controls.update();
-    const cameraMoved = prevCamPos.distanceToSquared(camera.position) > 1e-6 || prevTarget.distanceToSquared(controls.target) > 1e-6;
-    renderer.render(scene, camera);
-    for (const cb of afterRenderCallbacks) cb();
-    labelRenderer.render(scene, camera);
-    const keepGoing = isContinuous || controls.autoRotate || cameraMoved || dirty;
-    declutter(!keepGoing);
-    if (keepGoing) frame = requestAnimationFrame(loop);
+  const scheduler = createFrameScheduler({
+    schedule: (cb) => requestAnimationFrame(cb),
+    cancel: (id) => cancelAnimationFrame(id),
+    now: () => performance.now(),
+    isHidden: () => document.hidden,
+    continuous: isContinuous,
+    tick: (dt) => {
+      for (const cb of frameCallbacks) cb(dt);
+      prevCamPos.copy(camera.position);
+      prevTarget.copy(controls.target);
+      controls.update();
+      const cameraMoved = prevCamPos.distanceToSquared(camera.position) > 1e-6 || prevTarget.distanceToSquared(controls.target) > 1e-6;
+      renderer.render(scene, camera);
+      for (const cb of afterRenderCallbacks) cb();
+      labelRenderer.render(scene, camera);
+      declutter(false);
+      return controls.autoRotate || cameraMoved;
+    },
+    onSettled: () => declutter(true),
+  });
+  requestRender = scheduler.requestRender;
+
+  const onControlStart = () => scheduler.setInteracting(true);
+  const onControlEnd = () => scheduler.setInteracting(false);
+  const onContextLost = (e: Event) => {
+    e.preventDefault();
+    scheduler.setPaused(true);
+    opts.onContextLost?.();
+  };
+  const onContextRestored = () => {
+    scheduler.setPaused(false);
+    scheduler.requestRender();
+    opts.onContextRestored?.();
   };
 
-  requestRender = () => {
-    if (disposed) return;
-    dirty = true;
-    if (!frame && !document.hidden) {
-      last = performance.now();
-      frame = requestAnimationFrame(loop);
-    }
-  };
-
-  const onVis = () => {
-    if (!document.hidden && (isContinuous || controls.autoRotate || dirty)) requestRender();
-  };
+  controls.addEventListener("start", onControlStart);
+  controls.addEventListener("end", onControlEnd);
   controls.addEventListener("change", requestRender);
-  document.addEventListener("visibilitychange", onVis);
+  document.addEventListener("visibilitychange", scheduler.onVisibilityChange);
+  renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+  renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
   requestRender();
 
   return {
@@ -439,11 +529,13 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     onFrame: (cb: (dt: number) => void) => frameCallbacks.push(cb),
     afterRender: (cb: () => void) => afterRenderCallbacks.push(cb),
     dispose: () => {
-      disposed = true;
-      cancelAnimationFrame(frame);
-      frame = 0;
+      scheduler.dispose();
+      controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("end", onControlEnd);
       controls.removeEventListener("change", requestRender);
-      document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("visibilitychange", scheduler.onVisibilityChange);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       ro.disconnect();
       controls.dispose();
       skyGeo.dispose();

@@ -136,4 +136,38 @@ describe("mobile optimization and lift cable batching", () => {
     expect(mobileTrees.length).toBeGreaterThan(0);
     expect(mobileTrees.every((m) => m.castShadow === false)).toBe(true);
   });
+
+  it("decimates huge terrain grids and disables surface shadows on mobile", () => {
+    const cols = 200;
+    const rows = 200;
+    const bigTerrain: MountainData = {
+      ...data,
+      forest: undefined,
+      grid: { cols, rows, cellM: 40, widthM: (cols - 1) * 40, depthM: (rows - 1) * 40, heights: new Array(cols * rows).fill(2000) },
+    };
+    const desktop = buildMountainScene(bigTerrain, { mobile: false });
+    const mobile = buildMountainScene(bigTerrain, { mobile: true });
+    const desktopVerts = desktop.surfaceMesh.geometry.attributes.position.count;
+    const mobileVerts = mobile.surfaceMesh.geometry.attributes.position.count;
+    expect(mobileVerts).toBeLessThan(desktopVerts * 0.35);
+    expect(mobile.surfaceMesh.castShadow).toBe(false);
+    expect(mobile.surfaceMesh.receiveShadow).toBe(false);
+  });
+
+  it("caps steep cliff outcrops on mobile while leaving desktop intact", () => {
+    const cols = 100;
+    const rows = 100;
+    const items: number[] = [];
+    // 5,000 steep rock cells (>= 52° so base keep probability is high)
+    for (let i = 0; i < 5_000; i++) items.push(i, 20150, 0, 60, 12);
+    const rocky: MountainData = {
+      ...data,
+      forest: undefined,
+      cliffs: { cellM: 10, cols, rows, items },
+    };
+    const mobile = buildMountainScene(rocky, { mobile: true });
+    const mobileCliffs = mobile.root.children.filter((o) => o.name === "cliffs") as THREE.InstancedMesh[];
+    expect(mobileCliffs.reduce((n, m) => n + m.count, 0)).toBeLessThanOrEqual(3_500);
+    expect(mobileCliffs.every((m) => m.castShadow === false && m.receiveShadow === false)).toBe(true);
+  });
 });

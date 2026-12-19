@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Compass, Download, HardDriveDownload, Layers, Lock, Save, Sun, Trash2, Triangle, Undo2 } from "lucide-react";
+import { AlertTriangle, Check, Compass, Download, HardDriveDownload, Layers, Lock, RotateCcw, RotateCw, Save, SlidersHorizontal, Sun, Trash2, Triangle, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -22,7 +22,21 @@ import type { MountainData } from "@/lib/mountain/types";
 import { analyzeTourWaypoints, tourToGpx, type TourPlanView, type TourWaypoint } from "@/lib/tourPlanner";
 
 const OFFLINE_CACHE = "gapr-offline-mountains-v1";
-const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink backdrop-blur transition-colors hover:bg-bg/90";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/90 px-3 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
+const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-bg/92 text-ink shadow-lg active:scale-95";
+const SLOPE_KEY = [
+  { label: "27°", color: "#f6d55c" },
+  { label: "30°", color: "#f59e0b" },
+  { label: "35°", color: "#ef4444" },
+  { label: "40°", color: "#c026d3" },
+  { label: "45°+", color: "#6d28d9" },
+] as const;
+const ASPECT_KEY = [
+  { label: "N (cold)", color: "#3b82f6" },
+  { label: "E (AM sun)", color: "#14b8a6" },
+  { label: "S (solar)", color: "#f97316" },
+  { label: "W (PM sun)", color: "#a855f7" },
+] as const;
 
 function pitchColor(deg: number): string {
   if (deg >= 45) return "#6d28d9";
@@ -71,6 +85,9 @@ export function TourPlanner3D({
   const host = useRef<HTMLDivElement>(null);
   const [terrain, setTerrain] = useState<Terrain | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(initialData ? "ready" : "loading");
+  const [contextLost, setContextLost] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [layer, setLayer] = useState<TerrainLayer>("slope");
   const [sunHour, setSunHour] = useState<number | null>(null);
   const [drawMode, setDrawMode] = useState(true);
@@ -154,7 +171,12 @@ export function TourPlanner3D({
       const built = buildMountainScene(data, { mobile, contours: true });
       built.setTerrainLayer("slope");
       setTerrain(built.terrain);
-      const stage = createStage(el, built, { mobile, continuous: false });
+      const stage = createStage(el, built, {
+        mobile,
+        continuous: false,
+        onContextLost: () => setContextLost(true),
+        onContextRestored: () => setContextLost(false),
+      });
       const { renderer, camera, controls } = stage;
       controls.autoRotate = false;
 
@@ -293,7 +315,16 @@ export function TourPlanner3D({
       disposed = true;
       cleanup();
     };
-  }, [resolvedUrl, initialData, mountainKey]);
+  }, [resolvedUrl, initialData, mountainKey, reloadKey]);
+
+  useEffect(() => {
+    if (!mobileSheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileSheetOpen]);
 
   useEffect(() => {
     api.current?.setLayer(layer);
@@ -432,21 +463,33 @@ export function TourPlanner3D({
           </div>
         )}
 
-        {/* Top-left planner instructions & Slope legend */}
-        <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1.5">
+        {contextLost && (
+          <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-bg/92 px-6 text-center">
+            <p className="text-sm font-medium text-ink">3D paused by device memory</p>
+            <p className="max-w-xs text-xs text-ink-soft">Reload the terrain to continue planning your route.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setContextLost(false);
+                setStatus("loading");
+                setReloadKey((k) => k + 1);
+              }}
+              className="btn-primary px-3! py-1.5! text-xs!"
+            >
+              <RotateCw size={13} aria-hidden /> Reload 3D
+            </button>
+          </div>
+        )}
+
+        {/* Desktop top-left planner instructions & Slope legend */}
+        <div className="pointer-events-none absolute top-3 left-3 hidden flex-col gap-1.5 md:flex">
           <div className="rounded-lg border border-white/10 bg-bg/80 px-3 py-1.5 text-xs text-ink backdrop-blur">
             {drawMode ? "Click anywhere on the snow to drop waypoints · drag to orbit" : "Orbit mode · switch to Draw Route to click waypoints"}
           </div>
           {layer === "slope" && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Slope °</span>
-              {[
-                { label: "27°", color: "#f6d55c" },
-                { label: "30°", color: "#f59e0b" },
-                { label: "35°", color: "#ef4444" },
-                { label: "40°", color: "#c026d3" },
-                { label: "45°+", color: "#6d28d9" },
-              ].map((b) => (
+              {SLOPE_KEY.map((b) => (
                 <span key={b.label} className="num flex items-center gap-1">
                   <span className="inline-block h-2 w-2 rounded-sm" style={{ background: b.color }} /> {b.label}
                 </span>
@@ -456,12 +499,7 @@ export function TourPlanner3D({
           {layer === "aspect" && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Aspect</span>
-              {[
-                { label: "N (cold)", color: "#3b82f6" },
-                { label: "E (AM sun)", color: "#14b8a6" },
-                { label: "S (solar)", color: "#f97316" },
-                { label: "W (PM sun)", color: "#a855f7" },
-              ].map((b) => (
+              {ASPECT_KEY.map((b) => (
                 <span key={b.label} className="flex items-center gap-1">
                   <span className="inline-block h-2 w-2 rounded-full" style={{ background: b.color }} /> {b.label}
                 </span>
@@ -470,12 +508,92 @@ export function TourPlanner3D({
           )}
         </div>
 
+        {/* Mobile active-layer legend pill (hidden on snow layer) */}
+        {layer !== "snow" && (
+          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+            <span className="font-semibold text-ink">{layer === "slope" ? "Slope °" : "Aspect"}</span>
+            {(layer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
+              <span key={b.label} className="num flex items-center gap-1">
+                <span className={`inline-block h-2 w-2 ${layer === "slope" ? "rounded-sm" : "rounded-full"}`} style={{ background: b.color }} />
+                {b.label}
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={() => setLayer("snow")}
+              aria-label="Back to snow layer"
+              className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-ink"
+            >
+              <X size={11} aria-hidden />
+            </button>
+          </div>
+        )}
+
+        {/* Mobile top-right compact icon stack */}
+        {status === "ready" && (
+          <div className="absolute top-3 right-3 z-20 flex flex-col gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileSheetOpen(true)}
+              aria-label="Planner controls"
+              className={MOBILE_ICON_BTN}
+            >
+              <SlidersHorizontal size={18} aria-hidden />
+              {(sunHour !== null || offlineSaved) && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden />}
+            </button>
+            <button
+              type="button"
+              onClick={() => api.current?.resetView()}
+              aria-label="Reset camera view"
+              className={MOBILE_ICON_BTN}
+            >
+              <RotateCcw size={18} aria-hidden />
+            </button>
+          </div>
+        )}
+
         {/* Bottom HUD stack (Sun Scrubber sits cleanly above toolbar without overlap) */}
         {status === "ready" && (
           <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
             <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
-            <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
+            {/* Mobile compact primary action pill */}
+            <div className="pointer-events-auto mx-auto flex items-center gap-1 rounded-xl border border-white/15 bg-bg/92 p-1 shadow-xl md:hidden">
+              <button
+                type="button"
+                onClick={() => setDrawMode((v) => !v)}
+                aria-pressed={drawMode}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${drawMode ? "bg-accent/20 text-accent" : "text-ink-soft"}`}
+              >
+                {drawMode ? "Draw" : "Orbit"}
+              </button>
+              <button
+                type="button"
+                disabled={waypoints.length === 0}
+                onClick={() => setWaypoints((prev) => prev.slice(0, -1))}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-ink disabled:opacity-40"
+              >
+                <Undo2 size={12} aria-hidden /> Undo ({waypoints.length})
+              </button>
+              <button
+                type="button"
+                disabled={waypoints.length === 0}
+                onClick={() => {
+                  setWaypoints([]);
+                  try {
+                    window.localStorage.removeItem(`gapr.tour.draft.${mountainKey}`);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-ink disabled:opacity-40"
+              >
+                <Trash2 size={12} aria-hidden /> Clear
+              </button>
+            </div>
+
+            {/* Desktop bottom toolbar */}
+            <div className="pointer-events-auto hidden flex-wrap items-center justify-between gap-2 md:flex">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -542,6 +660,112 @@ export function TourPlanner3D({
                   {offlineSaved ? <Check size={12} className="text-good" aria-hidden /> : <HardDriveDownload size={12} aria-hidden />}
                   {offlineSaved ? "Cached offline" : "Cache offline"}
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Planner Controls Slide-Up Bottom Sheet */}
+        {status === "ready" && mobileSheetOpen && (
+          <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Planner controls">
+            <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close planner controls" onClick={() => setMobileSheetOpen(false)} />
+            <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+              <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+                <span className="text-sm font-semibold text-ink">Planner Controls</span>
+                <button type="button" onClick={() => setMobileSheetOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:text-ink">
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+              <div className="space-y-4 overflow-y-auto px-4 py-3">
+                <p className="text-xs text-ink-soft">
+                  {drawMode ? "Tap on the snow to drop waypoints. Drag with one finger to orbit." : "Orbit mode active. Switch to Draw to add waypoints."}
+                </p>
+
+                <section className="space-y-2">
+                  <h3 className="label text-[10px]">Terrain Layer</h3>
+                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-raised p-1" role="group" aria-label="Terrain layer">
+                    {(
+                      [
+                        { id: "snow", label: "Snow", icon: Layers },
+                        { id: "slope", label: "Slope °", icon: Triangle },
+                        { id: "aspect", label: "Aspect", icon: Compass },
+                      ] as const
+                    ).map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setLayer(id)}
+                        aria-pressed={layer === id}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${layer === id ? "bg-white/15 text-ink" : "text-ink-soft"}`}
+                      >
+                        <Icon size={13} aria-hidden /> {label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="space-y-2">
+                  <h3 className="label text-[10px]">Lighting &amp; Tools</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (sunHour === null) {
+                        setSunHour(10);
+                        setMobileSheetOpen(false);
+                      } else {
+                        setSunHour(null);
+                      }
+                    }}
+                    aria-pressed={sunHour !== null}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/10 bg-raised text-ink"}`}
+                  >
+                    <Sun size={14} aria-hidden />
+                    {sunHour !== null ? `Sun Time: ${formatSolarHour(sunHour)} (Tap to reset)` : "Sun Time Scrubber"}
+                  </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCacheOffline();
+                        setMobileSheetOpen(false);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-raised px-3 py-2 text-xs font-medium text-ink"
+                    >
+                      {offlineSaved ? <Check size={13} className="text-good" aria-hidden /> : <HardDriveDownload size={13} aria-hidden />}
+                      {offlineSaved ? "Cached offline" : "Cache offline"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        api.current?.resetView();
+                        setMobileSheetOpen(false);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-raised px-3 py-2 text-xs font-medium text-ink"
+                    >
+                      <RotateCcw size={13} className="text-accent" aria-hidden /> Reset view
+                    </button>
+                  </div>
+                </section>
+
+                <section className="space-y-2 border-t border-white/10 pt-3 text-[11px] text-ink-soft">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-ink">Slope °</span>
+                    {SLOPE_KEY.map((b) => (
+                      <span key={b.label} className="num flex items-center gap-1">
+                        <span className="inline-block h-2 w-2 rounded-sm" style={{ background: b.color }} /> {b.label}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-ink">Aspect</span>
+                    {ASPECT_KEY.map((b) => (
+                      <span key={b.label} className="flex items-center gap-1">
+                        <span className="inline-block h-2 w-2 rounded-full" style={{ background: b.color }} /> {b.label}
+                      </span>
+                    ))}
+                  </div>
+                </section>
               </div>
             </div>
           </div>
