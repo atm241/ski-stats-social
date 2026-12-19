@@ -1175,7 +1175,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
             </div>
           )}
           {hud && (
-            <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-24px)] rounded-xl border border-white/10 bg-bg/90 px-2.5 py-2 shadow-xl sm:px-4 sm:py-3 md:bg-bg/80 md:backdrop-blur">
+            <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-24px)] rounded-xl border border-line bg-bg/90 px-2.5 py-2 shadow-xl sm:px-4 sm:py-3 md:bg-bg/80 md:backdrop-blur">
               <div className="flex items-center gap-2">
                 <span className="num text-lg font-semibold sm:text-2xl">{hud.clock}</span>
                 {ghost && (
@@ -1195,9 +1195,9 @@ function ReplayViewer3D(props: ReplayViewerProps) {
               <div className="num mt-1 text-xs text-ink-soft">
                 {hud.verticalFt.toLocaleString()} ft{!ghost && ` · run ${hud.run} of ${hud.runs}`}
               </div>
-              {hud.caption && <div className="mt-1.5 border-t border-white/10 pt-1.5 text-xs font-semibold text-accent">{hud.caption}</div>}
+              {hud.caption && <div className="mt-1.5 border-t border-line pt-1.5 text-xs font-semibold text-accent">{hud.caption}</div>}
               {hud.ghost && (
-                <div className="mt-2 border-t border-white/10 pt-2 text-xs font-semibold">
+                <div className="mt-2 border-t border-line pt-2 text-xs font-semibold">
                   <span className={hud.ghost.deltaFt >= 0 ? "text-good" : "text-[#ff7a59]"}>
                     {hud.ghost.deltaFt >= 0 ? "Ahead" : "Behind"} by {Math.abs(hud.ghost.deltaFt)} ft
                   </span>{" "}
@@ -1205,7 +1205,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
                 </div>
               )}
               {hud.trick && (
-                <div className="mt-2 flex items-center gap-2 border-t border-white/10 pt-2">
+                <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
                   <span className="text-sm font-semibold text-accent">{hud.trick.label}</span>
                   {hud.trick.source === "measured" ? (
                     <span className="rounded-md border border-good/40 bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good">
@@ -1221,7 +1221,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
             </div>
           )}
           {recording && (
-            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-white/10 bg-bg/85 py-1 pr-1 pl-3 text-sm shadow-xl backdrop-blur">
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-line bg-bg/85 py-1 pr-1 pl-3 text-sm shadow-xl backdrop-blur">
               {recording.error ? (
                 <span className="text-bad">{recording.error}</span>
               ) : (

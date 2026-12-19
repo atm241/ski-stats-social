@@ -40,7 +40,7 @@ export default function YouScreen() {
   );
 }
 
-const THEME_ORDER: GaprThemeName[] = ["obsidian", "alpenglow"];
+const THEME_ORDER: GaprThemeName[] = ["obsidian", "alpenglow", "paper"];
 
 /** Stitch "Appearance — Color Concept": pick a palette; the whole app re-themes immediately. */
 function AppearanceSection() {
@@ -91,7 +91,7 @@ function AppearanceSection() {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 6 }}>
                   {meta.swatches.map((hex) => (
-                    <View key={hex} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: hex, borderWidth: 1, borderColor: "rgba(255,255,255,0.22)" }} />
+                    <View key={hex} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: hex, borderWidth: 1, borderColor: C.lineStrong }} />
                   ))}
                 </View>
               </View>

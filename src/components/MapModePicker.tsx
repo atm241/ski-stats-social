@@ -77,9 +77,9 @@ export function MapModeToggle({ variant = "glass" }: { variant?: "glass" | "card
   const [mode, setMode] = useMapMode();
   const base =
     variant === "glass"
-      ? "inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur"
+      ? "inline-flex items-center gap-0.5 rounded-lg border border-line bg-bg/90 p-1 md:bg-bg/75 md:backdrop-blur"
       : "inline-flex items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5";
-  const on = variant === "glass" ? "bg-white/15 text-ink" : "bg-hover text-ink";
+  const on = variant === "glass" ? "bg-ink/12 text-ink" : "bg-hover text-ink";
   return (
     <div className={base} role="group" aria-label="Map mode">
       {(

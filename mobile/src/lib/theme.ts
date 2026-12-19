@@ -21,7 +21,7 @@ export interface ThemeColors {
   bad: string;
 }
 
-export type GaprThemeName = "obsidian" | "alpenglow";
+export type GaprThemeName = "obsidian" | "alpenglow" | "paper";
 
 /** Obsidian Night: same tokens as the web app's globals.css, so both feel like one product. */
 const OBSIDIAN: ThemeColors = {
@@ -63,11 +63,32 @@ const ALPENGLOW: ThemeColors = {
   bad: "#ffb4ab",
 };
 
-export const PALETTES: Record<GaprThemeName, ThemeColors> = { obsidian: OBSIDIAN, alpenglow: ALPENGLOW };
+/** Swiss Paper (Light): warm snow-day paper built for bright mountain glare. */
+const PAPER: ThemeColors = {
+  bg: "#f6f5f1",
+  surface: "#ffffff",
+  raised: "#eeece5",
+  hover: "#e4e1d8",
+  line: "#dad6cb",
+  lineStrong: "#c2bdb0",
+  ink: "#161c26",
+  inkSoft: "#4e596b",
+  inkFaint: "#6b7688",
+  accent: "#cf3c1f",
+  vert: "#0369a1",
+  speed: "#cf3c1f",
+  lift: "#6d28d9",
+  uphill: "#b45309",
+  good: "#059669",
+  bad: "#dc2626",
+};
+
+export const PALETTES: Record<GaprThemeName, ThemeColors> = { obsidian: OBSIDIAN, alpenglow: ALPENGLOW, paper: PAPER };
 
 export const THEME_META: Record<GaprThemeName, { label: string; blurb: string; swatches: string[] }> = {
   obsidian: { label: "Obsidian Night", blurb: "Cool glacier-ice telemetry on deep obsidian.", swatches: ["#090b10", "#5cc8ff", "#ff7a59", "#34d399"] },
   alpenglow: { label: "Alpenglow Sunset", blurb: "Warm dusk basalt lit by coral and golden hour.", swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"] },
+  paper: { label: "Swiss Paper (Light)", blurb: "Warm snow-day paper built for bright mountain glare.", swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"] },
 };
 
 /**
@@ -77,7 +98,7 @@ export const THEME_META: Record<GaprThemeName, { label: string; blurb: string; s
 export const C = OBSIDIAN;
 
 const STORE_KEY = "gapr.theme";
-const isThemeName = (v: unknown): v is GaprThemeName => v === "obsidian" || v === "alpenglow";
+const isThemeName = (v: unknown): v is GaprThemeName => v === "obsidian" || v === "alpenglow" || v === "paper";
 
 /** SecureStore on device; localStorage on web (where SecureStore isn't available). Never throws. */
 async function loadThemeName(): Promise<GaprThemeName | null> {
@@ -106,10 +127,11 @@ async function saveThemeName(name: GaprThemeName) {
 interface ThemeValue {
   name: GaprThemeName;
   colors: ThemeColors;
+  isLight: boolean;
   setTheme: (name: GaprThemeName) => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ name: "obsidian", colors: OBSIDIAN, setTheme: () => {} });
+const ThemeContext = createContext<ThemeValue>({ name: "obsidian", colors: OBSIDIAN, isLight: false, setTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [name, setName] = useState<GaprThemeName>("obsidian");
@@ -129,7 +151,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void saveThemeName(next);
   }, []);
 
-  const value = useMemo<ThemeValue>(() => ({ name, colors: PALETTES[name], setTheme }), [name, setTheme]);
+  const value = useMemo<ThemeValue>(() => ({ name, colors: PALETTES[name], isLight: name === "paper", setTheme }), [name, setTheme]);
   return createElement(ThemeContext.Provider, { value }, children);
 }
 

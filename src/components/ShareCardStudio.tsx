@@ -52,7 +52,8 @@ export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
 
   function openStudio() {
     setError(null);
-    setTheme(document.documentElement.dataset.theme === "alpenglow" ? "alpenglow" : "obsidian");
+    const active = document.documentElement.dataset.theme;
+    setTheme(active === "alpenglow" || active === "paper" ? active : "obsidian");
     setOpen(true);
   }
 

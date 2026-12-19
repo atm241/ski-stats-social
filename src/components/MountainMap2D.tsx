@@ -303,7 +303,7 @@ export const MountainMap2D = memo(function MountainMap2D({
 
       {run && d && callout && (
         <div
-          className={`absolute z-20 max-w-[16rem] rounded-xl border border-white/10 bg-bg/85 px-3 py-2 shadow-2xl backdrop-blur ${callout.sticky ? "" : "pointer-events-none"}`}
+          className={`absolute z-20 max-w-[16rem] rounded-xl border border-line bg-bg/85 px-3 py-2 shadow-2xl backdrop-blur ${callout.sticky ? "" : "pointer-events-none"}`}
           style={{ left: Math.min(callout.x, box.w - 200), top: Math.max(8, callout.y), transform: "translate(12px, -110%)" }}
         >
           <div className="flex items-start justify-between gap-2">
@@ -334,7 +334,7 @@ export const MountainMap2D = memo(function MountainMap2D({
           { label: "Zoom out", icon: Minus, on: () => zoomAt(view.x + view.w / 2, view.y + view.h / 2, 1.4) },
           { label: "Whole resort", icon: Scan, on: () => setView(full) },
         ].map(({ label, icon: Icon, on }) => (
-          <button key={label} type="button" onClick={on} aria-label={label} title={label} className="rounded-lg border border-white/10 bg-bg/75 p-1.5 text-ink-soft backdrop-blur hover:text-ink">
+          <button key={label} type="button" onClick={on} aria-label={label} title={label} className="rounded-lg border border-line bg-bg/75 p-1.5 text-ink-soft backdrop-blur hover:text-ink">
             <Icon size={14} aria-hidden />
           </button>
         ))}

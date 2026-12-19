@@ -9,7 +9,6 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <StatusBar style="light" />
         <HealthAutoSync />
         <RootStack />
       </AuthProvider>
@@ -18,26 +17,29 @@ export default function RootLayout() {
 }
 
 function RootStack() {
-  const { colors: C } = useTheme();
+  const { colors: C, isLight } = useTheme();
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: C.bg },
-        headerTintColor: C.ink,
-        headerTitleStyle: { fontWeight: "600" },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: C.bg },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="day/[id]" options={{ title: "Day" }} />
-      <Stack.Screen name="u/[username]" options={{ title: "" }} />
-      <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false }} />
-      <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false }} />
-      <Stack.Screen name="trail/[mountain]/[trail]" options={{ title: "Trail" }} />
-      <Stack.Screen name="people" options={{ title: "Find friends" }} />
-      <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />
-      <Stack.Screen name="auth" options={{ headerShown: false }} />
-    </Stack>
+    <>
+      <StatusBar style={isLight ? "dark" : "light"} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: C.bg },
+          headerTintColor: C.ink,
+          headerTitleStyle: { fontWeight: "600" },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: C.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="day/[id]" options={{ title: "Day" }} />
+        <Stack.Screen name="u/[username]" options={{ title: "" }} />
+        <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false }} />
+        <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false }} />
+        <Stack.Screen name="trail/[mountain]/[trail]" options={{ title: "Trail" }} />
+        <Stack.Screen name="people" options={{ title: "Find friends" }} />
+        <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />
+        <Stack.Screen name="auth" options={{ headerShown: false }} />
+      </Stack>
+    </>
   );
 }

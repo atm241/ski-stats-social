@@ -3,7 +3,8 @@
 /*
  * Gapr design system — "Alpine Instrument meets Editorial Ski Journal".
  * Default theme: Obsidian Night (nocturnal obsidian canvas + Glacier Ice & Alpenglow Coral).
- * Alternate theme: Alpenglow Sunset (`[data-theme="alpenglow"]`, warm dusk-basalt + coral & amber).
+ * Alternate themes: Alpenglow Sunset (`[data-theme="alpenglow"]`, warm dusk-basalt + coral & amber)
+ * and Swiss Paper (`[data-theme="paper"]`, light snow-day paper + alpine vermilion & glacier blue).
  */
 @theme {
   --color-bg: #090b10;
@@ -79,6 +80,42 @@
   --canvas-glow-primary: rgb(255 122 89 / 0.11);
   --canvas-glow-secondary: rgb(255 198 64 / 0.06);
   --scrim-rgb: 21 17 32;
+}
+
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-raised: #eeece5;
+  --color-hover: #e4e1d8;
+  --color-line: #dad6cb;
+  --color-line-strong: #c2bdb0;
+
+  --color-ink: #161c26;
+  --color-ink-soft: #4e596b;
+  --color-ink-faint: #6b7688;
+
+  --color-accent: #cf3c1f;
+  --color-accent-strong: #b33218;
+  --color-accent-dim: rgb(207 60 31 / 0.11);
+
+  --color-vert: #0369a1;
+  --color-speed: #cf3c1f;
+  --color-lift: #6d28d9;
+  --color-uphill: #b45309;
+  --color-good: #059669;
+  --color-warn: #b45309;
+  --color-bad: #dc2626;
+
+  --color-green-run: #15803d;
+  --color-blue-run: #1d4ed8;
+  --color-black-run: #161c26;
+  --color-orange-run: #c2410c;
+
+  --shadow-card: 0 1px 2px rgb(22 28 38 / 0.06), 0 12px 28px -16px rgb(22 28 38 / 0.14);
+  --canvas-glow-primary: rgb(134 179 209 / 0.22);
+  --canvas-glow-secondary: rgb(207 60 31 / 0.06);
+  --scrim-rgb: 246 245 241;
 }
 
 body {

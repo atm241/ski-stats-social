@@ -13,7 +13,7 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-const THEME_BOOTSTRAP = `try{if(localStorage.getItem("gapr-theme")==="alpenglow"){document.documentElement.dataset.theme="alpenglow";}}catch{}`;
+const THEME_BOOTSTRAP = `try{var t=localStorage.getItem("gapr-theme");if(t==="alpenglow"||t==="paper"){document.documentElement.dataset.theme=t;}}catch{}`;
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },

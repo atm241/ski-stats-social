@@ -259,7 +259,7 @@ export function ReplayViewer2D({
           </div>
         )}
         {hud && (
-          <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-xl border border-white/10 bg-bg/80 px-4 py-3 shadow-xl backdrop-blur">
+          <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-5rem)] rounded-xl border border-line bg-bg/80 px-4 py-3 shadow-xl backdrop-blur">
             <div className="num text-2xl font-semibold">{hud.clock}</div>
             <div className="mt-0.5 flex items-center gap-2 text-sm">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: hud.color }} aria-hidden /> <span className="truncate">{hud.label}</span>
@@ -267,7 +267,7 @@ export function ReplayViewer2D({
             <div className="num mt-1 text-xs text-ink-soft">
               {hud.verticalFt.toLocaleString()} ft · run {hud.run} of {hud.runs}
             </div>
-            {!!ghost && <div className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] text-ink-faint">Ghost race plays in 3D mode.</div>}
+            {!!ghost && <div className="mt-1.5 border-t border-line pt-1.5 text-[11px] text-ink-faint">Ghost race plays in 3D mode.</div>}
           </div>
         )}
       </div>

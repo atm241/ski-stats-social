@@ -30,9 +30,9 @@ export interface MountainPin {
 
 type Hover = { x: number; y: number; title: string; sub: string } | null;
 const LANDMARK_ICON: Record<string, LucideIcon> = { cliff: Mountain, park: Sparkles, pipe: Sparkles, peak: Triangle };
-const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/90 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
-const GLASS_ON = GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent");
-const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-bg/92 text-ink shadow-lg active:scale-95";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-bg/90 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
+const GLASS_ON = GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent");
+const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-bg/92 text-ink shadow-lg active:scale-95";
 const SLOPE_KEY = [
   { label: "27°", color: "#f6d55c" },
   { label: "30°", color: "#f59e0b" },
@@ -66,7 +66,7 @@ const SUN_THUMB =
 export function SunTimeSlider({ hour, onChange }: { hour: number | null; onChange: (hour: number | null) => void }) {
   if (hour === null) return null;
   return (
-    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2.5 rounded-xl border border-white/15 bg-bg/92 px-3 py-1.5 text-xs shadow-xl md:bg-bg/85 md:backdrop-blur">
+    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2.5 rounded-xl border border-line-strong bg-bg/92 px-3 py-1.5 text-xs shadow-xl md:bg-bg/85 md:backdrop-blur">
       <Sun size={13} className="shrink-0 text-warn" aria-hidden />
       <span className="num w-16 shrink-0 font-mono font-semibold text-ink tabular-nums">{formatSolarHour(hour)}</span>
       <input
@@ -81,7 +81,7 @@ export function SunTimeSlider({ hour, onChange }: { hour: number | null; onChang
         className={`h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full ${SUN_THUMB}`}
         style={{ background: SUN_GRADIENT }}
       />
-      <button type="button" onClick={() => onChange(null)} title="Back to auto / live lighting" className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[11px] text-ink-soft hover:text-ink">
+      <button type="button" onClick={() => onChange(null)} title="Back to auto / live lighting" className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-soft hover:text-ink">
         Auto
       </button>
     </div>
@@ -139,7 +139,7 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
           {failed ? "Couldn't load this mountain." : <span className="animate-pulse">Drawing the trail map…</span>}
         </div>
       )}
-      <div className="pointer-events-none absolute top-3 left-3 hidden max-w-[calc(100%-4rem)] flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur md:flex">
+      <div className="pointer-events-none absolute top-3 left-3 hidden max-w-[calc(100%-4rem)] flex-wrap gap-3 rounded-lg border border-line bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur md:flex">
         {LITE_LEGEND.map(([label, color]) => (
           <span key={label} className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} aria-hidden /> {label}
@@ -179,9 +179,9 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
       {mobileSheetOpen && (
         <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Map controls">
           <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close map controls" onClick={() => setMobileSheetOpen(false)} />
-          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line-strong bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/20" aria-hidden />
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <span className="text-sm font-semibold text-ink">Map Controls</span>
               <div className="flex items-center gap-2">
                 <MapModeToggle variant="card" />
@@ -196,7 +196,7 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
                   type="button"
                   onClick={() => setLabels((v) => !v)}
                   aria-pressed={labels}
-                  className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                 >
                   {labels ? "Labels: On" : "Labels: Off"}
                 </button>
@@ -205,7 +205,7 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
                     type="button"
                     onClick={() => setShowPins((v) => !v)}
                     aria-pressed={showPins}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                   >
                     <MapPin size={13} aria-hidden /> Pins ({pins.length})
                   </button>
@@ -218,13 +218,13 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
                       setMobileSheetOpen(false);
                     }}
                     aria-pressed={mine}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                   >
                     <Check size={13} aria-hidden /> My runs
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-3 border-t border-white/10 pt-3 text-xs text-ink-soft">
+              <div className="flex flex-wrap gap-3 border-t border-line pt-3 text-xs text-ink-soft">
                 {LITE_LEGEND.map(([label, color]) => (
                   <span key={label} className="flex items-center gap-1.5">
                     <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} aria-hidden /> {label}
@@ -767,7 +767,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           <button
             type="button"
             onClick={() => setDropPinMode(false)}
-            className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-ink hover:bg-white/10"
+            className="shrink-0 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-ink hover:bg-ink/10"
           >
             Cancel
           </button>
@@ -777,7 +777,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       {draftPin && (
         <form
           onSubmit={onSaveStoryPin}
-          className="absolute top-14 left-1/2 z-30 w-[min(92vw,360px)] -translate-x-1/2 space-y-3 rounded-xl border border-white/15 bg-bg/95 p-4 text-xs shadow-2xl backdrop-blur"
+          className="absolute top-14 left-1/2 z-30 w-[min(92vw,360px)] -translate-x-1/2 space-y-3 rounded-xl border border-line-strong bg-bg/95 p-4 text-xs shadow-2xl backdrop-blur"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-ink">
@@ -794,7 +794,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 type="button"
                 onClick={() => setPinCat(cat)}
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${
-                  pinCat === cat ? "border-accent/60 bg-accent/15 text-ink" : "border-white/10 bg-white/5 text-ink-soft hover:text-ink"
+                  pinCat === cat ? "border-accent/60 bg-accent/15 text-ink" : "border-line bg-ink/5 text-ink-soft hover:text-ink"
                 }`}
               >
                 <span className="h-2 w-2 rounded-full" style={{ background: STORY_PIN_META[cat].color }} />
@@ -852,7 +852,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 rounded-lg border border-white/10 bg-bg/90 px-3 py-1.5 shadow-xl backdrop-blur"
+          className="pointer-events-none absolute z-10 rounded-lg border border-line bg-bg/90 px-3 py-1.5 shadow-xl backdrop-blur"
           style={{ left: hover.x, top: hover.y, transform: "translate(12px, -110%)" }}
         >
           <div className="text-sm font-medium">{hover.title}</div>
@@ -862,7 +862,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {/* Desktop legends */}
       <div className="pointer-events-none absolute top-3 left-3 hidden flex-col gap-1.5 md:flex">
-        <div className="flex flex-wrap gap-3 rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
+        <div className="flex flex-wrap gap-3 rounded-lg border border-line bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur">
           {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
             <span key={k} className="flex items-center gap-1.5">
               <Difficulty level={k} size={9} />
@@ -874,7 +874,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           </span>
         </div>
         {terrainLayer === "slope" && (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Slope °</span>
             {SLOPE_KEY.map((b) => (
               <span key={b.label} className="num flex items-center gap-1">
@@ -884,7 +884,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           </div>
         )}
         {terrainLayer === "aspect" && (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Aspect</span>
             {ASPECT_KEY.map((b) => (
               <span key={b.label} className="flex items-center gap-1">
@@ -897,7 +897,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {/* Mobile active-layer legend pill (hidden on default snow layer) */}
       {terrainLayer !== "snow" && (
-        <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+        <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
           <span className="font-semibold text-ink">{terrainLayer === "slope" ? "Slope °" : "Aspect"}</span>
           {(terrainLayer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
             <span key={b.label} className="num flex items-center gap-1">
@@ -909,7 +909,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
             type="button"
             onClick={() => setTerrainLayer("snow")}
             aria-label="Back to snow layer"
-            className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-ink"
+            className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/10 text-ink"
           >
             <X size={11} aria-hidden />
           </button>
@@ -966,8 +966,8 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {/* Desktop Named lines side panel */}
       {status === "ready" && linesOpen && (
-        <div className="absolute top-14 left-3 z-20 hidden max-h-[calc(100%-8rem)] w-72 flex-col overflow-hidden rounded-xl border border-white/10 bg-bg/90 shadow-2xl backdrop-blur md:flex">
-          <div className="border-b border-white/10 p-3">
+        <div className="absolute top-14 left-3 z-20 hidden max-h-[calc(100%-8rem)] w-72 flex-col overflow-hidden rounded-xl border border-line bg-bg/90 shadow-2xl backdrop-blur md:flex">
+          <div className="border-b border-line p-3">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-sm font-medium">Named lines</span>
               <span className="num text-xs text-ink-faint">{lines.length}</span>
@@ -986,7 +986,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     setPicked(l.i);
                     api.current?.pickLine(l.i);
                   }}
-                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-white/5 ${picked === l.i ? "text-accent" : ""}`}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-ink/5 ${picked === l.i ? "text-accent" : ""}`}
                 >
                   <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
@@ -998,21 +998,21 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
             ))}
             {!shownLines.length && <li className="px-3 py-2 text-ink-faint">No line by that name on this map.</li>}
           </ul>
-          <p className="border-t border-white/10 px-3 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
+          <p className="border-t border-line px-3 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
         </div>
       )}
 
       {status === "ready" && (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-col gap-2">
           {showWaits && !!liftWaits?.length && (
-            <div className="pointer-events-auto mx-auto flex items-center gap-1.5 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-3 text-xs text-ink shadow-xl md:hidden">
+            <div className="pointer-events-auto mx-auto flex items-center gap-1.5 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-3 text-xs text-ink shadow-xl md:hidden">
               <Clock size={12} className="shrink-0 text-accent" aria-hidden />
               <span>Lift waits:</span>
               <select
                 value={waitHour ?? ""}
                 onChange={(e) => setWaitHour(e.target.value ? Number(e.target.value) : null)}
                 aria-label="Lift wait hour"
-                className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-ink"
+                className="rounded-md bg-ink/10 px-2 py-0.5 text-xs text-ink"
               >
                 <option value="">All day</option>
                 {[9, 10, 11, 12, 13, 14, 15].map((h) => (
@@ -1035,13 +1035,13 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
           <div className="hidden flex-wrap items-end justify-between gap-2 md:flex">
-            <p className="hidden rounded-lg border border-white/10 bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur 2xl:block">
+            <p className="hidden rounded-lg border border-line bg-bg/75 px-3 py-1.5 text-xs text-ink-soft backdrop-blur 2xl:block">
               Drag to orbit · scroll to zoom · hover a run
             </p>
             <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1.5">
               <MapModeToggle />
               {/* X-Ray Terrain Studio: Snow / Slope° / Aspect */}
-              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Terrain layer">
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Terrain layer">
                 {(
                   [
                     { id: "snow", label: "Snow", icon: Layers },
@@ -1054,7 +1054,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     type="button"
                     onClick={() => setTerrainLayer(id)}
                     aria-pressed={terrainLayer === id}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${terrainLayer === id ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${terrainLayer === id ? "bg-ink/12 text-ink" : "text-ink-soft hover:text-ink"}`}
                   >
                     <Icon size={12} aria-hidden />
                     <span>{label}</span>
@@ -1064,12 +1064,12 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
               <button
                 type="button"
                 onClick={() => setSunHour((h) => (h === null ? 10.5 : null))}
-                className={sunHour !== null ? GLASS_BTN.replace("border-white/10", "border-amber-400/70").replace("text-ink", "text-amber-300") : GLASS_BTN}
+                className={sunHour !== null ? GLASS_BTN.replace("border-line", "border-warn/70").replace("text-ink", "text-warn") : GLASS_BTN}
                 aria-pressed={sunHour !== null}
               >
                 <Sun size={13} aria-hidden /> {sunHour !== null ? formatSolarHour(sunHour) : "Sun"}
               </button>
-              <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Lighting mood">
+              <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg/75 p-1 backdrop-blur" role="group" aria-label="Lighting mood">
                 {MOOD_LIST.map((m) => (
                   <button
                     key={m}
@@ -1080,7 +1080,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     }}
                     aria-pressed={sunHour === null && mood === m}
                     title={MOODS[m].label}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors ${sunHour === null && mood === m ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors ${sunHour === null && mood === m ? "bg-ink/12 text-ink" : "text-ink-soft hover:text-ink"}`}
                   >
                     <span className="h-2 w-2 rounded-full" style={{ background: MOODS[m].swatch }} aria-hidden />
                     <span className="hidden lg:inline">{MOODS[m].label}</span>
@@ -1094,7 +1094,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     setDropPinMode((v) => !v);
                     setDraftPin(null);
                   }}
-                  className={dropPinMode ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                  className={dropPinMode ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
                   aria-pressed={dropPinMode}
                 >
                   <PlusCircle size={13} aria-hidden /> {dropPinMode ? "Dropping pin…" : "Drop 3D pin"}
@@ -1104,7 +1104,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 <button
                   type="button"
                   onClick={() => setShowPins((v) => !v)}
-                  className={showPins ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                  className={showPins ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
                   aria-pressed={showPins}
                 >
                   <MapPin size={13} aria-hidden /> Pins ({allPins.length})
@@ -1115,7 +1115,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                   <button
                     type="button"
                     onClick={() => setShowWaits((v) => !v)}
-                    className={showWaits ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                    className={showWaits ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
                     aria-pressed={showWaits}
                   >
                     <Clock size={13} aria-hidden /> Lift waits
@@ -1125,7 +1125,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       value={waitHour ?? ""}
                       onChange={(e) => setWaitHour(e.target.value ? Number(e.target.value) : null)}
                       aria-label="Lift wait hour"
-                      className="rounded-lg border border-white/10 bg-bg/85 px-2.5 py-1.5 text-xs text-ink backdrop-blur"
+                      className="rounded-lg border border-line bg-bg/85 px-2.5 py-1.5 text-xs text-ink backdrop-blur"
                     >
                       <option value="">All day</option>
                       {[9, 10, 11, 12, 13, 14, 15].map((h) => (
@@ -1138,7 +1138,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 </>
               )}
               {lines.length > 0 && (
-                <button type="button" onClick={() => setLinesOpen((v) => !v)} className={linesOpen ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={linesOpen}>
+                <button type="button" onClick={() => setLinesOpen((v) => !v)} className={linesOpen ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={linesOpen}>
                   <Route size={13} aria-hidden /> Lines
                 </button>
               )}
@@ -1146,7 +1146,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 {spin ? <Pause size={13} aria-hidden /> : <RotateCw size={13} aria-hidden />} Spin
               </button>
               {!!skiedRuns?.length && (
-                <button type="button" onClick={() => setMine((v) => !v)} className={mine ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={mine}>
+                <button type="button" onClick={() => setMine((v) => !v)} className={mine ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN} aria-pressed={mine}>
                   <Check size={13} aria-hidden /> My runs
                 </button>
               )}
@@ -1171,9 +1171,9 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       {status === "ready" && mobileSheetOpen && (
         <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Map controls">
           <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close map controls" onClick={() => setMobileSheetOpen(false)} />
-          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+          <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line-strong bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/20" aria-hidden />
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <span className="text-sm font-semibold text-ink">Map Controls</span>
               <div className="flex items-center gap-2">
                 <MapModeToggle variant="card" />
@@ -1185,7 +1185,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
             <div className="space-y-4 overflow-y-auto px-4 py-3">
               <section className="space-y-2">
                 <h3 className="label text-[10px]">Terrain Layer</h3>
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-raised p-1" role="group" aria-label="Terrain layer">
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line bg-raised p-1" role="group" aria-label="Terrain layer">
                   {(
                     [
                       { id: "snow", label: "Snow", icon: Layers },
@@ -1198,7 +1198,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       type="button"
                       onClick={() => setTerrainLayer(id)}
                       aria-pressed={terrainLayer === id}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${terrainLayer === id ? "bg-white/15 text-ink" : "text-ink-soft"}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${terrainLayer === id ? "bg-ink/12 text-ink" : "text-ink-soft"}`}
                     >
                       <Icon size={13} aria-hidden /> {label}
                     </button>
@@ -1218,7 +1218,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                         setMood(m);
                       }}
                       aria-pressed={sunHour === null && mood === m}
-                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour === null && mood === m ? "border-accent/60 bg-accent/15 text-ink" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour === null && mood === m ? "border-accent/60 bg-accent/15 text-ink" : "border-line bg-raised text-ink-soft"}`}
                     >
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: MOODS[m].swatch }} aria-hidden />
                       <span className="truncate">{MOODS[m].label}</span>
@@ -1236,7 +1236,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     }
                   }}
                   aria-pressed={sunHour !== null}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/10 bg-raised text-ink"}`}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-warn/60 bg-warn/15 text-warn" : "border-line bg-raised text-ink"}`}
                 >
                   <Sun size={14} aria-hidden />
                   {sunHour !== null ? `Sun Time: ${formatSolarHour(sunHour)} (Tap to reset)` : "Sun Time Scrubber"}
@@ -1250,7 +1250,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     type="button"
                     onClick={() => setTrails((v) => !v)}
                     aria-pressed={trails}
-                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${trails ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${trails ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                   >
                     {trails ? "Trails: On" : "Trails: Off"}
                   </button>
@@ -1258,7 +1258,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     type="button"
                     onClick={() => setLabels((v) => !v)}
                     aria-pressed={labels}
-                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${labels ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                   >
                     {labels ? "Peak labels: On" : "Peak labels: Off"}
                   </button>
@@ -1267,7 +1267,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       type="button"
                       onClick={() => setLineNames((v) => !v)}
                       aria-pressed={lineNames}
-                      className={`rounded-xl border px-3 py-2 text-xs font-medium ${lineNames ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium ${lineNames ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                     >
                       {lineNames ? "Line names: On" : "Line names: Off"}
                     </button>
@@ -1281,7 +1281,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                         if (next) setMobileSheetOpen(false);
                       }}
                       aria-pressed={mine}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${mine ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                     >
                       <Check size={13} aria-hidden /> My runs
                     </button>
@@ -1291,7 +1291,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       type="button"
                       onClick={() => setShowPins((v) => !v)}
                       aria-pressed={showPins}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showPins ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                     >
                       <MapPin size={13} aria-hidden /> Pins ({allPins.length})
                     </button>
@@ -1301,7 +1301,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       type="button"
                       onClick={() => setShowWaits((v) => !v)}
                       aria-pressed={showWaits}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showWaits ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${showWaits ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                     >
                       <Clock size={13} aria-hidden /> Lift waits
                     </button>
@@ -1310,7 +1310,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     type="button"
                     onClick={() => setSpin((v) => !v)}
                     aria-pressed={spin}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${spin ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${spin ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                   >
                     {spin ? <Pause size={13} aria-hidden /> : <RotateCw size={13} aria-hidden />} Auto-spin
                   </button>
@@ -1324,7 +1324,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                         if (next) setMobileSheetOpen(false);
                       }}
                       aria-pressed={dropPinMode}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${dropPinMode ? "border-accent/60 bg-accent/15 text-accent" : "border-white/10 bg-raised text-ink-soft"}`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium ${dropPinMode ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft"}`}
                     >
                       <PlusCircle size={13} aria-hidden /> {dropPinMode ? "Dropping pin…" : "Drop 3D pin"}
                     </button>
@@ -1341,7 +1341,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       api.current?.resetView();
                       setMobileSheetOpen(false);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink"
                   >
                     <RotateCcw size={12} className="text-accent" aria-hidden /> Whole resort
                   </button>
@@ -1351,7 +1351,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       api.current?.baseView();
                       setMobileSheetOpen(false);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink"
                   >
                     Lift base
                   </button>
@@ -1365,7 +1365,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                           api.current?.flyTo(i);
                           setMobileSheetOpen(false);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-raised px-3 py-1.5 text-xs text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink"
                       >
                         <Icon size={12} className="text-accent" aria-hidden /> {l.name}
                       </button>
@@ -1374,7 +1374,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 </div>
               </section>
 
-              <section className="border-t border-white/10 pt-3">
+              <section className="border-t border-line pt-3">
                 <div className="flex flex-wrap gap-3 text-xs text-ink-soft">
                   {(["easy", "intermediate", "advanced", "expert"] as const).map((k) => (
                     <span key={k} className="flex items-center gap-1.5">
@@ -1396,9 +1396,9 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       {status === "ready" && linesOpen && (
         <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Named lines">
           <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close named lines" onClick={() => setLinesOpen(false)} />
-          <div className="relative z-10 flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
-            <div className="border-b border-white/10 px-4 py-3">
+          <div className="relative z-10 flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line-strong bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/20" aria-hidden />
+            <div className="border-b border-line px-4 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-baseline gap-2">
                   <span className="text-sm font-semibold text-ink">Named lines</span>
@@ -1423,7 +1423,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                       api.current?.pickLine(l.i);
                       setLinesOpen(false);
                     }}
-                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-white/5 ${picked === l.i ? "text-accent" : ""}`}
+                    className={`flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-ink/5 ${picked === l.i ? "text-accent" : ""}`}
                   >
                     <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
                     <span className="min-w-0 flex-1 truncate">{l.name}</span>
@@ -1435,7 +1435,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
               ))}
               {!shownLines.length && <li className="px-4 py-3 text-ink-faint">No line by that name on this map.</li>}
             </ul>
-            <p className="border-t border-white/10 px-4 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
+            <p className="border-t border-line px-4 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
           </div>
         </div>
       )}

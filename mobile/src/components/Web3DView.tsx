@@ -2,7 +2,7 @@ import { File, Paths } from "expo-file-system";
 import { Platform, Share, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { useAuth } from "@/lib/auth";
-import { C } from "@/lib/theme";
+import { useTheme } from "@/lib/theme";
 
 /**
  * Renders any Gapr interactive Three.js 3D page (3D Mountains, Global 3D Atlas, 3D Tour Planner,
@@ -11,6 +11,8 @@ import { C } from "@/lib/theme";
  */
 export function Web3DView({ url, title = "Gapr 3D" }: { url: string; title?: string }) {
   const { token } = useAuth();
+  const { name: themeName, colors: C } = useTheme();
+  const syncThemeJs = `try{var t=${JSON.stringify(themeName)};localStorage.setItem("gapr-theme",t);if(t==="obsidian"){delete document.documentElement.dataset.theme;}else{document.documentElement.dataset.theme=t;}}catch{}true;`;
 
   const onMessage = async (event: WebViewMessageEvent) => {
     try {
@@ -42,6 +44,7 @@ export function Web3DView({ url, title = "Gapr 3D" }: { url: string; title?: str
     <WebView
       source={{ uri: url, headers: token ? { Authorization: `Bearer ${token}` } : {} }}
       style={{ flex: 1, backgroundColor: C.bg }}
+      injectedJavaScriptBeforeContentLoaded={syncThemeJs}
       allowsInlineMediaPlayback
       originWhitelist={["*"]}
       onMessage={onMessage}

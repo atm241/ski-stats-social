@@ -22,8 +22,8 @@ import type { MountainData } from "@/lib/mountain/types";
 import { analyzeTourWaypoints, tourToGpx, type TourPlanView, type TourWaypoint } from "@/lib/tourPlanner";
 
 const OFFLINE_CACHE = "gapr-offline-mountains-v1";
-const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-bg/90 px-3 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
-const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-bg/92 text-ink shadow-lg active:scale-95";
+const GLASS_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-bg/90 px-3 py-1.5 text-xs text-ink transition-colors hover:bg-bg/95 md:bg-bg/75 md:backdrop-blur md:hover:bg-bg/90";
+const MOBILE_ICON_BTN = "relative flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-bg/92 text-ink shadow-lg active:scale-95";
 const SLOPE_KEY = [
   { label: "27°", color: "#f6d55c" },
   { label: "30°", color: "#f59e0b" },
@@ -483,11 +483,11 @@ export function TourPlanner3D({
 
         {/* Desktop top-left planner instructions & Slope legend */}
         <div className="pointer-events-none absolute top-3 left-3 hidden flex-col gap-1.5 md:flex">
-          <div className="rounded-lg border border-white/10 bg-bg/80 px-3 py-1.5 text-xs text-ink backdrop-blur">
+          <div className="rounded-lg border border-line bg-bg/80 px-3 py-1.5 text-xs text-ink backdrop-blur">
             {drawMode ? "Click anywhere on the snow to drop waypoints · drag to orbit" : "Orbit mode · switch to Draw Route to click waypoints"}
           </div>
           {layer === "slope" && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Slope °</span>
               {SLOPE_KEY.map((b) => (
                 <span key={b.label} className="num flex items-center gap-1">
@@ -497,7 +497,7 @@ export function TourPlanner3D({
             </div>
           )}
           {layer === "aspect" && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Aspect</span>
               {ASPECT_KEY.map((b) => (
                 <span key={b.label} className="flex items-center gap-1">
@@ -510,7 +510,7 @@ export function TourPlanner3D({
 
         {/* Mobile active-layer legend pill (hidden on snow layer) */}
         {layer !== "snow" && (
-          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
             <span className="font-semibold text-ink">{layer === "slope" ? "Slope °" : "Aspect"}</span>
             {(layer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
               <span key={b.label} className="num flex items-center gap-1">
@@ -522,7 +522,7 @@ export function TourPlanner3D({
               type="button"
               onClick={() => setLayer("snow")}
               aria-label="Back to snow layer"
-              className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-ink"
+              className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/10 text-ink"
             >
               <X size={11} aria-hidden />
             </button>
@@ -558,7 +558,7 @@ export function TourPlanner3D({
             <SunTimeSlider hour={sunHour} onChange={setSunHour} />
 
             {/* Mobile compact primary action pill */}
-            <div className="pointer-events-auto mx-auto flex items-center gap-1 rounded-xl border border-white/15 bg-bg/92 p-1 shadow-xl md:hidden">
+            <div className="pointer-events-auto mx-auto flex items-center gap-1 rounded-xl border border-line-strong bg-bg/92 p-1 shadow-xl md:hidden">
               <button
                 type="button"
                 onClick={() => setDrawMode((v) => !v)}
@@ -598,7 +598,7 @@ export function TourPlanner3D({
                 <button
                   type="button"
                   onClick={() => setDrawMode((v) => !v)}
-                  className={drawMode ? GLASS_BTN.replace("border-white/10", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
+                  className={drawMode ? GLASS_BTN.replace("border-line", "border-accent/70").replace("text-ink", "text-accent") : GLASS_BTN}
                 >
                   {drawMode ? "Drawing waypoints (ON)" : "Draw route"}
                 </button>
@@ -628,7 +628,7 @@ export function TourPlanner3D({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-bg/75 p-1 backdrop-blur">
+                <div className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-bg/75 p-1 backdrop-blur">
                   {(
                     [
                       { id: "snow", label: "Snow", icon: Layers },
@@ -640,7 +640,7 @@ export function TourPlanner3D({
                       key={id}
                       type="button"
                       onClick={() => setLayer(id)}
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs ${layer === id ? "bg-white/15 text-ink" : "text-ink-soft hover:text-ink"}`}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs ${layer === id ? "bg-ink/12 text-ink" : "text-ink-soft hover:text-ink"}`}
                     >
                       <Icon size={11} aria-hidden /> {label}
                     </button>
@@ -649,7 +649,7 @@ export function TourPlanner3D({
                 <button
                   type="button"
                   onClick={() => setSunHour((h) => (h === null ? 10 : null))}
-                  className={sunHour !== null ? GLASS_BTN.replace("border-white/10", "border-amber-400/70").replace("text-ink", "text-amber-300") : GLASS_BTN}
+                  className={sunHour !== null ? GLASS_BTN.replace("border-line", "border-warn/70").replace("text-ink", "text-warn") : GLASS_BTN}
                 >
                   <Sun size={12} aria-hidden /> {sunHour !== null ? formatSolarHour(sunHour) : "Sun"}
                 </button>
@@ -669,9 +669,9 @@ export function TourPlanner3D({
         {status === "ready" && mobileSheetOpen && (
           <div className="fixed inset-0 z-50 flex items-end md:hidden" role="dialog" aria-modal="true" aria-label="Planner controls">
             <button type="button" className="fixed inset-0 bg-black/55" aria-label="Close planner controls" onClick={() => setMobileSheetOpen(false)} />
-            <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/15 bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
-              <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20" aria-hidden />
-              <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <div className="relative z-10 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line-strong bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
+              <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/20" aria-hidden />
+              <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <span className="text-sm font-semibold text-ink">Planner Controls</span>
                 <button type="button" onClick={() => setMobileSheetOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft hover:text-ink">
                   <X size={16} aria-hidden />
@@ -684,7 +684,7 @@ export function TourPlanner3D({
 
                 <section className="space-y-2">
                   <h3 className="label text-[10px]">Terrain Layer</h3>
-                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-raised p-1" role="group" aria-label="Terrain layer">
+                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line bg-raised p-1" role="group" aria-label="Terrain layer">
                     {(
                       [
                         { id: "snow", label: "Snow", icon: Layers },
@@ -697,7 +697,7 @@ export function TourPlanner3D({
                         type="button"
                         onClick={() => setLayer(id)}
                         aria-pressed={layer === id}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${layer === id ? "bg-white/15 text-ink" : "text-ink-soft"}`}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ${layer === id ? "bg-ink/12 text-ink" : "text-ink-soft"}`}
                       >
                         <Icon size={13} aria-hidden /> {label}
                       </button>
@@ -718,7 +718,7 @@ export function TourPlanner3D({
                       }
                     }}
                     aria-pressed={sunHour !== null}
-                    className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/10 bg-raised text-ink"}`}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${sunHour !== null ? "border-warn/60 bg-warn/15 text-warn" : "border-line bg-raised text-ink"}`}
                   >
                     <Sun size={14} aria-hidden />
                     {sunHour !== null ? `Sun Time: ${formatSolarHour(sunHour)} (Tap to reset)` : "Sun Time Scrubber"}
@@ -730,7 +730,7 @@ export function TourPlanner3D({
                         onCacheOffline();
                         setMobileSheetOpen(false);
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-raised px-3 py-2 text-xs font-medium text-ink"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-2 text-xs font-medium text-ink"
                     >
                       {offlineSaved ? <Check size={13} className="text-good" aria-hidden /> : <HardDriveDownload size={13} aria-hidden />}
                       {offlineSaved ? "Cached offline" : "Cache offline"}
@@ -741,14 +741,14 @@ export function TourPlanner3D({
                         api.current?.resetView();
                         setMobileSheetOpen(false);
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-raised px-3 py-2 text-xs font-medium text-ink"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-2 text-xs font-medium text-ink"
                     >
                       <RotateCcw size={13} className="text-accent" aria-hidden /> Reset view
                     </button>
                   </div>
                 </section>
 
-                <section className="space-y-2 border-t border-white/10 pt-3 text-[11px] text-ink-soft">
+                <section className="space-y-2 border-t border-line pt-3 text-[11px] text-ink-soft">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">Slope °</span>
                     {SLOPE_KEY.map((b) => (
