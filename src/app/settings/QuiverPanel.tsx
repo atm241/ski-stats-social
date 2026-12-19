@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertTriangle, Check, Plus, Sparkles, Star, Trash2, Wrench } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Plus, Sparkles, Star, Trash2, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { gearLinksFor } from "@/lib/affiliates";
 import { feet } from "@/lib/format";
 import {
   GEAR_KIND_LABEL,
@@ -32,6 +33,7 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
   const [waistMm, setWaistMm] = useState("");
   const [din, setDin] = useState("");
   const [bslMm, setBslMm] = useState("");
+  const [productUrl, setProductUrl] = useState("");
   const [isDefault, setIsDefault] = useState(items.length === 0);
 
   // Inline log form state
@@ -56,6 +58,7 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
         waistMm: waistMm ? Number(waistMm) : null,
         din: din ? Number(din) : null,
         bslMm: bslMm ? Number(bslMm) : null,
+        productUrl: productUrl.trim() || null,
         isDefault,
       }),
     });
@@ -71,6 +74,7 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
     setWaistMm("");
     setDin("");
     setBslMm("");
+    setProductUrl("");
     setIsDefault(false);
     setAdding(false);
     router.refresh();
@@ -261,6 +265,22 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
                     ))}
                   </ul>
                 )}
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2.5 text-xs text-ink-faint">
+                  <span>Shop / compare:</span>
+                  {gearLinksFor(g).map((link) => (
+                    <a
+                      key={link.id}
+                      href={link.href}
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-ink-soft transition-colors hover:text-accent"
+                    >
+                      {link.label}
+                      <ExternalLink size={10} aria-hidden />
+                    </a>
+                  ))}
+                </div>
               </li>
             );
           })}
@@ -319,6 +339,17 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
               <span className="text-xs text-ink-soft">Boot sole length (mm)</span>
               <input type="number" min={200} max={380} value={bslMm} onChange={(e) => setBslMm(e.target.value)} placeholder="315" className="num w-full rounded-lg border border-line bg-raised px-3 py-2" />
             </label>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="text-xs text-ink-soft">Product link (optional)</span>
+              <input
+                type="url"
+                value={productUrl}
+                onChange={(e) => setProductUrl(e.target.value)}
+                placeholder="https://www.evo.com/..."
+                maxLength={300}
+                className="w-full rounded-lg border border-line bg-raised px-3 py-2"
+              />
+            </label>
             <label className="flex items-center gap-2 pt-5 text-xs text-ink-soft">
               <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="rounded border-line" />
               Auto-assign to new ski days
@@ -334,6 +365,11 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
         <button type="button" onClick={() => setAdding(true)} className="btn-ghost text-sm">
           <Plus size={14} aria-hidden /> Add ski or snowboard
         </button>
+      )}
+      {items.length > 0 && (
+        <p className="text-[11px] text-ink-faint">
+          Optional gear links help keep Gapr free and ad-free. Some retailer links may earn Gapr a small commission at no extra cost to you.
+        </p>
       )}
     </div>
   );

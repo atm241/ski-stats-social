@@ -1,4 +1,5 @@
 import "server-only";
+import { sanitizeProductUrl } from "./affiliates";
 import { prisma } from "./db";
 import {
   computeGearWear,
@@ -55,6 +56,7 @@ export async function userQuiver(userId: string): Promise<GearItemView[]> {
       bslMm: g.bslMm,
       isDefault: g.isDefault,
       retired: g.retired,
+      productUrl: g.productUrl,
       ...wear,
       logs: g.logs.map((l) => ({
         id: l.id,
@@ -75,6 +77,7 @@ export interface CreateGearInput {
   din?: unknown;
   bslMm?: unknown;
   isDefault?: unknown;
+  productUrl?: unknown;
 }
 
 export async function createGearItem(userId: string, input: CreateGearInput) {
@@ -98,6 +101,7 @@ export async function createGearItem(userId: string, input: CreateGearInput) {
         waistMm: optInt(input.waistMm, 50, 320),
         din: optFloat(input.din, 0.5, 20),
         bslMm: optInt(input.bslMm, 200, 380),
+        productUrl: sanitizeProductUrl(input.productUrl),
         isDefault: makeDefault,
       },
     });
@@ -115,6 +119,7 @@ export interface UpdateGearPatch {
   bslMm?: unknown;
   isDefault?: unknown;
   retired?: unknown;
+  productUrl?: unknown;
 }
 
 export async function updateGearItem(userId: string, id: string, patch: UpdateGearPatch) {
@@ -134,6 +139,7 @@ export async function updateGearItem(userId: string, id: string, patch: UpdateGe
     if (patch.waistMm !== undefined) data.waistMm = optInt(patch.waistMm, 50, 320);
     if (patch.din !== undefined) data.din = optFloat(patch.din, 0.5, 20);
     if (patch.bslMm !== undefined) data.bslMm = optInt(patch.bslMm, 200, 380);
+    if (patch.productUrl !== undefined) data.productUrl = sanitizeProductUrl(patch.productUrl);
     if (typeof patch.retired === "boolean") {
       data.retired = patch.retired;
       if (patch.retired) data.isDefault = false;

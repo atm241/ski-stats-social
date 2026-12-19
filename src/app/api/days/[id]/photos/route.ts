@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { caller, notFound } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
-const MAX_PHOTOS_PER_DAY = 3;
 const MAX_PHOTO_BYTES = 2_500_000;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -18,9 +18,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const day = await prisma.skiDay.findUnique({ where: { id }, select: { id: true, userId: true } });
   if (!day || day.userId !== me.id) return notFound();
 
+  const tier = effectiveTier(me);
+  const { maxPhotosPerDay } = entitlementsFor(tier);
   const existingCount = await prisma.dayPhoto.count({ where: { dayId: day.id } });
-  if (existingCount >= MAX_PHOTOS_PER_DAY) {
-    return NextResponse.json({ error: `Max ${MAX_PHOTOS_PER_DAY} photos per ski day.` }, { status: 400 });
+  if (existingCount >= maxPhotosPerDay) {
+    const msg =
+      tier === "free"
+        ? `Free accounts include up to ${maxPhotosPerDay} photos per ski day. Upgrade on /pricing for up to 12 photos per day.`
+        : `Max ${maxPhotosPerDay} photos per ski day.`;
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
 
   const form = await req.formData().catch(() => null);

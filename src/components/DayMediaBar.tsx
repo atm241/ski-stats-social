@@ -10,7 +10,6 @@ export interface DayPhotoItem {
   height?: number | null;
 }
 
-const MAX_PHOTOS = 3;
 const MAX_DIM = 1400;
 
 /** Resizes & compresses any iPhone/camera photo in-browser to <=1400px JPEG (~150 KB). */
@@ -46,11 +45,13 @@ export function DayMediaBar({
   isMine,
   initialCaption,
   initialPhotos,
+  maxPhotos = 3,
 }: {
   dayId: string;
   isMine: boolean;
   initialCaption: string | null;
   initialPhotos: DayPhotoItem[];
+  maxPhotos?: number;
 }) {
   const [caption, setCaption] = useState(initialCaption ?? "");
   const [editing, setEditing] = useState(false);
@@ -86,7 +87,7 @@ export function DayMediaBar({
     setError(null);
     setUploading(true);
     try {
-      const remaining = MAX_PHOTOS - photos.length;
+      const remaining = maxPhotos - photos.length;
       const toUpload = Array.from(files).slice(0, remaining);
       for (const f of toUpload) {
         const { blob, width, height } = await compressImage(f);
@@ -159,11 +160,11 @@ export function DayMediaBar({
           </div>
         )}
 
-        {isMine && photos.length < MAX_PHOTOS && (
+        {isMine && photos.length < maxPhotos && (
           <>
             <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className="btn-ghost py-1 text-xs">
               {uploading ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} aria-hidden />}
-              {uploading ? "Uploading…" : `Add photo (${photos.length}/${MAX_PHOTOS})`}
+              {uploading ? "Uploading…" : `Add photo (${photos.length}/${maxPhotos})`}
             </button>
             <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={(e) => void onPickPhotos(e.target.files)} />
           </>

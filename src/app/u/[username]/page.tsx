@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, Gauge, Globe2, Hash, MapPin, Route, Sparkles, Timer, TrendingUp, Armchair } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, ExternalLink, Gauge, Globe2, Hash, MapPin, Route, Sparkles, Timer, TrendingUp, Armchair } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
@@ -11,10 +11,12 @@ import { SafetyActions } from "@/components/SafetyActions";
 import { CompletionList } from "@/components/Completion";
 import { SeasonChart } from "@/components/SeasonChart";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, SectionTitle, Stat } from "@/components/ui";
+import { primaryGearLink } from "@/lib/affiliates";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { duration, feet, miles, mph } from "@/lib/format";
 import { buildSkiPassport } from "@/lib/passport";
+import { effectiveTier } from "@/lib/plans";
 import { visibleDays } from "@/lib/privacy";
 import { userQuiver } from "@/lib/quiver";
 import { seasonLabel } from "@/lib/season";
@@ -49,6 +51,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   ]);
   const activeQuiver = quiver.filter((g) => !g.retired);
   const dueForWax = isMe ? activeQuiver.filter((g) => g.needsWax) : [];
+  const tier = effectiveTier(user);
 
   const resorts = new Map<string, { name: string; days: number; verticalM: number }>();
   for (const d of visibleCounted) {
@@ -65,7 +68,17 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       <header className="flex flex-wrap items-center gap-4">
         <Avatar user={user} size={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-semibold tracking-tight">{user.displayName}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-3xl font-semibold tracking-tight">{user.displayName}</h1>
+            {tier === "founder" && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
+                <Sparkles size={11} aria-hidden /> Founder{user.founderNumber ? ` #${user.founderNumber}` : ""}
+              </span>
+            )}
+            {tier === "winter" && (
+              <span className="chip text-xs font-medium text-accent">Winter Pass</span>
+            )}
+          </div>
           <p className="num mt-1 text-sm text-ink-soft">
             @{user.username} · {feet(allTime.verticalM)} ft lifetime · {allTime.days} days · {counts.followers} followers · {counts.following} following
           </p>
@@ -217,11 +230,24 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
                 </div>
                 <div className="num flex items-baseline justify-between border-t border-line pt-2 text-xs">
                   <span className="font-medium text-vert">{feet(g.totalVerticalM)} ft</span>
-                  <span className="text-ink-faint">{g.totalDays} {g.totalDays === 1 ? "day" : "days"}</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-ink-faint">{g.totalDays} {g.totalDays === 1 ? "day" : "days"}</span>
+                    <a
+                      href={primaryGearLink(g).href}
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-sans text-ink-soft transition-colors hover:text-accent"
+                    >
+                      View gear <ExternalLink size={10} aria-hidden />
+                    </a>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
+          <p className="mt-2 text-[11px] text-ink-faint">
+            Gear links help keep Gapr free and ad-free. Some retailer links may earn Gapr a small commission at no extra cost to you.
+          </p>
         </section>
       )}
 

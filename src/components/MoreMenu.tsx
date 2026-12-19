@@ -28,6 +28,7 @@ export function MoreMenu({ signedIn, username }: { signedIn: boolean; username?:
     { href: "/explore", label: "Atlas" },
     { href: "/trips/plan", label: "Trip Planner" },
     { href: "/challenges", label: "Challenges" },
+    { href: "/pricing", label: "Pricing" },
     ...(signedIn ? [{ href: "/people", label: "People" }, { href: "/fit", label: "3D Fit Studio" }] : []),
   ];
   const active = items.some((i) => !i.mobileOnly && isActive(path, i.href));

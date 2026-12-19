@@ -7,6 +7,7 @@ import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inboundDomain } from "@/lib/inbound";
+import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { userQuiver } from "@/lib/quiver";
 import { parseSkierKit } from "@/lib/skierKit";
 import { regenerateUploadAddress, setGlobalBoard, signOut } from "../actions";
@@ -40,6 +41,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   const address = me.uploadToken ? `${me.uploadToken}@${inboundDomain()}` : null;
   const kit = parseSkierKit(me.kit);
+  const tier = effectiveTier(me);
+  const ent = entitlementsFor(tier);
 
   return (
     <div className="mx-auto max-w-4xl space-y-10">
@@ -71,6 +74,29 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section id="appearance" className="space-y-6">
         <ThemePicker />
         <MapModePicker />
+      </section>
+
+      <section id="membership">
+        <SectionTitle right={tier === "founder" && me.founderNumber ? `Founder #${me.founderNumber}` : ent.badgeLabel}>Membership &amp; support</SectionTitle>
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+          <div className="max-w-xl space-y-1">
+            <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+              <span>{ent.badgeLabel}{tier === "founder" && me.founderNumber ? ` #${me.founderNumber}` : ""}</span>
+              <span className="chip text-[11px]!">{ent.maxPhotosPerDay} photos/day</span>
+              {ent.watermarkFreeExports && <span className="chip text-[11px]! text-good">Watermark-free exports</span>}
+            </div>
+            <p className="text-ink-soft">
+              {tier === "free"
+                ? "Core tracking, 3D maps, avalanche roses, and exports are free forever with zero ads. Optional passes & keepsakes help fund Gapr."
+                : tier === "founder"
+                  ? "Thank you for helping keep Gapr free and ad-free for everyone — your Founder perks never expire."
+                  : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}
+            </p>
+          </div>
+          <Link href="/pricing" className="btn-ghost shrink-0">
+            {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
+          </Link>
+        </div>
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">

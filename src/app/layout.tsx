@@ -86,8 +86,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </div>
         </header>
         <main className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-20">{children}</main>
-        <footer className="relative z-10 mx-auto max-w-6xl border-t border-line px-4 py-6 text-xs text-ink-faint">
-          Resort boundaries © <a className="underline hover:text-ink-soft" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
+        <footer className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-6 text-xs text-ink-faint">
+          <span>
+            Resort boundaries © <a className="underline hover:text-ink-soft" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
+          </span>
+          <Link href="/pricing" className="font-medium text-ink-soft underline hover:text-accent">
+            Free &amp; Ad-Free Pricing
+          </Link>
         </footer>
       </body>
     </html>

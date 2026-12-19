@@ -48,6 +48,7 @@ export interface GearItemView {
   bslMm: number | null;
   isDefault: boolean;
   retired: boolean;
+  productUrl: string | null;
   totalDays: number;
   totalVerticalM: number;
   totalDistanceM: number;

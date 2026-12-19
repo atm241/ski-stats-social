@@ -7,16 +7,19 @@ import { DayBreakdown } from "@/components/DayBreakdown";
 import { DayExplorer, type RunSocial } from "@/components/DayExplorer";
 import { DayGearPicker } from "@/components/DayGearPicker";
 import { DayMediaBar } from "@/components/DayMediaBar";
+import { KeepsakeStudio } from "@/components/KeepsakeStudio";
 import { KudosButton } from "@/components/KudosButton";
 import { MergeDayButton } from "@/components/MergeDayButton";
 import { SafetyActions } from "@/components/SafetyActions";
 import { ShareCardStudio } from "@/components/ShareCardStudio";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
+import { primaryGearLink } from "@/lib/affiliates";
 import { currentUser } from "@/lib/auth";
 import { avatarUrlFor } from "@/lib/avatarUrl";
 import { prisma } from "@/lib/db";
 import { clockTime, duration, feet, miles, mph, prettyDate } from "@/lib/format";
+import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { canSeeDay } from "@/lib/privacy";
 import { VISIBILITIES, VISIBILITY_LABEL } from "@/lib/visibility";
 import { loadDay } from "@/lib/views";
@@ -94,6 +97,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const topLifts = [...liftCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
   const bigVert = day.verticalM >= 6096; // >= 20,000 ft
+  const ownerEnt = entitlementsFor(effectiveTier(day.user));
 
   // ~100 [lon, lat] pairs for the share card silhouette, plus the summit point for its marker
   const cardTrack = (() => {
@@ -103,6 +107,18 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
     sampled.forEach((p, i) => p[3] > sampled[peakIndex][3] && (peakIndex = i));
     return { points: sampled.map(([, lat, lon]): [number, number] => [lon, lat]), peakIndex: sampled.length ? peakIndex : undefined };
   })();
+
+  // Run/lift/skin coordinate segments for crisp Topo Poster line rendering
+  const posterSegments = segments.map((s) => {
+    const startSec = (s.startT - track.t0) / 1000;
+    const endSec = (s.endT - track.t0) / 1000;
+    const slice = track.pts.filter((p) => p[0] >= startSec && p[0] <= endSec);
+    const step = Math.max(1, Math.ceil(slice.length / 80));
+    return {
+      kind: s.kind,
+      coords: slice.filter((_, idx) => idx % step === 0 || idx === slice.length - 1).map(([, lat, lon]): [number, number] => [lon, lat]),
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -148,9 +164,15 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 </span>
               )}
               {day.gear && (
-                <span className="chip">
+                <a
+                  href={primaryGearLink(day.gear).href}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  title={`View ${day.gear.name} (${primaryGearLink(day.gear).label}) — some gear links may earn Gapr a small commission`}
+                  className="chip transition-colors hover:border-line-strong hover:text-accent"
+                >
                   <Wrench size={11} aria-hidden /> {day.gear.name}
-                </span>
+                </a>
               )}
             </div>
           </div>
@@ -180,6 +202,23 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 photoIds={dayPhotos.map((p) => p.id)}
                 trackPoints={cardTrack.points}
                 peakIndex={cardTrack.peakIndex}
+              />
+              <KeepsakeStudio
+                dayId={day.id}
+                slug={slug}
+                skierName={day.user.displayName}
+                skierEmail={me?.email ?? null}
+                resortName={day.resortName}
+                localDate={day.localDate}
+                verticalM={day.verticalM}
+                uphillM={day.uphillM}
+                distanceM={day.distanceM}
+                maxSpeedMps={day.maxSpeedMps}
+                runCount={day.runCount}
+                peakEleM={day.peakEleM}
+                trackPoints={cardTrack.points}
+                segments={posterSegments}
+                watermarkFree={ownerEnt.watermarkFreeExports}
               />
               {slug && isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
               {slug && (
@@ -230,6 +269,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         isMine={isMine}
         initialCaption={day.caption ?? null}
         initialPhotos={dayPhotos.map((p) => ({ id: p.id, url: `/api/photos/${p.id}`, width: p.width, height: p.height }))}
+        maxPhotos={ownerEnt.maxPhotosPerDay}
       />
 
       {/* Session Telemetry Bento */}

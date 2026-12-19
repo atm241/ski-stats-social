@@ -122,7 +122,7 @@ export interface ApiDayDetail extends ApiDaySummary {
   /** Active /s/<code> share code, when the owner has created one */
   shareCode: string | null;
   /** Equipment used on this day (Digital Quiver), if assigned */
-  gear?: { id: string; name: string; kind: string } | null;
+  gear?: { id: string; name: string; kind: string; brand?: string | null; productUrl?: string | null } | null;
   timezone: string;
   startedAt: number;
   endedAt: number;

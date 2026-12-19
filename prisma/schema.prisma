@@ -66,6 +66,14 @@ model User {
   /// Bumped on every profile-photo change; cache-busts /api/avatars/<username>?v=<ms>. Null → monogram.
   avatarUpdatedAt  DateTime?
   avatarImage      UserAvatar?
+  /// "free" | "winter" | "founder"
+  planTier         String         @default("free")
+  /// End of seasonal Winter Pass; null for free or lifetime Founder Pass.
+  planExpiresAt    DateTime?
+  /// Sequential badge number (1..500) for capped Founder Pass holders.
+  founderNumber    Int?           @unique
+  stripeCustomerId String?        @unique
+  passInterests    PassInterest[]
 }
 
 /// Compressed 256x256 profile photo stored out-of-band so User queries stay tiny.
@@ -245,9 +253,11 @@ model GearItem {
   waistMm   Int?
   din       Float?
   bslMm     Int?
-  isDefault Boolean          @default(false)
-  retired   Boolean          @default(false)
-  createdAt DateTime         @default(now())
+  isDefault  Boolean          @default(false)
+  retired    Boolean          @default(false)
+  /// Optional https:// product URL for this ski/board.
+  productUrl String?
+  createdAt  DateTime         @default(now())
   days      SkiDay[]
   logs      MaintenanceLog[]
 
@@ -701,5 +711,21 @@ model DayPhoto {
   createdAt DateTime @default(now())
 
   @@index([dayId, createdAt])
+  @@index([userId])
+}
+
+/// Captures pre-Stripe / pre-Gelato demand for passes and custom physical keepsakes.
+model PassInterest {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  /// "founder" | "winter" | "poster" | "plaque"
+  kind      String
+  dayId     String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
   @@index([userId])
 }

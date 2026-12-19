@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     din: body.din,
     bslMm: body.bslMm,
     isDefault: body.isDefault,
+    productUrl: body.productUrl,
   });
   if ("error" in res) return NextResponse.json({ error: res.error }, { status: 400 });
   return NextResponse.json({ item: res.item }, { status: 201 });

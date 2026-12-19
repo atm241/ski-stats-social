@@ -22,7 +22,7 @@ import { userTrips } from "./trips";
 export async function loadDay(id: string, me: User | null) {
   const day = await prisma.skiDay.findUnique({
     where: { id },
-    include: { user: true, gear: { select: { id: true, name: true, kind: true } } },
+    include: { user: true, gear: { select: { id: true, name: true, kind: true, brand: true, productUrl: true } } },
     omit: WITH_TRACK,
   });
   if (!day || !(await canSeeDay(day, me))) return null; // a day you can't see looks like one that doesn't exist
