@@ -242,9 +242,11 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
     function mount(el: HTMLDivElement, data: MountainData) {
       const mobile = isMobileGpu();
       const built = buildMountainScene(data, { mobile, contours: true });
-      const stage = createStage(el, built, { mobile, mood: initialMoodRef.current });
+      const stage = createStage(el, built, { mobile, mood: initialMoodRef.current, continuous: false });
       const { renderer, camera, controls, peakLabels: labelGroup } = stage;
-      controls.autoRotate = true;
+      // On mobile, render the hero frame and immediately settle to 0% idle GPU until the user orbits.
+      controls.autoRotate = !mobile;
+      if (mobile) setSpin(false);
       controls.autoRotateSpeed = 0.35;
       controls.addEventListener("start", () => setSpin(false));
       // Smooth camera flights to landmarks
@@ -255,6 +257,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         controls.autoRotate = false;
         setSpin(false);
         flight = { from: camera.position.clone(), fromT: controls.target.clone(), to: v.position, toT: v.target, t: 0 };
+        stage.requestRender();
       };
       controls.addEventListener("start", () => (flight = null));
       setLandmarks(built.landmarkViews.map(({ name, kind }) => ({ name, kind })));
@@ -284,6 +287,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         controls.autoRotate = false;
         setSpin(false);
         flight = { from: camera.position.clone(), fromT: controls.target.clone(), to: l.view.position, toT: l.view.target, t: 0 };
+        stage.requestRender();
       };
 
       const baseView = () => {
@@ -293,6 +297,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         controls.autoRotate = false;
         setSpin(false);
         controls.update();
+        stage.requestRender();
       };
 
       // Hover: runs (ribbons) and lift stations
@@ -314,13 +319,19 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           highlight.renderOrder = 2;
           built.root.add(highlight);
         }
+        stage.requestRender();
       };
       let pending: PointerEvent | null = null;
-      const onPointerMove = (e: PointerEvent) => (pending = e);
+      const onPointerMove = (e: PointerEvent) => {
+        if (e.pointerType === "touch") return;
+        pending = e;
+        stage.requestRender();
+      };
       const onPointerLeave = () => {
         pending = null;
         setHover(null);
         setHighlight(-1);
+        stage.requestRender();
       };
       let downX = 0;
       let downY = 0;
@@ -383,6 +394,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           camera.position.lerpVectors(flight.from, flight.to, e);
           controls.target.lerpVectors(flight.fromT, flight.toT, e);
           if (flight.t >= 1) flight = null;
+          else stage.requestRender();
         }
         if (pending) {
           pick(pending);
@@ -405,7 +417,10 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       stage.scene.add(waitGroup);
       const setWaits = (show: boolean, hour: number | null) => {
         waitGroup.visible = show;
-        if (!show) return;
+        if (!show) {
+          stage.requestRender();
+          return;
+        }
         const byName = new Map(waitsRef.current.map((w) => [w.lift, w]));
         for (const badge of waitBadges) {
           const summary = byName.get(badge.lift);
@@ -417,6 +432,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           badge.div.textContent = `${badge.lift} · ${mins}`;
           badge.div.style.color = color;
         }
+        stage.requestRender();
       };
 
       // 3D contextual pins (48h Snow Pulses, Freeride Line Cards, and live Crew Radar avatars)
@@ -425,7 +441,10 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       const setPins = (items: MountainPin[], visible: boolean) => {
         while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
         pinGroup.visible = visible && items.length > 0;
-        if (!pinGroup.visible) return;
+        if (!pinGroup.visible) {
+          stage.requestRender();
+          return;
+        }
         const placed: { x: number; z: number }[] = [];
         for (const p of items) {
           const [rawX, rawZ] = built.terrain.toXZ(p.lon, p.lat);
@@ -448,22 +467,39 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           obj.position.set(x, y, z);
           pinGroup.add(obj);
         }
+        stage.requestRender();
       };
       setPins(pinsRef.current, true);
 
       api.current = {
-        setSpin: (v) => (controls.autoRotate = v),
-        setLabels: (v) => (labelGroup.visible = v),
-        setTrails: (v) => built.runGroup.forEach((m) => (m.visible = v)),
-        setLineNames: (v) => (stage.lineLabels.visible = v),
+        setSpin: (v) => {
+          controls.autoRotate = v;
+          if (v) stage.requestRender();
+        },
+        setLabels: (v) => {
+          labelGroup.visible = v;
+          stage.requestRender();
+        },
+        setTrails: (v) => {
+          built.runGroup.forEach((m) => (m.visible = v));
+          stage.requestRender();
+        },
+        setLineNames: (v) => {
+          stage.lineLabels.visible = v;
+          stage.requestRender();
+        },
         setMood: (m) => stage.setMood(m),
-        setTerrainLayer: (l) => built.setTerrainLayer(l),
+        setTerrainLayer: (l) => {
+          built.setTerrainLayer(l);
+          stage.requestRender();
+        },
         setSunHour: (h) => stage.setSunHour(h),
         setWaits,
         setPins,
         pickLine,
         setMine: (v) => {
           const box = built.highlightRuns(v ? skied.current : null);
+          stage.requestRender();
           if (!v || !box) return;
           // fly round to frame the runs you've skied, keeping the current viewing direction
           const target = box.getCenter(new THREE.Vector3());
@@ -476,6 +512,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
         resetView: () => {
           stage.homeView();
           setLabels(true);
+          stage.requestRender();
         },
         baseView: () => {
           baseView();

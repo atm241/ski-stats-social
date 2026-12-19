@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { Line2 } from "three/addons/lines/Line2.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cliffIndex } from "./cliffs";
 import type { ParkFeature } from "./park";
@@ -412,8 +414,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const spots: Record<TreeKind, { x: number; z: number; s: number }[]> = { pine: [], aspen: [], scrub: [] };
   // One tree per STEP×STEP of forest: dense (24 m) where the budget allows, wider on the giant maps
   // (Park City, Vail) so the tree count, and the frame rate, stays about where Deer Valley's is.
-  const treeBudget = opts.mobile ? 22_000 : TREE_BUDGET;
-  const minStep = opts.mobile ? 32 : 24;
+  const treeBudget = opts.mobile ? 10_000 : TREE_BUDGET;
+  const minStep = opts.mobile ? 42 : 24;
   let woodedM2 = 0;
   if (forest) for (const ch of forest.cells) if (ch !== "0") woodedM2 += forest.cellM * forest.cellM;
   const STEP = forest ? Math.max(minStep, Math.sqrt(woodedM2 / treeBudget)) : opts.mobile ? 46 : 36;
@@ -481,14 +483,20 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
+  const posVec = new THREE.Vector3();
+  const scaleVec = new THREE.Vector3();
+  const mobileTreeBoost = opts.mobile ? 1.15 : 1;
   for (const kind of Object.keys(spots) as TreeKind[]) {
     const list = spots[kind];
     if (!list.length) continue;
     const trees = new THREE.InstancedMesh(geos[kind], treeMat, list.length);
     trees.name = `trees:${kind}`;
     list.forEach((t, i) => {
+      const s = t.s * mobileTreeBoost;
       q.setFromAxisAngle(up, rand() * Math.PI * 2);
-      m.compose(new THREE.Vector3(t.x, terrain.yAt(t.x, t.z) - 1, t.z), q, new THREE.Vector3(t.s, t.s * (0.9 + rand() * 0.3), t.s));
+      posVec.set(t.x, terrain.yAt(t.x, t.z) - 1, t.z);
+      scaleVec.set(s, s * (0.9 + rand() * 0.3), s);
+      m.compose(posVec, q, scaleVec);
       trees.setMatrixAt(i, m);
     });
     trees.castShadow = !opts.mobile;
@@ -524,6 +532,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     const tilt = new THREE.Quaternion();
     const xAxis = new THREE.Vector3(1, 0, 0);
     const up = new THREE.Vector3(0, 1, 0);
+    const cliffPos = new THREE.Vector3();
+    const cliffScale = new THREE.Vector3();
     const rockMat = track(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     variants.forEach((geo, v) => {
       const list = buckets[v];
@@ -540,7 +550,9 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
         rq.setFromAxisAngle(up, Math.atan2(cell.downX, cell.downZ) + (jitter - 0.5) * 0.5);
         tilt.setFromAxisAngle(xAxis, ((90 - cell.steepDeg) * Math.PI) / 180 * 0.35); // lean back into the slope a little
         rq.multiply(tilt);
-        rm.compose(new THREE.Vector3(cell.x, base + h / 2, cell.z), rq, new THREE.Vector3(w, h, w * 0.7));
+        cliffPos.set(cell.x, base + h / 2, cell.z);
+        cliffScale.set(w, h, w * 0.7);
+        rm.compose(cliffPos, rq, cliffScale);
         mesh.setMatrixAt(i, rm);
       });
       mesh.castShadow = true;
@@ -641,6 +653,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const stationSpots: { pos: THREE.Vector3; yaw: number; gondola: boolean }[] = [];
   const liftForStation: LiftPick[] = [];
   const liftBaseMap = new Map<string, THREE.Vector3>();
+  const cableSegs: number[] = [];
   let hero: { bottom: THREE.Vector3; top: THREE.Vector3; rise: number } | null = null;
   for (const lift of data.lifts) {
     const gondola = lift.type === "gondola" || lift.type === "cable_car" || lift.type === "mixed_lift";
@@ -683,21 +696,34 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     }
     if (!hero || Math.abs(yb - ya) > hero.rise)
       hero = { bottom: new THREE.Vector3(bot[0], Math.min(ya, yb), bot[1]), top: new THREE.Vector3(top[0], Math.max(ya, yb), top[1]), rise: Math.abs(yb - ya) };
-    const geo = track(new LineGeometry());
-    geo.setPositions(pts);
-    root.add(new Line2(geo, cableMat));
+    // Batch all lift cables into a single LineSegments2 draw call.
+    for (let k = 0; k + 5 < pts.length; k += 3) {
+      cableSegs.push(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], pts[k + 4], pts[k + 5]);
+    }
     for (const [x, z] of [first, last]) {
       stationSpots.push({ pos: new THREE.Vector3(x, terrain.yAt(x, z), z), yaw, gondola });
       liftForStation.push({ name: lift.name, type: lift.type });
     }
+  }
+  if (cableSegs.length > 0) {
+    const cableGeo = track(new LineSegmentsGeometry());
+    cableGeo.setPositions(cableSegs);
+    const cables = new LineSegments2(cableGeo, cableMat);
+    cables.name = "lift-cables";
+    root.add(cables);
   }
 
   const steel = track(new THREE.MeshLambertMaterial({ color: "#384152", flatShading: true }));
   const red = track(new THREE.MeshLambertMaterial({ color: LIFT_RED, flatShading: true }));
   const stationMat = track(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const yAxis = new THREE.Vector3(0, 1, 0);
-  const place = (mesh: THREE.InstancedMesh, i: number, p: THREE.Vector3, yaw: number, scale = new THREE.Vector3(1, 1, 1)) =>
-    mesh.setMatrixAt(i, new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(yAxis, yaw), scale));
+  const placeMat = new THREE.Matrix4();
+  const placeQuat = new THREE.Quaternion();
+  const defaultScale = new THREE.Vector3(1, 1, 1);
+  const place = (mesh: THREE.InstancedMesh, i: number, p: THREE.Vector3, yaw: number, scale = defaultScale) => {
+    placeQuat.setFromAxisAngle(yAxis, yaw);
+    mesh.setMatrixAt(i, placeMat.compose(p, placeQuat, scale));
+  };
 
   // T-tower: a pole (scaled to reach the cable) plus a crossbar across the line of the lift
   const poleGeo = track(new THREE.CylinderGeometry(1.4, 2.2, 1, 5));
@@ -705,10 +731,15 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const barGeo = track(new THREE.BoxGeometry(12 * PROP_SCALE, 1.4, 1.4));
   const poles = new THREE.InstancedMesh(poleGeo, steel, towers.length);
   const bars = new THREE.InstancedMesh(barGeo, steel, towers.length);
+  const towerPos = new THREE.Vector3();
+  const towerScale = new THREE.Vector3(1, 1, 1);
   towers.forEach((t, i) => {
     const ground = terrain.yAt(t.pos.x, t.pos.z);
-    place(poles, i, new THREE.Vector3(t.pos.x, ground - 1, t.pos.z), t.yaw, new THREE.Vector3(1, t.pos.y - ground + 2, 1));
-    place(bars, i, new THREE.Vector3(t.pos.x, t.pos.y + 1, t.pos.z), t.yaw);
+    towerPos.set(t.pos.x, ground - 1, t.pos.z);
+    towerScale.set(1, t.pos.y - ground + 2, 1);
+    place(poles, i, towerPos, t.yaw, towerScale);
+    towerPos.set(t.pos.x, t.pos.y + 1, t.pos.z);
+    place(bars, i, towerPos, t.yaw);
   });
   poles.castShadow = bars.castShadow = true;
 
@@ -732,7 +763,8 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const stationGeo = track(mergeGeometries(stationParts).scale(S, S, S));
   stationParts.forEach((p) => p.dispose());
   const stations = new THREE.InstancedMesh(stationGeo, stationMat, stationSpots.length);
-  stationSpots.forEach((st, i) => place(stations, i, st.pos, st.yaw, st.gondola ? new THREE.Vector3(1.3, 1.3, 1.3) : new THREE.Vector3(1, 1, 1)));
+  const gondolaStationScale = new THREE.Vector3(1.3, 1.3, 1.3);
+  stationSpots.forEach((st, i) => place(stations, i, st.pos, st.yaw, st.gondola ? gondolaStationScale : defaultScale));
   stations.castShadow = true;
   root.add(poles, bars, gondolaMesh, chairMesh, stations);
   disposables.push({ dispose: () => [poles, bars, gondolaMesh, chairMesh, stations].forEach((x) => x.dispose()) });

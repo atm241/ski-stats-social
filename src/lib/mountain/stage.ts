@@ -102,9 +102,11 @@ export const MOODS: Record<MountainMood, MoodConfig> = {
 export const MOOD_LIST: MountainMood[] = ["bluebird", "alpenglow", "golden", "storm"];
 
 export interface StageOptions {
-  /** Cap DPR at 1.5 and shadow map at 1024×1024 for smooth mobile GPU performance. */
+  /** Cap DPR at 1.25 and shadow map at 1024×1024 for smooth mobile GPU performance. */
   mobile?: boolean;
   mood?: MountainMood;
+  /** Keep a continuous 60 fps loop (true by default for Replay playback/export). Pass false for render-on-demand explorers. */
+  continuous?: boolean;
 }
 
 /** Heuristic for mobile browsers and Expo WKWebView where large shadow maps stall frame rates. */
@@ -123,8 +125,8 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
   const initialMood = opts.mood ?? "bluebird";
   const cfg0 = MOODS[initialMood];
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.5 : 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: opts.mobile ? "default" : "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.25 : 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = opts.mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   // Static shadow bake: mountain terrain, trees, cliffs & lifts don't move, so baking once cuts iOS GPU load 2–4x!
@@ -202,6 +204,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
+  let requestRender: () => void = () => {};
   let currentMood: MountainMood = initialMood;
   const setMood = (mood: MountainMood) => {
     currentMood = mood;
@@ -221,6 +224,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     sun.position.set(...cfg.sunDir).normalize().multiplyScalar(span);
     renderer.toneMappingExposure = cfg.exposure;
     renderer.shadowMap.needsUpdate = true;
+    requestRender();
   };
 
   /** Scrubs real winter sun direction, mountain shadows, and sky palette across local solar hours (e.g. 7..18). Pass null to return to preset mood. */
@@ -245,6 +249,7 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     sun.position.set(...s.sunDir).normalize().multiplyScalar(span);
     renderer.toneMappingExposure = s.exposure;
     renderer.shadowMap.needsUpdate = true;
+    requestRender();
   };
 
   const camera = new THREE.PerspectiveCamera(38, 1, 5, span * 6);
@@ -260,27 +265,35 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     camera.position.set(d.x * span * 1.41, span * 0.75, d.y * span * 1.41);
     controls.target.set(0, (terrain.maxEle - terrain.minEle) * terrain.exaggeration * 0.35, 0);
     controls.update();
+    requestRender();
   };
   homeView();
 
+  interface LabelItem {
+    div: HTMLDivElement;
+    obj: CSS2DObject;
+    estW: number;
+    estH: number;
+  }
   const peakLabels = new THREE.Group();
   const isLandmark = (p: THREE.Vector3) =>
     built.landmarkViews.some((l) => l.kind === "peak" && Math.hypot(l.target.x - p.x, l.target.z - p.z) < 80);
   const rank = (p: (typeof built.peaks)[number]) => (isLandmark(p.position) ? 1e6 : 0) + (p.ele ?? 0);
-  const labelDivs: HTMLDivElement[] = [];
+  const peakItems: LabelItem[] = [];
   for (const p of [...built.peaks].sort((a, b) => rank(b) - rank(a))) {
     const div = document.createElement("div");
     div.className = "rounded-md border border-white/10 bg-[#090b10]/85 px-2 py-0.5 text-[11px] font-medium text-[#e8edf5] whitespace-nowrap transition-opacity duration-200";
-    labelDivs.push(div);
-    div.textContent = p.ele ? `${p.name} · ${Math.round(p.ele * FT).toLocaleString()} ft` : p.name;
+    const text = p.ele ? `${p.name} · ${Math.round(p.ele * FT).toLocaleString()} ft` : p.name;
+    div.textContent = text;
     const obj = new CSS2DObject(div);
     obj.position.copy(p.position).add(new THREE.Vector3(0, 60, 0));
     peakLabels.add(obj);
+    peakItems.push({ div, obj, estW: Math.max(48, text.length * 6.5 + 18), estH: 22 });
   }
   scene.add(peakLabels);
 
   const lineLabels = new THREE.Group();
-  const lineDivs: { div: HTMLDivElement; at: THREE.Vector3; obj: CSS2DObject }[] = [];
+  const lineItems: (LabelItem & { at: THREE.Vector3 })[] = [];
   for (const l of built.lines) {
     const div = document.createElement("div");
     div.className = "rounded border border-white/5 bg-[#090b10]/75 px-1.5 py-px text-[10px] font-medium text-[#e8edf5] whitespace-nowrap transition-opacity duration-200";
@@ -293,18 +306,24 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     obj.position.copy(l.labelAt);
     lineLabels.add(obj);
     obj.visible = false;
-    lineDivs.push({ div, at: l.labelAt, obj });
+    lineItems.push({ div, at: l.labelAt, obj, estW: Math.max(44, (l.name.length + 2) * 6.0 + 14), estH: 18 });
   }
   scene.add(lineLabels);
 
+  let viewW = 1;
+  let viewH = 1;
   const resize = () => {
     const w = el.clientWidth;
     const h = el.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    viewW = w;
+    viewH = h;
     renderer.setSize(w, h);
     labelRenderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     for (const m of built.lineMaterials) m.resolution.set(w, h);
+    requestRender();
   };
   const ro = new ResizeObserver(resize);
   ro.observe(el);
@@ -321,46 +340,89 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     return false;
   };
 
+  const isContinuous = opts.continuous !== false;
+  const proj = new THREE.Vector3();
   let declutterTick = 0;
-  const declutter = () => {
-    if (++declutterTick % 8) return;
-    const candidates: HTMLDivElement[] = [];
-    if (peakLabels.visible) for (const div of labelDivs) if (div.style.display !== "none") candidates.push(div);
+  // Pure-math screen-space label overlap check: zero getBoundingClientRect() DOM reflows inside rAF.
+  const declutter = (force = false) => {
+    const stride = isContinuous ? 8 : 4;
+    if (!force && ++declutterTick % stride) return;
+    const kept: { left: number; right: number; top: number; bottom: number }[] = [];
+    const placeItem = (item: LabelItem) => {
+      if (item.div.style.display === "none") return;
+      proj.copy(item.obj.position).project(camera);
+      let show = false;
+      if (proj.z >= -1 && proj.z <= 1) {
+        const sx = (proj.x * 0.5 + 0.5) * viewW;
+        const sy = (-proj.y * 0.5 + 0.5) * viewH;
+        const left = sx - item.estW * 0.5;
+        const right = sx + item.estW * 0.5;
+        const top = sy - item.estH * 0.5;
+        const bottom = sy + item.estH * 0.5;
+        if (right >= 0 && left <= viewW && bottom >= 0 && top <= viewH) {
+          const hit = kept.some((k) => left < k.right + 4 && right > k.left - 4 && top < k.bottom + 2 && bottom > k.top - 2);
+          if (!hit) {
+            kept.push({ left, right, top, bottom });
+            show = true;
+          }
+        }
+      }
+      const o = show ? "1" : "0";
+      if (item.div.style.opacity !== o) item.div.style.opacity = o;
+    };
+    if (peakLabels.visible) for (const item of peakItems) placeItem(item);
     if (lineLabels.visible)
-      for (const l of lineDivs) {
+      for (const l of lineItems) {
         const show = camera.position.distanceTo(l.at) < LINE_LABEL_DIST && !hidden(l.at);
         if (l.obj.visible !== show) l.obj.visible = show;
-        if (show && l.div.style.display !== "none") candidates.push(l.div);
+        if (show) placeItem(l);
       }
-    const rects = candidates.map((d) => d.getBoundingClientRect());
-    const kept: DOMRect[] = [];
-    const shown = rects.map((r) => {
-      const hit = kept.some((k) => r.left < k.right + 4 && r.right > k.left - 4 && r.top < k.bottom + 2 && r.bottom > k.top - 2);
-      if (!hit) kept.push(r);
-      return !hit;
-    });
-    candidates.forEach((d, k) => {
-      const o = shown[k] ? "1" : "0";
-      if (d.style.opacity !== o) d.style.opacity = o;
-    });
   };
 
   const frameCallbacks: ((dt: number) => void)[] = [];
   const afterRenderCallbacks: (() => void)[] = [];
+  const prevCamPos = new THREE.Vector3();
+  const prevTarget = new THREE.Vector3();
   let frame = 0;
+  let dirty = true;
+  let disposed = false;
   let last = performance.now();
+
   const loop = (now: number) => {
-    frame = requestAnimationFrame(loop);
+    frame = 0;
+    if (disposed || document.hidden) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    // Clear before frameCallbacks so an active animation calling requestRender() schedules the next frame.
+    dirty = false;
     for (const cb of frameCallbacks) cb(dt);
+    prevCamPos.copy(camera.position);
+    prevTarget.copy(controls.target);
     controls.update();
+    const cameraMoved = prevCamPos.distanceToSquared(camera.position) > 1e-6 || prevTarget.distanceToSquared(controls.target) > 1e-6;
     renderer.render(scene, camera);
     for (const cb of afterRenderCallbacks) cb();
     labelRenderer.render(scene, camera);
-    declutter();
+    const keepGoing = isContinuous || controls.autoRotate || cameraMoved || dirty;
+    declutter(!keepGoing);
+    if (keepGoing) frame = requestAnimationFrame(loop);
   };
-  frame = requestAnimationFrame(loop);
+
+  requestRender = () => {
+    if (disposed) return;
+    dirty = true;
+    if (!frame && !document.hidden) {
+      last = performance.now();
+      frame = requestAnimationFrame(loop);
+    }
+  };
+
+  const onVis = () => {
+    if (!document.hidden && (isContinuous || controls.autoRotate || dirty)) requestRender();
+  };
+  controls.addEventListener("change", requestRender);
+  document.addEventListener("visibilitychange", onVis);
+  requestRender();
 
   return {
     span,
@@ -373,10 +435,15 @@ export function createStage(el: HTMLElement, built: MountainScene, opts: StageOp
     homeView,
     setMood,
     setSunHour,
+    requestRender,
     onFrame: (cb: (dt: number) => void) => frameCallbacks.push(cb),
     afterRender: (cb: () => void) => afterRenderCallbacks.push(cb),
     dispose: () => {
+      disposed = true;
       cancelAnimationFrame(frame);
+      frame = 0;
+      controls.removeEventListener("change", requestRender);
+      document.removeEventListener("visibilitychange", onVis);
       ro.disconnect();
       controls.dispose();
       skyGeo.dispose();

@@ -108,3 +108,32 @@ describe("lidar cliffs and terrain parks", () => {
     expect(v.position.y).toBeGreaterThan(v.target.y);
   });
 });
+
+describe("mobile optimization and lift cable batching", () => {
+  it("batches multiple lifts into a single lift-cables draw call", () => {
+    const multiLift: MountainData = {
+      ...data,
+      lifts: [
+        { id: 1, name: "Lift A", type: "chair_lift", coords: [[-110.998, 40.001], [-110.998, 40.007]] },
+        { id: 2, name: "Lift B", type: "gondola", coords: [[-110.994, 40.001], [-110.994, 40.008]] },
+        { id: 3, name: "Lift C", type: "chair_lift", coords: [[-110.99, 40.002], [-110.99, 40.007]] },
+      ],
+    };
+    const scene = buildMountainScene(multiLift);
+    const cableMeshes = scene.root.children.filter((o) => o.name === "lift-cables");
+    expect(cableMeshes).toHaveLength(1);
+  });
+
+  it("uses lower tree budget and disables tree shadow casting on mobile", () => {
+    const desktop = buildMountainScene(data, { mobile: false });
+    const mobile = buildMountainScene(data, { mobile: true });
+    const desktopCount =
+      positions(desktop.root, "pine").length + positions(desktop.root, "aspen").length + positions(desktop.root, "scrub").length;
+    const mobileCount =
+      positions(mobile.root, "pine").length + positions(mobile.root, "aspen").length + positions(mobile.root, "scrub").length;
+    expect(mobileCount).toBeLessThan(desktopCount);
+    const mobileTrees = mobile.root.children.filter((o) => o.name.startsWith("trees:")) as THREE.InstancedMesh[];
+    expect(mobileTrees.length).toBeGreaterThan(0);
+    expect(mobileTrees.every((m) => m.castShadow === false)).toBe(true);
+  });
+});

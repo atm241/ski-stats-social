@@ -154,7 +154,7 @@ export function TourPlanner3D({
       const built = buildMountainScene(data, { mobile, contours: true });
       built.setTerrainLayer("slope");
       setTerrain(built.terrain);
-      const stage = createStage(el, built, { mobile });
+      const stage = createStage(el, built, { mobile, continuous: false });
       const { renderer, camera, controls } = stage;
       controls.autoRotate = false;
 
@@ -179,6 +179,7 @@ export function TourPlanner3D({
           badge.style.boxShadow = on ? "0 0 0 2px #ffffff, 0 0 14px rgba(255,255,255,0.75)" : "0 2px 6px rgba(0,0,0,0.45)";
           badge.style.zIndex = on ? "10" : "";
         });
+        stage.requestRender();
       };
 
       const setRoute = (wps: TourWaypoint[]) => {
@@ -195,7 +196,10 @@ export function TourPlanner3D({
           routeLineGeo = null;
           routeLineMat = null;
         }
-        if (!wps.length) return;
+        if (!wps.length) {
+          stage.requestRender();
+          return;
+        }
 
         wps.forEach(([lon, lat], idx) => {
           const [x, z] = built.terrain.toXZ(lon, lat);
@@ -230,6 +234,7 @@ export function TourPlanner3D({
           routeLine.frustumCulled = false;
           routeGroup.add(routeLine);
         }
+        stage.requestRender();
       };
 
       // Click-to-drop waypoints on snow mesh (ignore orbit drags > 5px)
@@ -257,11 +262,17 @@ export function TourPlanner3D({
       renderer.domElement.addEventListener("pointerup", onPointerUp);
 
       api.current = {
-        setLayer: (l) => built.setTerrainLayer(l),
+        setLayer: (l) => {
+          built.setTerrainLayer(l);
+          stage.requestRender();
+        },
         setSunHour: (h) => stage.setSunHour(h),
         setRoute,
         highlightWaypoint,
-        resetView: () => stage.homeView(),
+        resetView: () => {
+          stage.homeView();
+          stage.requestRender();
+        },
       };
 
       return () => {
