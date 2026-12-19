@@ -1,4 +1,4 @@
-import { gpxFromLocations, type RouteLocation } from "@shared/gpx/fromLocations";
+import { gpxFromLocations, type RouteLocation, usableRouteLocations } from "@shared/gpx/fromLocations";
 import { createImuTrickDetector, type CarveSummary, type MeasuredTrick } from "@shared/imu/tricks";
 
 /**
@@ -28,8 +28,8 @@ export interface LiveMetrics {
 const M_TO_FT = 3.28084;
 const MPS_TO_MPH = 2.23694;
 
-export function createSkiRecorder() {
-  const startedAt = Date.now();
+export function createSkiRecorder(initial?: { startedAt: number; fixes?: readonly RouteLocation[] }) {
+  const startedAt = initial?.startedAt ?? Date.now();
   const fixes: RouteLocation[] = [];
   const detector = createImuTrickDetector(startedAt);
   let verticalM = 0;
@@ -42,33 +42,39 @@ export function createSkiRecorder() {
   let runs = 0;
   const liveTricks: MeasuredTrick[] = [];
 
+  const pushGps = (fix: RouteLocation) => {
+    fixes.push(fix);
+    if (lastEle !== null && fix.altitude < lastEle) {
+      const drop = lastEle - fix.altitude;
+      if (drop > 0.5 && drop < 40) verticalM += drop;
+    }
+    const spd = Math.max(0, fix.speed);
+    const tMs = fix.date.getTime();
+    // Classify from vertical rate + speed: descending fast is a run, climbing is a lift, and a
+    // fresh descent bumps the run count. Hysteresis-free but smoothed by the ~1 Hz fix rate.
+    if (lastEle !== null && lastT !== null && tMs > lastT) {
+      const vRate = (fix.altitude - lastEle) / ((tMs - lastT) / 1000);
+      if (vRate < -0.3 && spd > 1.5) {
+        if (state !== "run") runs++;
+        state = "run";
+      } else if (vRate > 0.2) {
+        state = "lift";
+      }
+    }
+    lastEle = fix.altitude;
+    lastT = tMs;
+    lastSpeedMps = spd;
+    if (spd > topSpeedMps && spd < 65) topSpeedMps = spd;
+    lastCoord = { lat: fix.latitude, lon: fix.longitude, eleM: fix.altitude, speedMps: spd };
+  };
+
+  if (initial?.fixes?.length) {
+    for (const fix of initial.fixes) pushGps(fix);
+  }
+
   return {
     startedAt,
-    pushGps(fix: RouteLocation) {
-      fixes.push(fix);
-      if (lastEle !== null && fix.altitude < lastEle) {
-        const drop = lastEle - fix.altitude;
-        if (drop > 0.5 && drop < 40) verticalM += drop;
-      }
-      const spd = Math.max(0, fix.speed);
-      const tMs = fix.date.getTime();
-      // Classify from vertical rate + speed: descending fast is a run, climbing is a lift, and a
-      // fresh descent bumps the run count. Hysteresis-free but smoothed by the ~1 Hz fix rate.
-      if (lastEle !== null && lastT !== null && tMs > lastT) {
-        const vRate = (fix.altitude - lastEle) / ((tMs - lastT) / 1000);
-        if (vRate < -0.3 && spd > 1.5) {
-          if (state !== "run") runs++;
-          state = "run";
-        } else if (vRate > 0.2) {
-          state = "lift";
-        }
-      }
-      lastEle = fix.altitude;
-      lastT = tMs;
-      lastSpeedMps = spd;
-      if (spd > topSpeedMps && spd < 65) topSpeedMps = spd;
-      lastCoord = { lat: fix.latitude, lon: fix.longitude, eleM: fix.altitude, speedMps: spd };
-    },
+    pushGps,
     pushImu(ax: number, ay: number, az: number, gx: number, gy: number, gz: number, tMs = Date.now()): MeasuredTrick | null {
       if (!lastCoord) return null;
       const trick = detector.push({
@@ -132,7 +138,7 @@ export function createSkiRecorder() {
     finalize(name = `Gapr-${new Date(startedAt).toISOString().slice(0, 10)}.gpx`) {
       const tricks = detector.flush();
       const gpx = gpxFromLocations(name, fixes);
-      return { fileName: name, gpx, tricks, count: fixes.length };
+      return { fileName: name, gpx, tricks, count: usableRouteLocations(fixes).length };
     },
   };
 }

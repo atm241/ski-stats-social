@@ -1,10 +1,19 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { getActiveSession, startSkiTracking, stopSkiTracking, subscribeMetrics, type TrackingMode } from "@/lib/backgroundLocation";
+import {
+  ensureActiveSession,
+  flushSessionCheckpoint,
+  getActiveSession,
+  setSkiTrackingPaused,
+  startSkiTracking,
+  stopSkiTracking,
+  subscribeMetrics,
+  type TrackingMode,
+} from "@/lib/backgroundLocation";
 import { type LiveMetrics, type LiveState } from "@/lib/recorder";
 import { useTheme, type ThemeColors } from "@/lib/theme";
 import { enqueue, flushQueue, listPending } from "@/lib/uploadQueue";
@@ -61,8 +70,9 @@ export default function RecordTab() {
   const router = useRouter();
   const { token } = useAuth();
   const [recording, setRecording] = useState(() => getActiveSession() !== null);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(() => getActiveSession()?.paused ?? false);
   const [trackingMode, setTrackingMode] = useState<TrackingMode | null>(() => getActiveSession()?.mode ?? null);
+  const [hasAlways, setHasAlways] = useState(() => getActiveSession()?.hasAlwaysPermission ?? true);
   const [uploading, setUploading] = useState(false);
   const [metrics, setMetrics] = useState<LiveMetrics>(() => getActiveSession()?.recorder.metrics() ?? EMPTY);
   const [distanceMi, setDistanceMi] = useState(() => {
@@ -102,12 +112,30 @@ export default function RecordTab() {
 
   // Retry automatically whenever the tab opens and whenever the app comes back to the foreground —
   // the moments cell service is most likely to have returned after a day of dropouts.
+  // Also flush the active recording checkpoint when leaving the foreground and restore it if iOS restarted the app.
   useEffect(() => {
+    const syncSession = () => {
+      void ensureActiveSession().then((sess) => {
+        if (!sess) return;
+        setRecording(true);
+        setTrackingMode(sess.mode);
+        setPaused(sess.paused);
+        pausedRef.current = sess.paused;
+        setHasAlways(sess.hasAlwaysPermission);
+        setMetrics(sess.recorder.metrics());
+        setDistanceMi(computeDistanceMi(sess.recorder.getFixes()));
+      });
+    };
+
     refreshPending();
+    syncSession();
     if (token) void retry();
     const sub = AppState.addEventListener("change", (st) => {
-      if (st === "active") {
+      if (st === "background" || st === "inactive") {
+        flushSessionCheckpoint();
+      } else if (st === "active") {
         refreshPending();
+        syncSession();
         if (token) void retry();
       }
     });
@@ -147,19 +175,25 @@ export default function RecordTab() {
     setError(null);
     setMessage(null);
     setPaused(false);
+    pausedRef.current = false;
     try {
-      const { recorder, mode } = await startSkiTracking((m) => {
+      const { recorder, mode, hasAlwaysPermission, bgError } = await startSkiTracking((m) => {
         if (!pausedRef.current) {
           setMetrics(m);
           setDistanceMi(computeDistanceMi(recorder.getFixes()));
         }
       });
       setTrackingMode(mode);
+      setHasAlways(hasAlwaysPermission);
       setMetrics(recorder.metrics());
       setDistanceMi(computeDistanceMi(recorder.getFixes()));
       setRecording(true);
-      if (mode === "foreground") {
-        setMessage("GPS active (foreground only). For locked-screen recording, set Location to 'Always' in iPhone Settings → Gapr.");
+      if (mode === "background" && !hasAlwaysPermission) {
+        setMessage("Pocket GPS active (blue status pill). For extra protection if iOS restarts Gapr mid-day, set Location to 'Always' in iPhone Settings.");
+      } else if (mode === "foreground") {
+        setMessage(
+          `GPS active (foreground only).${bgError ? ` Background start error: ${bgError}.` : ""} For locked-screen recording, set Location to 'Always' in iPhone Settings → Gapr.`,
+        );
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start GPS tracking.");
@@ -170,6 +204,7 @@ export default function RecordTab() {
     setPaused((wasPaused) => {
       const next = !wasPaused;
       pausedRef.current = next;
+      setSkiTrackingPaused(next);
       if (!next) {
         const active = getActiveSession();
         if (active) {
@@ -184,7 +219,9 @@ export default function RecordTab() {
   async function stopAndUpload() {
     setRecording(false);
     setPaused(false);
+    pausedRef.current = false;
     setTrackingMode(null);
+    setHasAlways(true);
     const out = await stopSkiTracking();
     if (!out) return;
     if (out.count < 2) {
@@ -355,6 +392,12 @@ export default function RecordTab() {
       </View>
 
       {message && <Text style={s.msg}>{message}</Text>}
+      {recording && (!hasAlways || trackingMode === "foreground") && (
+        <Pressable onPress={() => void Linking.openSettings()} style={s.settingsBtn}>
+          <Ionicons name="settings-outline" size={16} color={C.accent} />
+          <Text style={s.settingsBtnText}>Open iPhone Settings</Text>
+        </Pressable>
+      )}
       {error && <Text style={s.err}>{error}</Text>}
 
       {/* Measured IMU Tricks Feed */}
@@ -436,6 +479,8 @@ const makeStyles = (C: ThemeColors) => StyleSheet.create({
   btnFinishText: { color: C.bg, fontSize: 18, fontWeight: "800" },
   btnTestJump: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderColor: C.line, borderWidth: 1, borderRadius: 12, paddingVertical: 11, backgroundColor: C.raised },
   btnTestJumpText: { color: C.inkSoft, fontSize: 13, fontWeight: "600" },
+  settingsBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderColor: `${C.accent}66`, borderWidth: 1, borderRadius: 12, paddingVertical: 11, backgroundColor: `${C.accent}14` },
+  settingsBtnText: { color: C.accent, fontSize: 13, fontWeight: "700" },
   label: { color: C.inkFaint, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
   sub: { color: C.inkSoft, fontSize: 13 },
   input: { backgroundColor: C.raised, borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: C.ink, fontSize: 15 },

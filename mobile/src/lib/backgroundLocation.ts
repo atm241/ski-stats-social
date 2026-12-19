@@ -13,20 +13,50 @@ export type TrackingMode = "background" | "foreground" | "web";
 interface ActiveSession {
   recorder: SkiRecorder;
   mode: TrackingMode;
+  paused: boolean;
+  hasAlwaysPermission: boolean;
   fgSub: Location.LocationSubscription | null;
   webWatchId: number | null;
   listeners: Set<(m: LiveMetrics) => void>;
 }
 
+interface SessionCheckpoint {
+  startedAt: number;
+  paused: boolean;
+  mode: TrackingMode;
+  pts: [number, number, number, number, number, number, number, number][];
+}
+
+export interface SessionSnapshot {
+  recorder: SkiRecorder;
+  mode: TrackingMode;
+  paused: boolean;
+  hasAlwaysPermission: boolean;
+}
+
+const BG_LOCATION_OPTIONS: Location.LocationTaskOptions = {
+  accuracy: Location.Accuracy.BestForNavigation,
+  timeInterval: 1000,
+  distanceInterval: 5,
+  deferredUpdatesInterval: 0,
+  deferredUpdatesDistance: 0,
+  showsBackgroundLocationIndicator: true,
+  pausesUpdatesAutomatically: false,
+  activityType: Location.ActivityType.Fitness,
+};
+
 let active: ActiveSession | null = null;
 const CHECKPOINT_FILE = () => new File(Paths.document, "active-ski-session.json");
 let lastCheckpointAt = 0;
 
-function saveCheckpoint(fixes: RouteLocation[], startedAt: number) {
-  if (Platform.OS === "web" || fixes.length < 2) return;
+function saveCheckpoint(session: ActiveSession) {
+  if (Platform.OS === "web") return;
   try {
-    const payload = {
-      startedAt,
+    const fixes = session.recorder.getFixes();
+    const payload: SessionCheckpoint = {
+      startedAt: session.recorder.startedAt,
+      paused: session.paused,
+      mode: session.mode,
       pts: fixes.map((f) => [
         f.date.getTime(),
         f.latitude,
@@ -38,11 +68,15 @@ function saveCheckpoint(fixes: RouteLocation[], startedAt: number) {
         f.verticalAccuracy,
       ]),
     };
-    CHECKPOINT_FILE().write(JSON.stringify(payload));
+    CHECKPOINT_FILE().writeSync(JSON.stringify(payload));
     lastCheckpointAt = Date.now();
   } catch {
     // non-fatal; recording continues in memory
   }
+}
+
+export function flushSessionCheckpoint() {
+  if (active) saveCheckpoint(active);
 }
 
 export function clearSessionCheckpoint() {
@@ -52,6 +86,43 @@ export function clearSessionCheckpoint() {
     if (f.exists) f.delete();
   } catch {
     // ignore
+  }
+}
+
+function restoreSessionFromDisk(): ActiveSession | null {
+  if (Platform.OS === "web") return null;
+  try {
+    const f = CHECKPOINT_FILE();
+    if (!f.exists) return null;
+    const parsed = JSON.parse(f.textSync()) as Partial<SessionCheckpoint>;
+    if (typeof parsed.startedAt !== "number" || !Array.isArray(parsed.pts)) return null;
+    const fixes: RouteLocation[] = parsed.pts
+      .filter((t): t is [number, number, number, number, number, number, number, number] => Array.isArray(t) && t.length >= 8)
+      .map(([tMs, latitude, longitude, altitude, speed, course, horizontalAccuracy, verticalAccuracy]) => ({
+        latitude,
+        longitude,
+        altitude,
+        speed,
+        course,
+        horizontalAccuracy,
+        verticalAccuracy,
+        date: new Date(tMs),
+      }));
+    const recorder = createSkiRecorder({ startedAt: parsed.startedAt, fixes });
+    const session: ActiveSession = {
+      recorder,
+      mode: parsed.mode ?? "background",
+      paused: Boolean(parsed.paused),
+      hasAlwaysPermission: false,
+      fgSub: null,
+      webWatchId: null,
+      listeners: new Set(),
+    };
+    active = session;
+    lastCheckpointAt = Date.now();
+    return session;
+  } catch {
+    return null;
   }
 }
 
@@ -70,7 +141,7 @@ function toRouteLocation(loc: Location.LocationObject): RouteLocation {
 }
 
 function ingestLocations(locs: Location.LocationObject[]) {
-  if (!active || locs.length === 0) return;
+  if (!active || active.paused || locs.length === 0) return;
   for (const loc of locs) {
     // Drop wild low-accuracy cell-tower fixes (> 50 m)
     if (typeof loc.coords.accuracy === "number" && loc.coords.accuracy > 50) continue;
@@ -78,10 +149,18 @@ function ingestLocations(locs: Location.LocationObject[]) {
   }
   const m = active.recorder.metrics();
   for (const cb of active.listeners) cb(m);
-  if (Date.now() - lastCheckpointAt > 30_000) {
-    // Checkpoint every ~30s so a battery drain or OS kill can recover the track
-    saveCheckpoint(active.recorder.getFixes(), active.recorder.startedAt);
+  if (Date.now() - lastCheckpointAt > 10_000) {
+    // Checkpoint synchronously every ~10s so an OS kill can recover the track cleanly
+    saveCheckpoint(active);
   }
+}
+
+export async function startNativeBackgroundUpdates(restart = false): Promise<void> {
+  if (restart) {
+    const already = await Location.hasStartedLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
+    if (already) await Location.stopLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
+  }
+  await Location.startLocationUpdatesAsync(GAPR_BG_LOCATION_TASK, BG_LOCATION_OPTIONS);
 }
 
 // Register top-level background task so iOS wakes JS when locked in a ski jacket pocket.
@@ -89,12 +168,62 @@ if (Platform.OS !== "web" && !TaskManager.isTaskDefined(GAPR_BG_LOCATION_TASK)) 
   TaskManager.defineTask(GAPR_BG_LOCATION_TASK, async ({ data, error }) => {
     if (error || !data) return;
     const { locations } = data as { locations?: Location.LocationObject[] };
-    if (locations?.length) ingestLocations(locations);
+    if (!locations?.length) return;
+    // Recover session state if iOS terminated the backgrounded JS runtime and CoreLocation woke us back up.
+    if (!active) restoreSessionFromDisk();
+    if (!active) return;
+    ingestLocations(locations);
   });
 }
 
-export function getActiveSession(): { recorder: SkiRecorder; mode: TrackingMode } | null {
-  return active ? { recorder: active.recorder, mode: active.mode } : null;
+function toSnapshot(session: ActiveSession): SessionSnapshot {
+  return {
+    recorder: session.recorder,
+    mode: session.mode,
+    paused: session.paused,
+    hasAlwaysPermission: session.hasAlwaysPermission,
+  };
+}
+
+export function getActiveSession(): SessionSnapshot | null {
+  return active ? toSnapshot(active) : null;
+}
+
+export async function ensureActiveSession(): Promise<SessionSnapshot | null> {
+  if (active) {
+    if (Platform.OS !== "web") {
+      const bg = await Location.getBackgroundPermissionsAsync().catch(() => null);
+      if (bg) active.hasAlwaysPermission = bg.status === "granted";
+    }
+    return toSnapshot(active);
+  }
+  if (Platform.OS === "web") return null;
+
+  const restored = restoreSessionFromDisk();
+  if (!restored) return null;
+
+  try {
+    const fg = await Location.getForegroundPermissionsAsync();
+    const bg = await Location.getBackgroundPermissionsAsync().catch(() => null);
+    if (bg) restored.hasAlwaysPermission = bg.status === "granted";
+    const started = await Location.hasStartedLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
+    if (!started && fg.status === "granted") {
+      await startNativeBackgroundUpdates(false);
+      restored.mode = "background";
+      saveCheckpoint(restored);
+    }
+  } catch {
+    // Keep restored fixes in memory so the user can still finish and upload them
+  }
+  return toSnapshot(restored);
+}
+
+export function setSkiTrackingPaused(paused: boolean) {
+  if (!active) return;
+  active.paused = paused;
+  saveCheckpoint(active);
+  const m = active.recorder.metrics();
+  for (const cb of active.listeners) cb(m);
 }
 
 export function subscribeMetrics(cb: (m: LiveMetrics) => void): () => void {
@@ -108,10 +237,12 @@ export function subscribeMetrics(cb: (m: LiveMetrics) => void): () => void {
 export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Promise<{
   recorder: SkiRecorder;
   mode: TrackingMode;
+  hasAlwaysPermission: boolean;
+  bgError?: string;
 }> {
   if (active) {
     active.listeners.add(onMetrics);
-    return { recorder: active.recorder, mode: active.mode };
+    return { recorder: active.recorder, mode: active.mode, hasAlwaysPermission: active.hasAlwaysPermission };
   }
 
   const recorder = createSkiRecorder();
@@ -121,6 +252,7 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
     if (!geo) throw new Error("GPS is not supported in this browser.");
     const webWatchId = geo.watchPosition(
       (pos) => {
+        if (!active || active.paused) return;
         recorder.pushGps({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
@@ -132,50 +264,55 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
           date: new Date(pos.timestamp),
         });
         const m = recorder.metrics();
-        for (const cb of active?.listeners ?? []) cb(m);
+        for (const cb of active.listeners) cb(m);
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 10_000 },
     );
-    active = { recorder, mode: "web", fgSub: null, webWatchId, listeners: new Set([onMetrics]) };
-    return { recorder, mode: "web" };
+    active = { recorder, mode: "web", paused: false, hasAlwaysPermission: true, fgSub: null, webWatchId, listeners: new Set([onMetrics]) };
+    return { recorder, mode: "web", hasAlwaysPermission: true };
   }
 
-  const fg = await Location.requestForegroundPermissionsAsync();
+  let fg = await Location.getForegroundPermissionsAsync();
+  if (fg.status !== "granted") {
+    fg = await Location.requestForegroundPermissionsAsync();
+  }
   if (fg.status !== "granted") {
     throw new Error("Location permission denied. Enable Location for Gapr in iPhone Settings.");
   }
 
-  // Ask for "Always" so GPS continues while locked in your jacket pocket.
-  const bg = await Location.requestBackgroundPermissionsAsync();
+  // Ask for "Always" if undetermined, but never gate background tracking on it — iOS supports
+  // locked-screen GPS with "While Using" + showsBackgroundLocationIndicator (blue status pill).
+  let hasAlwaysPermission = false;
+  try {
+    let bg = await Location.getBackgroundPermissionsAsync();
+    if (bg.status === "undetermined") {
+      bg = await Location.requestBackgroundPermissionsAsync();
+    }
+    hasAlwaysPermission = bg.status === "granted";
+  } catch {
+    // non-fatal; continue with background location task below
+  }
+
   let mode: TrackingMode = "foreground";
   let fgSub: Location.LocationSubscription | null = null;
+  let bgError: string | undefined;
 
-  active = { recorder, mode, fgSub: null, webWatchId: null, listeners: new Set([onMetrics]) };
-  lastCheckpointAt = Date.now();
+  active = { recorder, mode, paused: false, hasAlwaysPermission, fgSub: null, webWatchId: null, listeners: new Set([onMetrics]) };
+  saveCheckpoint(active);
 
   // Grab an immediate initial fix so the HUD shows live coordinates right away.
   void Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.BestForNavigation })
     .then((loc) => ingestLocations([loc]))
     .catch(() => {});
 
-  if (bg.status === "granted") {
-    try {
-      const already = await Location.hasStartedLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
-      if (already) await Location.stopLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
-      await Location.startLocationUpdatesAsync(GAPR_BG_LOCATION_TASK, {
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeInterval: 1000,
-        distanceInterval: 5,
-        showsBackgroundLocationIndicator: true,
-        pausesUpdatesAutomatically: false,
-        activityType: Location.ActivityType.Fitness,
-      });
-      mode = "background";
-      active.mode = "background";
-    } catch {
-      // Fallback to foreground watch below if background start fails
-    }
+  try {
+    await startNativeBackgroundUpdates(true);
+    mode = "background";
+    active.mode = "background";
+    saveCheckpoint(active);
+  } catch (e) {
+    bgError = e instanceof Error ? e.message : String(e);
   }
 
   if (mode === "foreground") {
@@ -190,12 +327,13 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
     active.fgSub = fgSub;
   }
 
-  return { recorder, mode };
+  return { recorder, mode, hasAlwaysPermission, bgError };
 }
 
 export async function stopSkiTracking(): Promise<ReturnType<SkiRecorder["finalize"]> | null> {
   const cur = active;
   active = null;
+  clearSessionCheckpoint();
   if (!cur) return null;
 
   if (cur.webWatchId !== null) {
@@ -212,6 +350,5 @@ export async function stopSkiTracking(): Promise<ReturnType<SkiRecorder["finaliz
       // ignore cleanup error
     }
   }
-  clearSessionCheckpoint();
   return cur.recorder.finalize();
 }
