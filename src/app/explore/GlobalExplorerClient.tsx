@@ -94,7 +94,7 @@ export function GlobalExplorerClient({ signedIn, initialSpot }: { signedIn: bool
           {/* Global 4,900+ Resort Search */}
           <div className="relative space-y-1.5">
             <label className="label flex items-center gap-1.5">
-              <Search size={12} className="text-accent" aria-hidden /> Search 4,900+ global resorts
+              <Search size={12} className="text-ink-soft" aria-hidden /> Search resorts
             </label>
             <input
               value={query}

@@ -40,13 +40,13 @@ export default function YouScreen() {
   );
 }
 
-const THEME_ORDER: GaprThemeName[] = ["obsidian", "alpenglow", "paper"];
+const THEME_ORDER: GaprThemeName[] = ["paper", "obsidian", "alpenglow"];
 
-/** Stitch "Appearance — Color Concept": pick a palette; the whole app re-themes immediately. */
+/** Theme picker: switch palette across mobile screens and embedded 3D views. */
 function AppearanceSection() {
   const { name: active, colors: C, setTheme } = useTheme();
   return (
-    <Section title="Appearance — Color Concept">
+    <Section title="Appearance">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         {THEME_ORDER.map((name) => {
           const meta = THEME_META[name];

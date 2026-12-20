@@ -1,4 +1,4 @@
-import { Mountain, Play, Trophy, Upload } from "lucide-react";
+import { Play, Trophy, Upload } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { acceptInvite } from "@/app/actions";
@@ -36,18 +36,11 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
 
   return (
     <div className="mx-auto max-w-md pt-8 sm:pt-12">
-      <div className="card relative overflow-hidden p-6 sm:p-7">
-        <div className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-accent/15 blur-3xl" aria-hidden />
-        <div className="relative space-y-6">
+      <div className="card p-6 sm:p-7">
+        <div className="space-y-6">
           <div className="flex flex-col items-center text-center">
-            <span className="label inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-accent">
-              <Mountain size={12} aria-hidden />
-              {APP_NAME} · Ski &amp; Ride
-            </span>
-            <div className="mt-4">
-              <Avatar user={inviter} size={72} />
-            </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight">{inviter.displayName} invited you to ski on {APP_NAME}</h1>
+            <Avatar user={inviter} size={72} />
+            <h1 className="mt-4 text-2xl font-bold tracking-tight">{inviter.displayName} invited you to ski on {APP_NAME}</h1>
             <p className="mt-1 text-xs text-ink-faint">@{inviter.username}</p>
           </div>
 

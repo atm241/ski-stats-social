@@ -96,7 +96,6 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const topTrails = [...trailCount.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   const topLifts = [...liftCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
-  const bigVert = day.verticalM >= 6096; // >= 20,000 ft
   const ownerEnt = entitlementsFor(effectiveTier(day.user));
 
   // ~100 [lon, lat] pairs for the share card silhouette, plus the summit point for its marker
@@ -140,11 +139,6 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               >
                 {KIND_LABEL[day.kind] ?? "Resort"}
               </span>
-              {bigVert && (
-                <span className="rounded-md border border-good/40 bg-good/15 px-2.5 py-0.5 text-xs font-semibold tracking-wide text-good uppercase">
-                  Big Vert
-                </span>
-              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-ink-soft">
               <Link href={`/u/${day.user.username}`} className="inline-flex items-center gap-2 font-medium text-ink transition-colors hover:text-accent">
@@ -272,10 +266,10 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         maxPhotos={ownerEnt.maxPhotosPerDay}
       />
 
-      {/* Session Telemetry Bento */}
+      {/* Day summary */}
       <section className="card space-y-3 p-5">
         <div className="flex items-center justify-between gap-2">
-          <span className="label">Session Telemetry</span>
+          <span className="label">Day summary</span>
           <span className="num text-xs text-ink-soft">
             {day.runCount} {day.runCount === 1 ? "descent" : "descents"}
             {day.liftCount > 0 ? ` · ${day.liftCount} ${day.liftCount === 1 ? "lift" : "lifts"}` : ""}

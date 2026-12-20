@@ -1,4 +1,4 @@
-import { Download, Mail, Sparkles, Upload as UploadIcon } from "lucide-react";
+import { Download, Mail, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
 import { MapModePicker } from "@/components/MapModePicker";
@@ -48,28 +48,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-4xl space-y-10">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{welcome ? "Welcome to Gapr" : "Settings"}</h1>
-        {welcome && <p className="mt-1 text-ink-soft">Design your 3D ski/snowboard fit, pick a username, and grab your upload address below.</p>}
+        {welcome && <p className="mt-1 text-ink-soft">Set your display name, theme, and how you want to import days.</p>}
         {welcome && next && (
           <Link href={next} className="btn-primary mt-3">
             {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
           </Link>
         )}
       </div>
-
-      {welcome && (
-        <section id="fit">
-          <SectionTitle
-            right={
-              <Link href="/fit" className="inline-flex items-center gap-1 hover:text-ink">
-                <Sparkles size={12} aria-hidden /> Fullscreen studio →
-              </Link>
-            }
-          >
-            Design your 3D character fit
-          </SectionTitle>
-          <CharacterDesigner initialKit={kit} compact />
-        </section>
-      )}
 
       <section id="appearance" className="space-y-6">
         <ThemePicker />
@@ -158,27 +143,34 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </section>
 
       {!welcome && (
-        <section id="fit">
-          <SectionTitle
-            right={
-              <Link href="/fit" className="inline-flex items-center gap-1 hover:text-ink">
-                <Sparkles size={12} aria-hidden /> Fullscreen studio →
+        <details id="fit" className="card p-5">
+          <summary className="cursor-pointer list-none">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[15px] font-semibold tracking-tight text-ink">3D replay figure</h2>
+                <p className="mt-0.5 text-xs text-ink-soft">Optional skier/boarder outfit shown inside 3D day replays.</p>
+              </div>
+              <span className="text-xs font-medium text-accent">Customize</span>
+            </div>
+          </summary>
+          <div className="mt-4 space-y-3 border-t border-line pt-4">
+            <div className="flex justify-end">
+              <Link href="/fit" className="text-xs font-medium text-ink-soft hover:text-ink">
+                Open fullscreen →
               </Link>
-            }
-          >
-            3D character &amp; ski fit
-          </SectionTitle>
-          <CharacterDesigner initialKit={kit} compact />
-        </section>
+            </div>
+            <CharacterDesigner initialKit={kit} compact />
+          </div>
+        </details>
       )}
 
       <section id="quiver">
-        <SectionTitle right={`${quiver.filter((g) => !g.retired).length} active`}>Digital quiver</SectionTitle>
+        <SectionTitle right={`${quiver.filter((g) => !g.retired).length} active`}>Skis &amp; gear</SectionTitle>
         <QuiverPanel items={quiver} />
       </section>
 
       <section id="export">
-        <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Your data vault</SectionTitle>
+        <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Export your data</SectionTitle>
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
           <div className="max-w-xl">
             <div className="font-medium">Permanent 1-click GPX &amp; JSON export</div>

@@ -10,9 +10,9 @@ const FORMATS: { id: ShareCardFormat; label: string; aspect: string }[] = [
   { id: "sticker", label: "Sticker", aspect: "aspect-square" },
 ];
 const THEMES: { id: ShareCardTheme; label: string; swatch: string }[] = [
-  { id: "obsidian", label: "Obsidian Night", swatch: "linear-gradient(135deg, #090B10, #101A2C 60%, #5CC8FF)" },
-  { id: "alpenglow", label: "Alpenglow Sunset", swatch: "linear-gradient(135deg, #151120, #2A1829 60%, #FF7A59)" },
-  { id: "paper", label: "Swiss Paper", swatch: "linear-gradient(135deg, #F6F5F1, #EAE7DF 55%, #E2482B 56%)" },
+  { id: "paper", label: "Swiss Paper", swatch: "linear-gradient(135deg, #F6F5F1, #EAE7DF 55%, #CF3C1F 56%)" },
+  { id: "obsidian", label: "Alpine Slate", swatch: "linear-gradient(135deg, #111317, #171A20 60%, #4EA8DE)" },
+  { id: "alpenglow", label: "Alpenglow", swatch: "linear-gradient(135deg, #151120, #2A1829 60%, #FF7A59)" },
 ];
 
 const chip = (active: boolean) =>
@@ -27,7 +27,7 @@ export interface ShareCardStudioProps extends ShareCardData {
 export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<ShareCardFormat>("feed");
-  const [theme, setTheme] = useState<ShareCardTheme>("obsidian");
+  const [theme, setTheme] = useState<ShareCardTheme>("paper");
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [card, setCard] = useState<{ key: string; blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
   function openStudio() {
     setError(null);
     const active = document.documentElement.dataset.theme;
-    setTheme(active === "alpenglow" || active === "paper" ? active : "obsidian");
+    setTheme(active === "obsidian" || active === "alpenglow" ? active : "paper");
     setOpen(true);
   }
 
@@ -194,7 +194,7 @@ export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
                     <legend className="label mb-2">Background</legend>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" aria-pressed={photoId === null} onClick={() => setPhotoId(null)} className={`${chip(photoId === null)} inline-flex h-14 items-center gap-1.5`}>
-                        <Mountain size={14} aria-hidden /> Telemetry
+                        <Mountain size={14} aria-hidden /> Topo
                       </button>
                       {photoIds.map((id, i) => (
                         <button
