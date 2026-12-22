@@ -64,11 +64,11 @@ export function AccountMenu({ name, username, children }: { name: string; userna
             <Link href="/settings" onClick={close} className={ITEM}>
               Settings
             </Link>
-            <Link href="/settings#gear" onClick={close} className={ITEM}>
-              My gear
+            <Link href="/settings?section=gear" onClick={close} className={ITEM}>
+              Skis &amp; gear
             </Link>
             <Link href="/fit" onClick={close} className={ITEM}>
-              3D skier outfit
+              3D replay figure
             </Link>
             <Link href="/pricing" onClick={close} className={ITEM}>
               Pricing

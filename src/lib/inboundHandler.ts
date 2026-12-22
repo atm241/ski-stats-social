@@ -41,7 +41,7 @@ export async function handleInboundEmail(email: InboundEmail): Promise<InboundOu
     await sendEmail({
       to: user.email,
       subject: `${APP_NAME}: import results`,
-      text: `${lines.join("\n")}\n\nSee everything at ${appUrl()}/settings`,
+      text: `${lines.join("\n")}\n\nSee everything at ${appUrl()}/settings?section=import`,
     });
   }
   return "processed";

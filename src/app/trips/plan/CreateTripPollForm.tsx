@@ -112,7 +112,7 @@ export function CreateTripPollForm({ mountains }: { mountains: { slug: string; n
           {selected.length < 2 ? "Select at least 2 mountains to create a poll." : `${selected.length} mountains ready for 3D crew voting.`}
         </span>
         <button type="submit" disabled={busy || selected.length < 2} className="btn-primary">
-          <Compass size={14} aria-hidden /> {busy ? "Creating poll…" : "Create Crew Trip Poll"}
+          <Compass size={14} aria-hidden /> {busy ? "Creating poll…" : "Create poll"}
         </button>
       </div>
     </form>

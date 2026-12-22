@@ -8,13 +8,11 @@ import { DayCard } from "@/components/DayCard";
 import { LiftWaitPanel } from "@/components/LiftWaitPanel";
 import { MountainIntelPanel } from "@/components/MountainIntelPanel";
 import { MountainViewer, type MountainPin } from "@/components/MountainViewer";
-import { NextRunPanel } from "@/components/NextRunPanel";
 import { Difficulty, SectionTitle } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { totals } from "@/lib/days";
 import { feet } from "@/lib/format";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
-import { buildNextRunCandidates } from "@/lib/nextRun";
 import { mountainLineCards, mountainPulses } from "@/lib/pulses";
 import { PULSE_TAG_META } from "@/lib/pulsesShared";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
@@ -110,7 +108,6 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   const friendsProgress = progress.filter((p) => p.user.id !== me?.id).sort((a, b) => b.c.skied - a.c.skied);
   const catalog = runCatalog(data);
   const zoneOptions = [...new Set([...data.peaks.map((p) => p.name), ...catalog.keys()])];
-  const nextRunCandidates = buildNextRunCandidates(data, liftWaits, new Set(myProgress?.skiedNames ?? []));
   const pins: MountainPin[] = [
     ...pulses.map((p) => ({
       id: `p-${p.id}`,
@@ -144,37 +141,34 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <span className="label text-accent">Mountain Hub{resorts.length > 1 ? ` · ${resorts.join(" + ")}` : ""}</span>
+        <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{data.name}</h1>
-          <div className="num flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            <span className="chip">{catalog.size} named runs</span>
-            <span className="chip">{data.lifts.filter((l) => l.name).length} lifts</span>
-            <span className="chip text-vert">~{vert.toLocaleString()} ft relief</span>
-          </div>
+          <p className="num text-xs text-ink-soft">
+            {catalog.size} runs · {data.lifts.filter((l) => l.name).length} lifts · {vert.toLocaleString()} ft vertical
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/mountains/${slug}/planner`} className="btn-ghost text-sm">
-            <Compass size={14} className="text-accent" aria-hidden /> 3D Tour Planner
+            <Compass size={14} className="text-accent" aria-hidden /> Tour planner
           </Link>
-          <Link href={`/mountains/${slug}/radar`} className="btn-ghost text-sm">
-            <Radio size={14} className="text-good" aria-hidden /> Crew Radar
-          </Link>
+          {me && (
+            <Link href={`/mountains/${slug}/radar`} className="btn-ghost text-sm">
+              <Radio size={14} className="text-good" aria-hidden /> Crew radar
+            </Link>
+          )}
         </div>
       </header>
       <div className="space-y-2">
         <MountainViewer slug={slug} skiedRuns={myProgress?.skiedNames} liftWaits={liftWaits} pins={pins} canDropPin={!!me} />
-        <p className="text-xs text-ink-faint">{data.attribution} Terrain height exaggerated 1.25× for the low-poly look.</p>
+        <p className="text-xs text-ink-faint">{data.attribution}</p>
       </div>
 
       <MountainIntelPanel slug={slug} canPost={!!me} zoneOptions={zoneOptions} weather={weather} avalanche={avalanche} pulses={pulses} lineCards={lineCards} storyPins={storyPins} />
 
-      <NextRunPanel slug={slug} candidates={nextRunCandidates} hasSkied={!!myProgress?.skiedNames.length} />
-
       <LiftWaitPanel lifts={liftWaits} />
 
       {myProgress && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section>
             <SectionTitle right="all seasons">Your runs here</SectionTitle>
             <CompletionCard c={myProgress} />
@@ -207,7 +201,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
       )}
 
       {season && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section>
             <SectionTitle right={seasonLabel(season)}>Top skiers here</SectionTitle>
             <ol className="card space-y-2 p-4">

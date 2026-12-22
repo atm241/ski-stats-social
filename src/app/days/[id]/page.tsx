@@ -1,4 +1,4 @@
-import { ArrowLeft, Gauge, Mountain, Play, Route, Timer, TrendingUp, Armchair, Hash, Lock, Wrench } from "lucide-react";
+import { ArrowLeft, Play, Armchair, Lock, Wrench } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteCommentAction, deleteDay, setDayVisibilityAction } from "@/app/actions";
@@ -96,7 +96,6 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const topTrails = [...trailCount.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   const topLifts = [...liftCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
-  const bigVert = day.verticalM >= 6096; // >= 20,000 ft
   const ownerEnt = entitlementsFor(effectiveTier(day.user));
 
   // ~100 [lon, lat] pairs for the share card silhouette, plus the summit point for its marker
@@ -140,11 +139,6 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               >
                 {KIND_LABEL[day.kind] ?? "Resort"}
               </span>
-              {bigVert && (
-                <span className="rounded-md border border-good/40 bg-good/15 px-2.5 py-0.5 text-xs font-semibold tracking-wide text-good uppercase">
-                  Big Vert
-                </span>
-              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-ink-soft">
               <Link href={`/u/${day.user.username}`} className="inline-flex items-center gap-2 font-medium text-ink transition-colors hover:text-accent">
@@ -179,8 +173,8 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
 
           <div className="flex flex-wrap items-end justify-between gap-4 sm:flex-col sm:items-end">
             <div className="flex flex-col sm:items-end">
-              <span className="label">Day Vertical</span>
-              <span className="num text-4xl font-extrabold tracking-tight text-vert sm:text-5xl">
+              <span className="label">Vertical</span>
+              <span className="num text-4xl font-bold tracking-tight text-ink sm:text-5xl">
                 +{feet(day.verticalM)}
                 <span className="ml-1.5 font-sans text-base font-medium text-ink-soft">ft</span>
               </span>
@@ -272,87 +266,19 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         maxPhotos={ownerEnt.maxPhotosPerDay}
       />
 
-      {/* Session Telemetry Bento */}
-      <section className="card space-y-3 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="label">Session Telemetry</span>
-          <span className="num text-xs text-ink-soft">
-            {day.runCount} {day.runCount === 1 ? "descent" : "descents"}
-            {day.liftCount > 0 ? ` · ${day.liftCount} ${day.liftCount === 1 ? "lift" : "lifts"}` : ""}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="card-raised flex flex-col gap-1 p-3.5">
-            <span className="label flex items-center gap-1.5">
-              <Gauge size={13} className="text-speed" aria-hidden /> Max Speed
-            </span>
-            <span className="num text-2xl font-bold text-speed">
-              {mph(day.maxSpeedMps)}
-              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mph</span>
-            </span>
-          </div>
-          <div className="card-raised flex flex-col gap-1 p-3.5">
-            <span className="label flex items-center gap-1.5">
-              <Route size={13} className="text-ink-soft" aria-hidden /> Distance
-            </span>
-            <span className="num text-2xl font-bold text-ink">
-              {miles(day.distanceM)}
-              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mi</span>
-            </span>
-          </div>
-          <div className="card-raised flex flex-col gap-1 p-3.5">
-            <span className="label flex items-center gap-1.5">
-              <Timer size={13} className="text-vert" aria-hidden /> Ski Time
-            </span>
-            <span className="num text-2xl font-bold text-vert">{duration(day.skiTimeS * 1000)}</span>
-          </div>
-          <div className="card-raised flex flex-col gap-1 p-3.5">
-            <span className="label flex items-center gap-1.5">
-              <Armchair size={13} className="text-lift" aria-hidden /> Lift Time
-            </span>
-            <span className="num text-2xl font-bold text-lift">{duration(day.liftTimeS * 1000)}</span>
-          </div>
-        </div>
-
-        <div className={`grid gap-3 ${day.uphillM > 0 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"}`}>
-          <div className="card-raised flex items-center justify-between gap-2 px-3.5 py-2.5">
-            <span className="label flex items-center gap-1.5">
-              <Hash size={12} className="text-ink-soft" aria-hidden /> Runs
-            </span>
-            <span className="num text-base font-semibold text-ink">{day.runCount}</span>
-          </div>
-          {day.uphillM > 0 ? (
-            <div className="card-raised flex items-center justify-between gap-2 border-uphill/30 px-3.5 py-2.5">
-              <span className="label flex items-center gap-1.5 text-uphill">
-                <TrendingUp size={12} className="text-uphill" aria-hidden /> Uphill
-              </span>
-              <span className="num text-base font-semibold text-uphill">
-                +{feet(day.uphillM)} <span className="font-sans text-[11px] font-normal text-ink-soft">ft</span>
-              </span>
-            </div>
-          ) : (
-            <div className="card-raised flex items-center justify-between gap-2 px-3.5 py-2.5">
-              <span className="label flex items-center gap-1.5">
-                <Armchair size={12} className="text-lift" aria-hidden /> Lifts
-              </span>
-              <span className="num text-base font-semibold text-lift">{day.liftCount}</span>
-            </div>
-          )}
-          <div className="card-raised col-span-2 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:col-span-1">
-            <span className="label flex items-center gap-1.5">
-              <Mountain size={12} className="text-accent" aria-hidden /> Peak
-            </span>
-            <span className="num text-base font-semibold text-ink">
-              {feet(day.peakEleM)} <span className="font-sans text-[11px] font-normal text-ink-soft">ft</span>
-            </span>
-          </div>
-        </div>
+      <section className="card grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 lg:grid-cols-7">
+        <Stat label="Runs" value={String(day.runCount)} />
+        <Stat label="Top speed" value={mph(day.maxSpeedMps)} unit="mph" />
+        <Stat label="Distance" value={miles(day.distanceM)} unit="mi" />
+        <Stat label="Skiing" value={duration(day.skiTimeS * 1000)} />
+        <Stat label="On lifts" value={duration(day.liftTimeS * 1000)} />
+        {day.uphillM > 0 ? <Stat label="Uphill" value={feet(day.uphillM)} unit="ft" /> : <Stat label="Lifts" value={String(day.liftCount)} />}
+        <Stat label="Highest point" value={feet(day.peakEleM)} unit="ft" />
       </section>
 
       <DayExplorer track={track} segments={segments} labels={labels} timeZone={day.timezone} runs={runSocial} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="card p-5">
           <SectionTitle>Where the day went</SectionTitle>
           <DayBreakdown day={day} />

@@ -784,11 +784,11 @@ export function TourPlanner3D({
         />
       )}
 
-      {/* Live Offline Route Telemetry & Elevation/Slope Profile */}
+      {/* Route Elevation & Slope Profile */}
       <section className="card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <SectionTitle right={analysis ? `${waypoints.length} waypoints · computed 100% client-side` : "Click 2+ points on the 3D snow"}>
-            Live Tour Telemetry &amp; Slope Profile
+          <SectionTitle right={analysis ? `${waypoints.length} waypoints · computed offline` : "Click 2+ points on the terrain"}>
+            Route profile &amp; slope analysis
           </SectionTitle>
           <button type="button" disabled={!analysis} onClick={onDownloadGpx} className="btn-ghost text-xs">
             <Download size={13} aria-hidden /> Export GPX

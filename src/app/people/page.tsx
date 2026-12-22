@@ -3,13 +3,14 @@ import Link from "next/link";
 import { CopyButton } from "@/app/settings/CopyButton";
 import { Avatar } from "@/components/Avatar";
 import { FollowButton } from "@/components/FollowButton";
+import { SectionTabs } from "@/components/SectionTabs";
 import { SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { appUrl } from "@/lib/magicLink";
 import { inviteCodeFor, searchPeople, suggestions } from "@/lib/people";
 import { followingIds, friendIds } from "@/lib/social";
 
-export const metadata = { title: "Find friends" };
+export const metadata = { title: "Crew" };
 
 /** Search skiers, see who you may know, and share your invite link. */
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -41,11 +42,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Find friends</h1>
-        <p className="mt-1 text-sm text-ink-soft">Friends are people you follow who follow you back: they see you on their friends board, in &ldquo;skied with,&rdquo; and in their feed.</p>
-      </div>
+    <div className="max-w-2xl space-y-8">
+      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <SectionTabs section="crew" current="/people" />
+      <p className="text-sm text-ink-soft">Friends are people you follow who follow you back. They show up in your feed, on your friends leaderboard and in &ldquo;skied with.&rdquo;</p>
 
       <form className="relative">
         <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" aria-hidden />

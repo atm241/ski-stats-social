@@ -84,7 +84,7 @@ export function AvalancheCard({
               return (
                 <div
                   key={lvl}
-                  className={`flex-1 rounded px-1.5 py-1 text-center text-[10px] font-semibold transition-opacity ${active ? "ring-2 ring-white/80" : "opacity-35"}`}
+                  className={`flex-1 rounded px-1.5 py-1 text-center text-[10px] font-semibold transition-opacity ${active ? "ring-2 ring-ink" : "opacity-30"}`}
                   style={{ background: m.color, color: m.textColor }}
                 >
                   {lvl} {!compact && <span className="hidden sm:inline">{m.label}</span>}
@@ -141,14 +141,14 @@ export function AvalancheCard({
                     d={wedgePath(100, 100, ring.rIn, ring.rOut, start, end)}
                     fill={col}
                     fillOpacity={lvl < 1 ? 0.3 : 0.88}
-                    stroke={isTourAspect ? "#5cc8ff" : "#0b0f18"}
+                    stroke={isTourAspect ? "var(--color-accent)" : "var(--color-surface)"}
                     strokeWidth={isTourAspect ? 2.2 : 1.2}
                   />
                 );
               }),
             )}
-            <circle cx={100} cy={100} r={12} fill="#0b0f18" stroke="#334155" strokeWidth={1} />
-            <text x={100} y={103.5} textAnchor="middle" fill="#cbd5e1" fontSize="8" fontWeight="700">
+            <circle cx={100} cy={100} r={12} fill="var(--color-surface)" stroke="var(--color-line-strong)" strokeWidth={1} />
+            <text x={100} y={103.5} textAnchor="middle" fill="var(--color-ink)" fontSize="8" fontWeight="700">
               {bulletin.dangerLevel >= 1 ? `L${bulletin.dangerLevel}` : "—"}
             </text>
             {COMPASS_8.map((aspect, idx) => {
@@ -162,7 +162,7 @@ export function AvalancheCard({
                   x={lx.toFixed(1)}
                   y={ly.toFixed(1)}
                   textAnchor="middle"
-                  fill={isTourAspect ? "#5cc8ff" : "#94a3b8"}
+                  fill={isTourAspect ? "var(--color-accent)" : "var(--color-ink-soft)"}
                   fontSize={aspect.length === 1 ? "10" : "8.5"}
                   fontWeight={isTourAspect || aspect.length === 1 ? "700" : "500"}
                 >

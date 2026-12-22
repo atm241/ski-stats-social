@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, ExternalLink, Gauge, Globe2, Hash, MapPin, Route, Sparkles, Timer, TrendingUp, Armchair } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, ExternalLink, Gauge, Globe2, Hash, MapPin, Route, Timer, TrendingUp, Armchair } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
@@ -65,14 +65,14 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-center gap-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Avatar user={user} size={64} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-56">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-3xl font-semibold tracking-tight">{user.displayName}</h1>
             {tier === "founder" && (
               <span className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
-                <Sparkles size={11} aria-hidden /> Founder{user.founderNumber ? ` #${user.founderNumber}` : ""}
+                Founder{user.founderNumber ? ` #${user.founderNumber}` : ""}
               </span>
             )}
             {tier === "winter" && (
@@ -92,18 +92,13 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         {profile.canFollow && <FollowButton username={user.username} following={following} />}
         {visibleCounted.length > 0 && (
           <Link href={`/u/${user.username}/wrapped/${season}`} className="btn-ghost">
-            <Sparkles size={14} className="text-accent" aria-hidden /> {seasonLabel(season)} Wrapped
+            {seasonLabel(season)} Wrapped
           </Link>
         )}
         {isMe && (
-          <div className="flex items-center gap-2">
-            <Link href="/fit" className="btn-ghost">
-              3D Fit
-            </Link>
-            <Link href="/upload" className="btn-primary">
-              Upload days
-            </Link>
-          </div>
+          <Link href="/upload" className="btn-primary">
+            Upload days
+          </Link>
         )}
       </header>
 
@@ -116,8 +111,8 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               {dueForWax.map((g) => `${g.name} (${feet(g.verticalSinceWaxM)} ft / ${g.daysSinceWax}d)`).join(", ")}
             </span>
           </div>
-          <Link href="/settings#quiver" className="text-xs font-medium text-ink hover:text-accent">
-            Log wax in Quiver →
+          <Link href="/settings?section=gear" className="text-xs font-medium text-ink hover:text-accent">
+            Log a wax →
           </Link>
         </div>
       )}
@@ -170,7 +165,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               <Compass size={13} aria-hidden /> Trip chapters
             </span>
           </SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {trips.slice(0, 6).map((tr) => (
               <Link key={tr.id} href={`/trips/${tr.id}`} className="card p-4 transition-colors hover:border-line-strong hover:bg-raised">
                 <div className="flex items-start justify-between gap-2">
@@ -204,17 +199,17 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           <SectionTitle
             right={
               isMe ? (
-                <Link href="/settings#quiver" className="text-accent hover:underline">
-                  Manage quiver →
+                <Link href="/settings?section=gear" className="text-accent hover:underline">
+                  Manage gear →
                 </Link>
               ) : (
                 `${activeQuiver.length} active`
               )
             }
           >
-            Quiver
+            Skis &amp; gear
           </SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {activeQuiver.map((g) => (
               <div key={g.id} className="card flex flex-col justify-between gap-2 p-4">
                 <div>
@@ -258,7 +253,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               <Globe2 size={13} aria-hidden /> Global ski passport
             </span>
           </SectionTitle>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {passport.countries.map((c) => (
               <div key={c.country} className="space-y-1.5">
                 <div className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
@@ -286,7 +281,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       )}
 
       {trails.mappedDays > 0 && (
-        <section className="grid gap-4 lg:grid-cols-3">
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="card p-5">
             <SectionTitle>Terrain mix</SectionTitle>
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
@@ -333,7 +328,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
         <section>
           <SectionTitle right={`${days.length} days`}>{seasonLabel(season)} days</SectionTitle>
           <div className="card divide-y divide-line overflow-hidden">

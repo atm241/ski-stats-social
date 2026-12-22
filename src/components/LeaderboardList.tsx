@@ -125,7 +125,7 @@ function OpenPodiumSlot({ rank, className = "" }: { rank: 2 | 3; className?: str
       href="/people"
       className={`group flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong/80 bg-surface/40 p-5 text-center transition-colors hover:border-accent/60 hover:bg-raised ${className}`}
     >
-      <span className="num text-xs font-semibold text-ink-faint">#{String(rank).padStart(2, "0")}</span>
+      <span className="num text-xs font-semibold text-ink-faint">#{rank}</span>
       <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-line-strong text-ink-faint transition-colors group-hover:border-accent/60 group-hover:text-accent">
         <UserPlus size={18} aria-hidden />
       </span>
@@ -151,7 +151,7 @@ function PodiumCard({
   className?: string;
 }) {
   const v = metricValue(row, metric);
-  const rankStr = `#${String(row.rank).padStart(2, "0")}`;
+  const rankStr = `#${row.rank}`;
   const subtitle = rowSubtitle(row, metric);
 
   let badge: { text: string; tone: string } | null = null;
@@ -218,7 +218,7 @@ function StandingsRow({ row, metric, max, highlight }: { row: LeaderboardRow; me
           highlight ? "border-accent/50 bg-accent-dim hover:bg-hover" : "border-line bg-raised hover:border-line-strong hover:bg-hover"
         }`}
       >
-        <span className="num w-7 shrink-0 text-sm font-semibold text-ink-soft">{String(row.rank).padStart(2, "0")}</span>
+        <span className="num w-7 shrink-0 text-sm font-semibold text-ink-soft">{row.rank}</span>
         <Avatar user={row.user} size={36} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">

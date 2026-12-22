@@ -1,4 +1,4 @@
-import { ArrowLeft, Compass } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TourPlanner3D } from "@/components/TourPlanner3D";
@@ -10,7 +10,7 @@ import { mountainTours } from "@/lib/tours";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const m = (await listMountains()).find((x) => x.slug === slug);
-  return { title: m ? `${m.name} · 3D Tour Planner` : "Not found" };
+  return { title: m ? `${m.name} · Tour Planner` : "Not found" };
 }
 
 export default async function MountainPlannerPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -30,11 +30,9 @@ export default async function MountainPlannerPage({ params }: { params: Promise<
         <Link href={`/mountains/${slug}`} className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> Back to {mt.name}
         </Link>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
-          <Compass size={24} className="text-accent" aria-hidden /> {mt.name} · 3D Tour Planner
-        </h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{mt.name} · Tour Planner</h1>
         <p className="text-sm text-ink-soft">
-          Click directly on the 3D terrain to draw skin tracks and descent lines with live LiDAR slope shading, official avalanche danger rose, winter sun scrubbing, GPX export, and offline caching.
+          Plot skin tracks and descents directly on 3D terrain with slope angle, aspect, regional avalanche bulletins, winter sun exposure, and GPX export.
         </p>
       </header>
 

@@ -572,7 +572,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
         const crop = coverRect(src.width, src.height, w, h);
         ctx.drawImage(src, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
         const u = w / (vertical ? 720 : 1280);
-        const font = "Barlow, ui-sans-serif, system-ui, sans-serif";
+        const font = "Geist, ui-sans-serif, system-ui, sans-serif";
         if (drawSpotlightFrame(w, h, u, font)) return;
         if (!hudNow) return;
         ctx.save();

@@ -83,19 +83,19 @@ export function nextSeasonExpiry(now = new Date()): Date {
 export const PASS_FEATURES = {
   free: [
     "Unlimited GPS, Watch & GPX/FIT/Slopes tracking",
-    "All 54 3D Niehues dioramas & 3D replays",
-    "X-Ray Slope Angle, Aspect & live Avalanche Rose",
+    "All 54 3D mountain maps & day replays",
+    "Slope angle, aspect & live avalanche bulletins",
     "Social feed, Crew Radar & run leaderboards",
     `Up to ${FREE_PHOTOS_PER_DAY} photos per ski day`,
     "Free Topo Poster previews & 3D .STL downloads",
-    "1-click full GPX + JSON data export vault",
+    "Full GPX + JSON data export anytime",
   ],
   winter: [
     "Everything in Gapr Free — never auto-renews",
     `Up to ${PRO_PHOTOS_PER_DAY} photos per ski day`,
     "Watermark-free 4K poster & replay exports",
     "Offline multi-resort 3D packs (rolling out)",
-    "Custom Powcast storm push alerts (rolling out)",
+    "Custom storm alerts (rolling out)",
     "Priority printing queue for keepsakes",
   ],
   founder: [

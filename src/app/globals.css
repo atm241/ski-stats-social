@@ -1,53 +1,89 @@
 @import "tailwindcss";
 
 /*
- * Gapr's look: a printed trail map. Flat surfaces, plain labels, one accent for things you can press.
- * Colour otherwise means something: trail difficulty, runs vs lifts, warnings. See DESIGN.md.
- * Themes: Night (default), Alpenglow (`[data-theme="alpenglow"]`), Paper (`[data-theme="paper"]`).
+ * Gapr design system — Swiss-topo alpine field instrument.
+ * Default theme: Swiss Paper (light snow-day paper + alpine vermilion & glacier blue).
+ * Alternate themes: Alpine Slate (`[data-theme="obsidian"]`, flat matte dark slate)
+ * and Alpenglow (`[data-theme="alpenglow"]`, matte dusk-basalt).
  */
 @theme {
-  --color-bg: #14181b;
-  --color-surface: #1b2024;
-  --color-raised: #232a2f;
-  --color-hover: #2b3339;
-  --color-line: #2e363c;
-  --color-line-strong: #46525a;
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-raised: #eeece5;
+  --color-hover: #e4e1d8;
+  --color-line: #dad6cb;
+  --color-line-strong: #c2bdb0;
 
-  --color-ink: #f1f3f2;
-  --color-ink-soft: #aab4b9;
-  --color-ink-faint: #87939a;
+  --color-ink: #161c26;
+  --color-ink-soft: #4e596b;
+  --color-ink-faint: #6b7688;
 
-  --color-accent: #7cc7ec;
-  --color-accent-strong: #a3d8f3;
-  --color-accent-dim: rgb(124 199 236 / 0.14);
+  --color-accent: #cf3c1f;
+  --color-accent-strong: #b33218;
+  --color-accent-dim: rgb(207 60 31 / 0.10);
 
   /* data colours */
-  --color-vert: #7cc7ec;
-  --color-speed: #ff7a59;
-  --color-lift: #a78bfa;
-  --color-uphill: #fbbf24;
-  --color-good: #34d399;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
+  --color-vert: #0369a1;
+  --color-speed: #cf3c1f;
+  --color-lift: #6d28d9;
+  --color-uphill: #b45309;
+  --color-good: #059669;
+  --color-warn: #b45309;
+  --color-bad: #dc2626;
 
   /* trail difficulty (North American) */
+  --color-green-run: #15803d;
+  --color-blue-run: #1d4ed8;
+  --color-black-run: #161c26;
+  --color-orange-run: #c2410c;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* kept so older markup using font-display still renders in the new face */
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(22 28 38 / 0.05);
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --color-bg: #111317;
+  --color-surface: #171a20;
+  --color-raised: #1e222a;
+  --color-hover: #252a34;
+  --color-line: #282e39;
+  --color-line-strong: #363e4d;
+
+  --color-ink: #edf0f5;
+  --color-ink-soft: #98a2b3;
+  --color-ink-faint: #667085;
+
+  --color-accent: #4ea8de;
+  --color-accent-strong: #3894cc;
+  --color-accent-dim: rgb(78 168 222 / 0.13);
+
+  --color-vert: #56b4e9;
+  --color-speed: #e86a4a;
+  --color-lift: #a78bfa;
+  --color-uphill: #eab308;
+  --color-good: #34d399;
+  --color-warn: #eab308;
+  --color-bad: #f87171;
+
   --color-green-run: #34d399;
   --color-blue-run: #3b82f6;
   --color-black-run: #e5e7eb;
   --color-orange-run: #fb923c;
 
-  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* headings and big numbers: condensed, like the lettering on trail signs */
-  --font-display: var(--font-sign), var(--font-body), ui-sans-serif, sans-serif;
-}
-
-:root {
-  color-scheme: dark;
-  --scrim-rgb: 20 24 27;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
 }
 
 :root[data-theme="alpenglow"] {
+  color-scheme: dark;
   --color-bg: #151120;
   --color-surface: #1d1928;
   --color-raised: #211d2d;
@@ -70,50 +106,20 @@
   --color-lift: #7bd0ff;
   --color-warn: #ffc640;
   --color-bad: #ffb4ab;
-  --scrim-rgb: 21 17 32;
-}
 
-:root[data-theme="paper"] {
-  color-scheme: light;
-  --color-bg: #f1f5f8;
-  --color-surface: #ffffff;
-  --color-raised: #e8eef2;
-  --color-hover: #dce5eb;
-  --color-line: #d2dce3;
-  --color-line-strong: #a9b8c3;
+  --color-green-run: #34d399;
+  --color-blue-run: #3b82f6;
+  --color-black-run: #e5e7eb;
+  --color-orange-run: #fb923c;
 
-  --color-ink: #161c26;
-  --color-ink-soft: #47545f;
-  --color-ink-faint: #5f6d79;
-
-  --color-accent: #14599f;
-  --color-accent-strong: #0d4580;
-  --color-accent-dim: rgb(20 89 159 / 0.1);
-
-  --color-vert: #0369a1;
-  --color-speed: #cf3c1f;
-  --color-lift: #6d28d9;
-  --color-uphill: #b45309;
-  --color-good: #059669;
-  --color-warn: #b45309;
-  --color-bad: #dc2626;
-
-  --color-green-run: #15803d;
-  --color-blue-run: #1d4ed8;
-  --color-black-run: #161c26;
-  --color-orange-run: #c2410c;
-  --scrim-rgb: 241 245 248;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 body {
   background-color: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
-}
-
-h1 {
-  font-family: var(--font-display);
-  letter-spacing: 0;
+  font-feature-settings: "ss01", "cv11";
 }
 
 ::selection {
@@ -121,24 +127,21 @@ h1 {
 }
 
 @utility card {
-  @apply rounded-lg border border-line bg-surface;
+  @apply rounded-xl border border-line bg-surface shadow-card;
 }
 @utility card-raised {
-  @apply rounded-md bg-raised;
-}
-@utility glass-hud {
-  @apply rounded-full border border-ink/15 bg-bg/85 backdrop-blur-md;
+  @apply rounded-lg border border-line bg-raised;
 }
 @utility scrim-bottom {
   background: linear-gradient(
     180deg,
-    rgb(var(--scrim-rgb) / 0.12) 0%,
-    rgb(var(--scrim-rgb) / 0.72) 55%,
-    rgb(var(--scrim-rgb) / 0.96) 100%
+    rgb(12 16 23 / 0) 30%,
+    rgb(12 16 23 / 0.55) 70%,
+    rgb(12 16 23 / 0.86) 100%
   );
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-accent text-bg hover:bg-accent-strong;
@@ -153,14 +156,10 @@ h1 {
   @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent/25;
 }
 @utility label {
-  @apply text-[13px] text-ink-soft;
-}
-/* A headline number */
-@utility figure {
-  @apply font-display font-semibold tabular-nums;
+  @apply text-xs font-medium text-ink-soft;
 }
 @utility num {
-  @apply tabular-nums;
+  @apply font-mono tabular-nums tracking-tight;
 }
 
 /* ?embed=1 (the phone app shows pages in a web view): drop the site chrome around the content. */

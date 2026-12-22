@@ -357,7 +357,7 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
           </div>
           <div className="flex justify-end">
             <button type="submit" disabled={busy === "create" || !name.trim()} className="btn-primary">
-              <Plus size={14} aria-hidden /> Add to quiver
+              <Plus size={14} aria-hidden /> Add
             </button>
           </div>
         </form>
