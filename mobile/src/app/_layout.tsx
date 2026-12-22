@@ -27,11 +27,14 @@ function RootStack() {
           headerTintColor: C.ink,
           headerTitleStyle: { fontWeight: "600" },
           headerShadowVisible: false,
+          headerBackButtonDisplayMode: "minimal", // just the arrow
           contentStyle: { backgroundColor: C.bg },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ title: "Home", headerShown: false }} />
         <Stack.Screen name="day/[id]" options={{ title: "Day" }} />
+        <Stack.Screen name="trip/[id]" options={{ title: "Trip" }} />
+        <Stack.Screen name="radar" options={{ title: "Crew Radar" }} />
         <Stack.Screen name="u/[username]" options={{ title: "" }} />
         <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false }} />
         <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false }} />
