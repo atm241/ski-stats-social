@@ -56,6 +56,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
+      {welcome && !me.kit && (
+        <section id="fit">
+          <SectionTitle right="One-time setup (optional)">3D replay figure</SectionTitle>
+          <p className="mb-3 text-xs text-ink-soft">
+            Pick skier or snowboarder and your colors for 3D day replays. Once saved, this moves to the bottom of Settings.
+          </p>
+          <CharacterDesigner initialKit={kit} compact />
+        </section>
+      )}
+
       <section id="appearance" className="space-y-6">
         <ThemePicker />
         <MapModePicker />
@@ -142,7 +152,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <PrivacyForm defaultVisibility={isVisibility(me.defaultVisibility) ? me.defaultVisibility : "public"} hideTrackEnds={me.hideTrackEnds} />
       </section>
 
-      {!welcome && (
+      {(!welcome || !!me.kit) && (
         <details id="fit" className="card p-5">
           <summary className="cursor-pointer list-none">
             <div className="flex items-center justify-between gap-3">

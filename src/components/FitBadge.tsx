@@ -19,7 +19,7 @@ export function FitBadge({ kit }: { kit: SkierKit }) {
           <span
             key={s.label}
             title={`${s.label}: ${s.hex.toUpperCase()}`}
-            className="h-3 w-3 rounded-full border border-white/20"
+            className="h-3 w-3 rounded-full border border-line-strong"
             style={{ background: s.hex }}
           />
         ))}
