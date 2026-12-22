@@ -40,7 +40,7 @@ export interface ShareCardOptions extends ShareCardData {
   theme: ShareCardTheme;
   /** draw this DayPhoto as the background; null/undefined → telemetry background */
   photoId?: string | null;
-  /** resolved CSS font-family lists; defaults to the page's Geist variables */
+  /** resolved CSS font-family lists; defaults to the page's own fonts */
   fonts?: { sans: string; mono: string };
 }
 
@@ -265,11 +265,11 @@ const loadAvatar = (url: string | null | undefined) => (url ? loadImage(url).cat
 
 function pageFonts(): { sans: string; mono: string } {
   const css = getComputedStyle(document.body);
-  const sans = css.getPropertyValue("--font-geist").trim();
-  const mono = css.getPropertyValue("--font-geist-mono").trim();
+  const sans = css.getPropertyValue("--font-body").trim();
+  const mono = css.getPropertyValue("--font-sign").trim();
   return {
     sans: `${sans ? `${sans}, ` : ""}ui-sans-serif, system-ui, -apple-system, sans-serif`,
-    mono: `${mono ? `${mono}, ` : ""}ui-monospace, SFMono-Regular, Menlo, monospace`,
+    mono: `${mono ? `${mono}, ` : ""}ui-sans-serif, system-ui, sans-serif`,
   };
 }
 

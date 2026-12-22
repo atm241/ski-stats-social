@@ -1,29 +1,28 @@
 @import "tailwindcss";
 
 /*
- * Gapr design system — "Alpine Instrument meets Editorial Ski Journal".
- * Default theme: Obsidian Night (nocturnal obsidian canvas + Glacier Ice & Alpenglow Coral).
- * Alternate themes: Alpenglow Sunset (`[data-theme="alpenglow"]`, warm dusk-basalt + coral & amber)
- * and Swiss Paper (`[data-theme="paper"]`, light snow-day paper + alpine vermilion & glacier blue).
+ * Gapr's look: a printed trail map. Flat surfaces, plain labels, one accent for things you can press.
+ * Colour otherwise means something: trail difficulty, runs vs lifts, warnings. See DESIGN.md.
+ * Themes: Night (default), Alpenglow (`[data-theme="alpenglow"]`), Paper (`[data-theme="paper"]`).
  */
 @theme {
-  --color-bg: #090b10;
-  --color-surface: #10141b;
-  --color-raised: #171c25;
-  --color-hover: #1d2330;
-  --color-line: #222936;
-  --color-line-strong: #2e3646;
+  --color-bg: #14181b;
+  --color-surface: #1b2024;
+  --color-raised: #232a2f;
+  --color-hover: #2b3339;
+  --color-line: #2e363c;
+  --color-line-strong: #46525a;
 
-  --color-ink: #e8edf5;
-  --color-ink-soft: #8b95a8;
-  --color-ink-faint: #5d6678;
+  --color-ink: #f1f3f2;
+  --color-ink-soft: #aab4b9;
+  --color-ink-faint: #87939a;
 
-  --color-accent: #5cc8ff;
-  --color-accent-strong: #2eb4f5;
-  --color-accent-dim: rgb(92 200 255 / 0.12);
+  --color-accent: #7cc7ec;
+  --color-accent-strong: #a3d8f3;
+  --color-accent-dim: rgb(124 199 236 / 0.14);
 
   /* data colours */
-  --color-vert: #5cc8ff;
+  --color-vert: #7cc7ec;
   --color-speed: #ff7a59;
   --color-lift: #a78bfa;
   --color-uphill: #fbbf24;
@@ -37,19 +36,15 @@
   --color-black-run: #e5e7eb;
   --color-orange-run: #fb923c;
 
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  /* kept so older markup using font-display still renders in the new face */
-  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* headings and big numbers: condensed, like the lettering on trail signs */
+  --font-display: var(--font-sign), var(--font-body), ui-sans-serif, sans-serif;
 }
 
 :root {
   color-scheme: dark;
-  --canvas-glow-primary: rgb(92 200 255 / 0.09);
-  --canvas-glow-secondary: rgb(255 122 89 / 0.05);
-  --scrim-rgb: 9 11 16;
+  --scrim-rgb: 20 24 27;
 }
 
 :root[data-theme="alpenglow"] {
@@ -75,29 +70,25 @@
   --color-lift: #7bd0ff;
   --color-warn: #ffc640;
   --color-bad: #ffb4ab;
-
-  --shadow-card: inset 0 1px 0 rgb(255 180 162 / 0.06), 0 12px 32px -16px rgb(0 0 0 / 0.65);
-  --canvas-glow-primary: rgb(255 122 89 / 0.11);
-  --canvas-glow-secondary: rgb(255 198 64 / 0.06);
   --scrim-rgb: 21 17 32;
 }
 
 :root[data-theme="paper"] {
   color-scheme: light;
-  --color-bg: #f6f5f1;
+  --color-bg: #f1f5f8;
   --color-surface: #ffffff;
-  --color-raised: #eeece5;
-  --color-hover: #e4e1d8;
-  --color-line: #dad6cb;
-  --color-line-strong: #c2bdb0;
+  --color-raised: #e8eef2;
+  --color-hover: #dce5eb;
+  --color-line: #d2dce3;
+  --color-line-strong: #a9b8c3;
 
   --color-ink: #161c26;
-  --color-ink-soft: #4e596b;
-  --color-ink-faint: #6b7688;
+  --color-ink-soft: #47545f;
+  --color-ink-faint: #5f6d79;
 
-  --color-accent: #cf3c1f;
-  --color-accent-strong: #b33218;
-  --color-accent-dim: rgb(207 60 31 / 0.11);
+  --color-accent: #14599f;
+  --color-accent-strong: #0d4580;
+  --color-accent-dim: rgb(20 89 159 / 0.1);
 
   --color-vert: #0369a1;
   --color-speed: #cf3c1f;
@@ -111,38 +102,29 @@
   --color-blue-run: #1d4ed8;
   --color-black-run: #161c26;
   --color-orange-run: #c2410c;
-
-  --shadow-card: 0 1px 2px rgb(22 28 38 / 0.06), 0 12px 28px -16px rgb(22 28 38 / 0.14);
-  --canvas-glow-primary: rgb(134 179 209 / 0.22);
-  --canvas-glow-secondary: rgb(207 60 31 / 0.06);
-  --scrim-rgb: 246 245 241;
+  --scrim-rgb: 241 245 248;
 }
 
 body {
   background-color: var(--color-bg);
-  background-image:
-    radial-gradient(ellipse 75% 38% at 50% 0%, var(--canvas-glow-primary), transparent 70%),
-    radial-gradient(ellipse 40% 25% at 85% 12%, var(--canvas-glow-secondary), transparent 65%);
-  background-repeat: no-repeat;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
+}
+
+h1 {
+  font-family: var(--font-display);
+  letter-spacing: 0;
 }
 
 ::selection {
   background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 
-@utility alpine-canvas {
-  background-image:
-    radial-gradient(ellipse 75% 38% at 50% 0%, var(--canvas-glow-primary), transparent 70%),
-    radial-gradient(ellipse 40% 25% at 85% 12%, var(--canvas-glow-secondary), transparent 65%);
-}
 @utility card {
-  @apply rounded-2xl border border-line bg-surface shadow-card;
+  @apply rounded-lg border border-line bg-surface;
 }
 @utility card-raised {
-  @apply rounded-xl border border-line bg-raised;
+  @apply rounded-md bg-raised;
 }
 @utility glass-hud {
   @apply rounded-full border border-ink/15 bg-bg/85 backdrop-blur-md;
@@ -156,7 +138,7 @@ body {
   );
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-accent text-bg hover:bg-accent-strong;
@@ -171,15 +153,20 @@ body {
   @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent/25;
 }
 @utility label {
-  @apply text-[11px] font-medium tracking-[0.08em] text-ink-soft uppercase;
+  @apply text-[13px] text-ink-soft;
+}
+/* A headline number */
+@utility figure {
+  @apply font-display font-semibold tabular-nums;
 }
 @utility num {
-  @apply font-mono tabular-nums tracking-tight;
+  @apply tabular-nums;
 }
 
 /* ?embed=1 (the phone app shows pages in a web view): drop the site chrome around the content. */
 body:has([data-embed]) > header,
 body:has([data-embed]) > footer,
+body:has([data-embed]) > nav,
 body:has([data-embed]) [data-embed-hide] {
   display: none;
 }
