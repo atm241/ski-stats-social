@@ -84,7 +84,7 @@ export const PASS_FEATURES = {
   free: [
     "Unlimited GPS, Watch & GPX/FIT/Slopes tracking",
     "All 54 3D Niehues dioramas & 3D replays",
-    "X-Ray Slope Angle, Aspect & live Avalanche Rose",
+    "X-Ray Slope Angle, Aspect & avalanche forecasts",
     "Social feed, Crew Radar & run leaderboards",
     `Up to ${FREE_PHOTOS_PER_DAY} photos per ski day`,
     "Free Topo Poster previews & 3D .STL downloads",
@@ -111,7 +111,7 @@ export const PASS_FEATURES = {
 export const FREE_PLEDGE = [
   {
     title: "Safety & avalanche data",
-    body: "Live danger roses, slope angle shading, and aspect overlays stay free for every skier — never behind a paywall.",
+    body: "Official avalanche ratings, slope angle shading, and aspect overlays stay free for every skier — never behind a paywall.",
   },
   {
     title: "Core recording & sync",

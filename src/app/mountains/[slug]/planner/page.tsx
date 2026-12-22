@@ -34,7 +34,7 @@ export default async function MountainPlannerPage({ params }: { params: Promise<
           <Compass size={24} className="text-accent" aria-hidden /> {mt.name} · 3D Tour Planner
         </h1>
         <p className="text-sm text-ink-soft">
-          Click directly on the 3D terrain to draw skin tracks and descent lines with live LiDAR slope shading, official avalanche danger rose, winter sun scrubbing, GPX export, and offline caching.
+          Click directly on the 3D terrain to draw skin tracks and descent lines with live LiDAR slope shading, the official regional avalanche rating, winter sun scrubbing, GPX export, and offline caching.
         </p>
       </header>
 
