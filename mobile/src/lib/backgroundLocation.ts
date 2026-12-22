@@ -2,7 +2,7 @@ import type { RouteLocation } from "@shared/gpx/fromLocations";
 import { File, Paths } from "expo-file-system";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { createSkiRecorder, type LiveMetrics } from "./recorder";
 
 export const GAPR_BG_LOCATION_TASK = "GAPR_BACKGROUND_SKI_GPS";
@@ -126,6 +126,11 @@ function restoreSessionFromDisk(): ActiveSession | null {
   }
 }
 
+/** Negative marks an altitude as unusable. iOS sends that itself; a missing altitude means the same. */
+function verticalAccuracy(altitude: number | null, accuracy: number | null | undefined): number {
+  return typeof altitude === "number" ? (accuracy ?? 10) : -1;
+}
+
 function toRouteLocation(loc: Location.LocationObject): RouteLocation {
   const c = loc.coords;
   return {
@@ -135,7 +140,7 @@ function toRouteLocation(loc: Location.LocationObject): RouteLocation {
     speed: typeof c.speed === "number" ? c.speed : -1,
     course: typeof c.heading === "number" ? c.heading : -1,
     horizontalAccuracy: typeof c.accuracy === "number" && c.accuracy >= 0 ? c.accuracy : 10,
-    verticalAccuracy: typeof c.altitudeAccuracy === "number" && c.altitudeAccuracy >= 0 ? c.altitudeAccuracy : 10,
+    verticalAccuracy: verticalAccuracy(c.altitude, c.altitudeAccuracy),
     date: new Date(loc.timestamp),
   };
 }
@@ -147,8 +152,11 @@ function ingestLocations(locs: Location.LocationObject[]) {
     if (typeof loc.coords.accuracy === "number" && loc.coords.accuracy > 50) continue;
     active.recorder.pushGps(toRouteLocation(loc));
   }
-  const m = active.recorder.metrics();
-  for (const cb of active.listeners) cb(m);
+  // Nobody sees the numbers with the phone in a pocket: save the battery and catch up when it's opened
+  if (active.listeners.size && AppState.currentState === "active") {
+    const m = active.recorder.metrics();
+    for (const cb of active.listeners) cb(m);
+  }
   if (Date.now() - lastCheckpointAt > 10_000) {
     // Checkpoint synchronously every ~10s so an OS kill can recover the track cleanly
     saveCheckpoint(active);
@@ -260,7 +268,7 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
           speed: pos.coords.speed ?? -1,
           course: pos.coords.heading ?? -1,
           horizontalAccuracy: pos.coords.accuracy ?? 10,
-          verticalAccuracy: pos.coords.altitudeAccuracy ?? 10,
+          verticalAccuracy: verticalAccuracy(pos.coords.altitude, pos.coords.altitudeAccuracy),
           date: new Date(pos.timestamp),
         });
         const m = recorder.metrics();

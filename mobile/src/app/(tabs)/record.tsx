@@ -24,37 +24,20 @@ const EMPTY: LiveMetrics = {
   verticalFt: 0,
   speedMph: 0,
   topSpeedMph: 0,
+  distanceMi: 0,
   state: "idle",
   runs: 0,
   lastCoord: null,
-  tricks: [],
-  carve: { maxTurnG: 1.0, carveScore: 0 },
 };
 
 const M_TO_FT = 3.28084;
-const M_TO_MI = 1609.344;
 
 const stateUi = (C: ThemeColors): Record<LiveState, { label: string; color: string }> => ({
-  idle: { label: "READY TO SKI", color: C.inkFaint },
+  idle: { label: "BETWEEN RUNS", color: C.inkFaint },
   lift: { label: "ON A LIFT", color: C.lift },
+  climb: { label: "CLIMBING", color: C.uphill },
   run: { label: "SKIING A RUN", color: C.good },
 });
-
-function computeDistanceMi(fixes: { latitude: number; longitude: number }[]): number {
-  if (fixes.length < 2) return 0;
-  let totalM = 0;
-  const R = 6371000;
-  for (let i = 1; i < fixes.length; i++) {
-    const a = fixes[i - 1];
-    const b = fixes[i];
-    const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
-    const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos((a.latitude * Math.PI) / 180) * Math.cos((b.latitude * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-    const d = 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-    if (d < 500) totalM += d;
-  }
-  return totalM / M_TO_MI;
-}
 
 function fmtClock(sec: number) {
   const h = Math.floor(sec / 3600);
@@ -75,10 +58,6 @@ export default function RecordTab() {
   const [hasAlways, setHasAlways] = useState(() => getActiveSession()?.hasAlwaysPermission ?? true);
   const [uploading, setUploading] = useState(false);
   const [metrics, setMetrics] = useState<LiveMetrics>(() => getActiveSession()?.recorder.metrics() ?? EMPTY);
-  const [distanceMi, setDistanceMi] = useState(() => {
-    const active = getActiveSession();
-    return active ? computeDistanceMi(active.recorder.getFixes()) : 0;
-  });
   const [radarCode, setRadarCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +102,6 @@ export default function RecordTab() {
         pausedRef.current = sess.paused;
         setHasAlways(sess.hasAlwaysPermission);
         setMetrics(sess.recorder.metrics());
-        setDistanceMi(computeDistanceMi(sess.recorder.getFixes()));
       });
     };
 
@@ -149,7 +127,6 @@ export default function RecordTab() {
       const active = getActiveSession();
       if (next) setMetrics(next);
       else if (active) setMetrics(active.recorder.metrics());
-      if (active) setDistanceMi(computeDistanceMi(active.recorder.getFixes()));
     };
     const unsub = subscribeMetrics(syncLive);
     const tick = setInterval(() => syncLive(), 1000);
@@ -180,13 +157,11 @@ export default function RecordTab() {
       const { recorder, mode, hasAlwaysPermission, bgError } = await startSkiTracking((m) => {
         if (!pausedRef.current) {
           setMetrics(m);
-          setDistanceMi(computeDistanceMi(recorder.getFixes()));
         }
       });
       setTrackingMode(mode);
       setHasAlways(hasAlwaysPermission);
       setMetrics(recorder.metrics());
-      setDistanceMi(computeDistanceMi(recorder.getFixes()));
       setRecording(true);
       if (mode === "background" && !hasAlwaysPermission) {
         setMessage("Pocket GPS active (blue status pill). For extra protection if iOS restarts Gapr mid-day, set Location to 'Always' in iPhone Settings.");
@@ -209,7 +184,6 @@ export default function RecordTab() {
         const active = getActiveSession();
         if (active) {
           setMetrics(active.recorder.metrics());
-          setDistanceMi(computeDistanceMi(active.recorder.getFixes()));
         }
       }
       return next;
@@ -230,13 +204,13 @@ export default function RecordTab() {
     }
     if (!token) {
       // Still safe: the day is held on disk and uploads once you sign in and tap Retry.
-      enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx, tricks: out.tricks }] }, out.fileName);
+      enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx }] }, out.fileName);
       refreshPending();
       setError("Saved on your phone. Sign in on the You tab to upload it.");
       return;
     }
     // Persist to disk BEFORE touching the network, so a dropped connection can never lose the day.
-    enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx, tricks: out.tricks }] }, out.fileName);
+    enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx }] }, out.fileName);
     refreshPending();
     setUploading(true);
     setError(null);
@@ -244,7 +218,7 @@ export default function RecordTab() {
       const res = await retry();
       const saved = res?.saved[0];
       if (saved) {
-        setMessage(`Uploaded! +${Math.round(saved.verticalM * M_TO_FT).toLocaleString()} ft · ${out.tricks.length} measured IMU tricks`);
+        setMessage(`Uploaded! +${Math.round(saved.verticalM * M_TO_FT).toLocaleString()} ft`);
         router.push(`/day/${saved.id}`);
       } else if (res && res.remaining > 0) {
         setMessage("No signal — your ski day is saved and will upload automatically. Tap Retry anytime.");
@@ -256,15 +230,6 @@ export default function RecordTab() {
     } finally {
       setUploading(false);
     }
-  }
-
-  function onTestJump() {
-    const active = getActiveSession();
-    if (!active) return;
-    const spin = [0, 360, 540, 720][Math.floor(Math.random() * 4)];
-    active.recorder.simulateJumpBurst(spin);
-    setMetrics(active.recorder.metrics());
-    setDistanceMi(computeDistanceMi(active.recorder.getFixes()));
   }
 
   const eleFt = metrics.lastCoord ? Math.round(metrics.lastCoord.eleM * M_TO_FT) : null;
@@ -341,25 +306,25 @@ export default function RecordTab() {
           </View>
         </View>
 
-        {/* Secondary 3-Tile Strip: Runs · Ski Time · Dist */}
+        {/* Secondary 3-Tile Strip: Runs · Time · Dist */}
         <View style={s.tileStrip}>
           <View style={s.tile}>
             <Text style={s.tileLabel}>RUNS</Text>
             <Text style={s.tileVal}>{metrics.runs}</Text>
           </View>
           <View style={s.tile}>
-            <Text style={s.tileLabel}>SKI TIME</Text>
+            <Text style={s.tileLabel}>TIME</Text>
             <Text style={s.tileVal}>{fmtClock(metrics.elapsedS)}</Text>
           </View>
           <View style={s.tile}>
             <Text style={s.tileLabel}>DIST</Text>
-            <Text style={s.tileVal}>{distanceMi.toFixed(1)}</Text>
+            <Text style={s.tileVal}>{metrics.distanceMi.toFixed(1)}</Text>
           </View>
         </View>
 
         {/* Secondary Telemetry Footnote */}
         <Text style={s.subTelemetry}>
-          Top {metrics.topSpeedMph} mph · {metrics.carve.maxTurnG.toFixed(1)}G carve · {metrics.points}{" "}
+          Top {metrics.topSpeedMph} mph · {metrics.points}{" "}
           {trackingMode === "background" ? "BG GPS pts" : "GPS pts"}
         </Text>
 
@@ -382,10 +347,6 @@ export default function RecordTab() {
                   <Text style={s.btnFinishText}>Finish</Text>
                 </Pressable>
               </View>
-              <Pressable onPress={onTestJump} style={s.btnTestJump}>
-                <Ionicons name="flash" size={15} color={C.accent} />
-                <Text style={s.btnTestJumpText}>Test IMU Jump</Text>
-              </Pressable>
             </>
           )}
         </View>
@@ -399,21 +360,6 @@ export default function RecordTab() {
         </Pressable>
       )}
       {error && <Text style={s.err}>{error}</Text>}
-
-      {/* Measured IMU Tricks Feed */}
-      {metrics.tricks.length > 0 && (
-        <View style={s.card}>
-          <Text style={s.label}>MEASURED IMU TRICKS (ATTACHED TO 3D REPLAY)</Text>
-          {metrics.tricks.map((tr, idx) => (
-            <View key={`${tr.tSec}-${idx}`} style={s.trickRow}>
-              <Text style={s.trickLabel}>{tr.label}</Text>
-              <Text style={s.trickMeta}>
-                {tr.airHeightM.toFixed(1)}m · {tr.landingG.toFixed(1)}G
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
 
       {/* Optional Crew Radar Sync */}
       <View style={s.card}>
@@ -477,16 +423,11 @@ const makeStyles = (C: ThemeColors) => StyleSheet.create({
   btnPauseText: { color: C.ink, fontSize: 18, fontWeight: "700" },
   btnFinish: { flex: 1, minHeight: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: C.bad, borderRadius: 16 },
   btnFinishText: { color: C.bg, fontSize: 18, fontWeight: "800" },
-  btnTestJump: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderColor: C.line, borderWidth: 1, borderRadius: 12, paddingVertical: 11, backgroundColor: C.raised },
-  btnTestJumpText: { color: C.inkSoft, fontSize: 13, fontWeight: "600" },
   settingsBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderColor: `${C.accent}66`, borderWidth: 1, borderRadius: 12, paddingVertical: 11, backgroundColor: `${C.accent}14` },
   settingsBtnText: { color: C.accent, fontSize: 13, fontWeight: "700" },
   label: { color: C.inkFaint, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
   sub: { color: C.inkSoft, fontSize: 13 },
   input: { backgroundColor: C.raised, borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: C.ink, fontSize: 15 },
-  trickRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: C.raised, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
-  trickLabel: { color: C.accent, fontSize: 14, fontWeight: "700" },
-  trickMeta: { color: C.inkSoft, fontSize: 12, fontVariant: ["tabular-nums"] },
   msg: { color: C.good, backgroundColor: `${C.good}1f`, padding: 12, borderRadius: 12, fontSize: 13 },
   err: { color: C.bad, backgroundColor: `${C.bad}1f`, padding: 12, borderRadius: 12, fontSize: 13 },
 });
