@@ -1,7 +1,7 @@
 import "server-only";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { MOUNTAIN_INDEX, type MountainIndexEntry, MOUNTAINS_URL, mountainUrl } from "./source";
+import { MOUNTAIN_INDEX, mountainPlace, type MountainIndexEntry, MOUNTAINS_URL, mountainUrl } from "./source";
 import type { MountainData } from "./types";
 
 /**
@@ -98,7 +98,7 @@ async function scanLocal(): Promise<MountainIndexEntry[]> {
   const out: MountainIndexEntry[] = [];
   for (const f of files) {
     const d = await readLocal<MountainData>(f).catch(() => null);
-    if (d?.runs?.length) out.push({ slug: d.slug, name: d.name, resorts: d.resorts ?? [d.name] });
+    if (d?.runs?.length) out.push({ slug: d.slug, name: d.name, resorts: d.resorts ?? [d.name], ...mountainPlace(d) });
   }
   return out;
 }

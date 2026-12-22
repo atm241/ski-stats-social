@@ -31,6 +31,17 @@ test("a day page shows named runs and the 3D replay loads", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test("mountains can be sorted by snow, or listed by name when there's no snow data", async ({ page }) => {
+  await page.goto("/mountains");
+  const byName = page.getByRole("button", { name: "A–Z" });
+  await expect(byName.or(page.getByText("Snow totals aren't available right now."))).toBeVisible({ timeout: 30_000 });
+  if (await byName.isVisible()) {
+    await expect(page.getByRole("button", { name: "Next 3 days" })).toHaveAttribute("aria-pressed", "true");
+    await byName.click();
+  }
+  await expect(page.locator('main a[href="/mountains/alyeska"], main a[href="/mountains/a-basin"]').first()).toHaveAttribute("href", "/mountains/alyeska");
+});
+
 test("unknown pages get the 404", async ({ page }) => {
   const res = await page.goto("/u/nobody-at-all");
   expect(res?.status()).toBe(404);

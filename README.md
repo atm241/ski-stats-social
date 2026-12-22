@@ -47,6 +47,7 @@ In development, `/login` has one-click sign-in buttons for the demo skiers.
 - **We measure, not the source app:** `src/lib/analysis/analyze.ts` smooths altitude, splits the day into up/down legs and classifies lifts, runs, skinning and driving. Vertical = total descent on runs. The same rules apply to everyone, which keeps the leaderboard fair.
 - **Resort detection:** `data/resorts.json` (~4,900 operating downhill areas from OpenSkiMap, built by `scripts/build-resorts.ts`), point-in-polygon with majority vote.
 - **Cheat guards:** car rides are excluded; impossible speeds, lift rates or daily vertical flag a day off the leaderboards. Overlapping uploads are rejected as duplicates.
+- **Snow ranking:** `/mountains` sorts every built mountain by forecast or past snow (`src/lib/snowReport.ts`, also `GET /api/mountains/snow`). One batched Open-Meteo refresh at most every 3 hours covers all of them; positions come from `public/mountains/index.json`, so run `npm run mountains:index` after adding a mountain.
 - **Seasons:** July–June, keyed `2025-26`; southern-hemisphere June days roll forward (`src/lib/season.ts`).
 
 ### Run index
