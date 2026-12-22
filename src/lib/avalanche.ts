@@ -1,9 +1,8 @@
 import "server-only";
 import {
-  buildDangerRose,
   clampDanger,
   parseAvCanPoint,
-  parseCaamlV6Bulletin,
+  parseSlfGeoJson,
   parseVarsomWarning,
   pointInGeoJsonGeometry,
   type AvalancheBulletin,
@@ -31,8 +30,7 @@ interface NacMapLayer {
 
 const NAC_URL = "https://api.avalanche.org/v2/public/products/map-layer";
 const AVCAN_POINT_URL = "https://avcan-services-api.prod.avalanche.ca/forecasts/en/products/point";
-const SLF_CAAML_URL = "https://aws.slf.ch/api/bulletin/caaml/en/json";
-const ALBINA_CAAML_URL = "https://static.avalanche.report/bulletins/latest/EUREGIO_en_CAAMLv6.json";
+const SLF_GEOJSON_URL = "https://aws.slf.ch/api/bulletin/caaml/v5/en/geojson";
 const VARSOM_BASE = "https://api01.nve.no/hydrology/forecast/avalanche/v6.3.2/api/AvalancheWarningByCoordinates/Simple";
 
 const CACHE_TTL_MS = 30 * 60_000;
@@ -78,7 +76,7 @@ async function fetchNacMapLayer(): Promise<NacFeature[]> {
     return cachedNac.features;
   }
   const json = (await fetchJsonSafe(NAC_URL)) as NacMapLayer | null;
-  if (!json) return cachedNac?.features ?? [];
+  if (!json) return []; // an expired rating is worse than none
   const features = Array.isArray(json.features) ? json.features : [];
   cachedNac = { features, at: Date.now() };
   return features;
@@ -111,7 +109,7 @@ async function fetchUsBulletin(lat: number, lon: number): Promise<AvalancheBulle
     startDate: p.start_date ?? null,
     endDate: p.end_date ?? null,
     offSeason: Boolean(p.off_season) || dangerLevel < 1,
-    rose: buildDangerRose(dangerLevel, travelAdvice),
+    elevationRatings: null,
     sourceLabel: "NAC / avalanche.org",
   };
 }
@@ -121,31 +119,8 @@ async function fetchCanadaBulletin(lat: number, lon: number): Promise<AvalancheB
   return parseAvCanPoint(json);
 }
 
-async function fetchAlpsBulletin(lat: number, lon: number): Promise<AvalancheBulletin | null> {
-  // Switzerland SLF covers ~45.8..47.85N, 5.95..10.5E; ALBINA Euregio covers Tyrol / South Tyrol / Trentino (~45.8..47.7N, 10.1..13.0E)
-  const inSwiss = lat >= 45.8 && lat <= 47.85 && lon >= 5.95 && lon <= 10.55;
-  if (inSwiss) {
-    const json = await fetchJsonSafe(SLF_CAAML_URL);
-    const parsed = parseCaamlV6Bulletin(json, {
-      centerName: "SLF Switzerland",
-      centerId: "SLF",
-      sourceLabel: "SLF (CC BY 4.0)",
-      fallbackLink: "https://www.slf.ch/en/avalanche-bulletin-and-snow-situation.html",
-      regionPrefix: "CH-",
-    });
-    if (parsed) return parsed;
-  }
-  const inEuregio = lat >= 45.7 && lat <= 47.75 && lon >= 10.1 && lon <= 13.8;
-  if (inEuregio) {
-    const json = await fetchJsonSafe(ALBINA_CAAML_URL);
-    return parseCaamlV6Bulletin(json, {
-      centerName: "EAWS / Avalanche.report",
-      centerId: "ALBINA",
-      sourceLabel: "EAWS / avalanche.report",
-      fallbackLink: "https://avalanche.report/bulletin/latest",
-    });
-  }
-  return null;
+async function fetchSwissBulletin(lat: number, lon: number): Promise<AvalancheBulletin | null> {
+  return parseSlfGeoJson(await fetchJsonSafe(SLF_GEOJSON_URL), lat, lon);
 }
 
 async function fetchNorwayBulletin(lat: number, lon: number): Promise<AvalancheBulletin | null> {
@@ -157,7 +132,8 @@ async function fetchNorwayBulletin(lat: number, lon: number): Promise<AvalancheB
  * Global $0/mo Official Avalanche Bulletin Router:
  * - United States (USFS / NAC `api.avalanche.org`)
  * - Canada (`avcan-services-api.prod.avalanche.ca`, no key)
- * - European Alps (Switzerland SLF `aws.slf.ch` CC BY 4.0 + Austria/Italy ALBINA `avalanche.report` CAAML v6)
+ * - Switzerland (SLF `aws.slf.ch`, CC BY 4.0). Austria and Italy are left out: their feed has no region
+ *   outlines, so a mountain can't be matched to its own forecast
  * - Norway (NVE / Varsom `api01.nve.no` NLOD)
  * Geo-gated so every request only calls the relevant regional provider, cached 30 min.
  */
@@ -174,9 +150,9 @@ export async function fetchAvalancheBulletin(lat: number, lon: number): Promise<
     if (!result && lat >= 48.2 && lon >= -141 && lon <= -52) {
       result = await fetchCanadaBulletin(lat, lon);
     }
-  } else if (lat >= 45.5 && lat <= 47.9 && lon >= 5.8 && lon <= 13.8) {
-    // 2) European Alps (SLF Switzerland + ALBINA Tyrol / South Tyrol / Trentino)
-    result = await fetchAlpsBulletin(lat, lon);
+  } else if (lat >= 45.8 && lat <= 47.85 && lon >= 5.95 && lon <= 10.55) {
+    // 2) Switzerland (SLF)
+    result = await fetchSwissBulletin(lat, lon);
   } else if (lat >= 57.8 && lat <= 71.5 && lon >= 4.5 && lon <= 31.5) {
     // 3) Norway (NVE / Varsom)
     result = await fetchNorwayBulletin(lat, lon);

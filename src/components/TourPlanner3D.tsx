@@ -772,7 +772,7 @@ export function TourPlanner3D({
         )}
       </div>
 
-      {/* Live Regional Avalanche Danger Rose + Route Cross-Check */}
+      {/* Regional avalanche forecast + route cross-check */}
       {avalanche !== undefined && (
         <AvalancheCard
           bulletin={avalanche}

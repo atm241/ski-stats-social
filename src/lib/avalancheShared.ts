@@ -21,10 +21,11 @@ export const DANGER_META: Record<DangerLevel, DangerMeta> = {
   5: { level: 5, label: "Extreme", color: "#18181b", textColor: "#f87171", short: "Avoid all avalanche terrain" },
 };
 
-export interface DangerRose {
-  upper: Record<Compass8, DangerLevel>;
-  middle: Record<Compass8, DangerLevel>;
-  lower: Record<Compass8, DangerLevel>;
+/** Ratings by elevation band, exactly as the center publishes them (-1 where a band is unrated). */
+export interface ElevationRatings {
+  alpine: DangerLevel;
+  treeline: DangerLevel;
+  belowTreeline: DangerLevel;
 }
 
 export interface AvalancheBulletin {
@@ -38,7 +39,11 @@ export interface AvalancheBulletin {
   startDate: string | null;
   endDate: string | null;
   offSeason: boolean;
-  rose: DangerRose;
+  /**
+   * Null when the center only gives one rating for the whole region. Never estimate these: people
+   * choose terrain from them.
+   */
+  elevationRatings: ElevationRatings | null;
   /** Provider attribution shown in the footer (e.g. "NAC / avalanche.org", "Avalanche Canada", "SLF (CC BY 4.0)") */
   sourceLabel?: string;
 }
@@ -63,6 +68,8 @@ export function dangerFromString(raw: unknown): DangerLevel {
   return Number.isFinite(parsed) ? clampDanger(parsed) : -1;
 }
 
+const stripHtml = (s?: string) => (s ? s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "");
+
 /** Parses an Avalanche Canada `/forecasts/en/products/point` JSON response into an AvalancheBulletin. */
 export function parseAvCanPoint(json: unknown): AvalancheBulletin | null {
   if (!json || typeof json !== "object") return null;
@@ -81,7 +88,6 @@ export function parseAvCanPoint(json: unknown): AvalancheBulletin | null {
           btl?: { rating?: { value?: string } };
         };
       }[];
-      problems?: { data?: { aspects?: string[]; elevations?: string[]; type?: { display?: string } } }[];
     };
     url?: string;
   };
@@ -95,38 +101,10 @@ export function parseAvCanPoint(json: unknown): AvalancheBulletin | null {
   const maxLvl = Math.max(alp, tln, btl) as DangerLevel;
   const dangerLevel = maxLvl >= 1 ? maxLvl : -1;
 
-  const stripHtml = (s?: string) => (s ? s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "");
   const travelAdvice =
     stripHtml(report.highlights) ||
     stripHtml(report.summary) ||
     "Check the full Avalanche Canada bulletin before entering backcountry terrain.";
-
-  // Build aspect/elevation rose using exact AvCan Alpine / Treeline / Below-Treeline ratings + problem aspects
-  const problemAspects = new Set<Compass8>();
-  for (const p of report.problems ?? []) {
-    for (const raw of p.data?.aspects ?? []) {
-      const key = raw.trim().toUpperCase() as Compass8;
-      if (COMPASS_8.includes(key)) problemAspects.add(key);
-    }
-  }
-  const hasAspects = problemAspects.size > 0 && problemAspects.size < 8;
-  const fillBand = (bandLvl: DangerLevel): Record<Compass8, DangerLevel> =>
-    Object.fromEntries(
-      COMPASS_8.map((c) => {
-        if (bandLvl < 1) return [c, -1 as DangerLevel];
-        const lvl = hasAspects && !problemAspects.has(c) ? clampDanger(Math.max(1, bandLvl - 1)) : bandLvl;
-        return [c, lvl];
-      }),
-    ) as Record<Compass8, DangerLevel>;
-
-  const rose: DangerRose =
-    dangerLevel >= 1
-      ? {
-          upper: fillBand(alp >= 1 ? alp : dangerLevel),
-          middle: fillBand(tln >= 1 ? tln : dangerLevel),
-          lower: fillBand(btl >= 1 ? btl : clampDanger(Math.max(1, dangerLevel - 1))),
-        }
-      : buildDangerRose(-1, travelAdvice);
 
   return {
     zoneName: report.title?.trim() || root.area?.name?.trim() || "Canada Forecast Region",
@@ -139,81 +117,56 @@ export function parseAvCanPoint(json: unknown): AvalancheBulletin | null {
     startDate: report.dateIssued ?? null,
     endDate: report.validUntil ?? null,
     offSeason: dangerLevel < 1,
-    rose,
+    elevationRatings: dangerLevel >= 1 ? { alpine: alp, treeline: tln, belowTreeline: btl } : null,
     sourceLabel: "Avalanche Canada",
   };
 }
 
-/** Parses an EAWS CAAML v6 JSON bulletin feed (ALBINA / avalanche.report or Switzerland SLF). */
-export function parseCaamlV6Bulletin(
-  json: unknown,
-  opts: { centerName: string; centerId: string; sourceLabel: string; fallbackLink: string; regionPrefix?: string },
-): AvalancheBulletin | null {
-  if (!json || typeof json !== "object") return null;
-  const bulletins = (json as { bulletins?: unknown[] }).bulletins;
-  if (!Array.isArray(bulletins) || !bulletins.length) return null;
+/**
+ * Finds the Swiss SLF forecast for a point in the CAAML v6 GeoJSON feed, which has one feature per warning
+ * region. Ratings differ between regions, so a point outside them all gets null, not a neighbour's.
+ */
+export function parseSlfGeoJson(json: unknown, lat: number, lon: number): AvalancheBulletin | null {
+  const features = (json as { features?: unknown } | null)?.features;
+  if (!Array.isArray(features)) return null;
 
-  type CaamlBulletin = {
-    validTime?: { startTime?: string; endTime?: string };
-    regions?: { regionID?: string; name?: string }[];
-    dangerRatings?: { mainValue?: string; elevation?: { lowerBound?: string; upperBound?: string } }[];
-    avalancheProblems?: { aspects?: string[]; problemType?: string }[];
-    avalancheActivity?: { highlights?: string; comment?: string };
-    snowpackStructure?: { comment?: string };
+  type SlfFeature = {
+    geometry?: { type: string; coordinates: unknown } | null;
+    properties?: {
+      validTime?: { startTime?: string; endTime?: string };
+      regions?: { regionID?: string; name?: string }[];
+      dangerRatings?: { mainValue?: string }[];
+      highlights?: string;
+      avalancheActivity?: { highlights?: string; comment?: string };
+      snowpackStructure?: { comment?: string };
+    };
   };
-
-  const list = bulletins as CaamlBulletin[];
-  const hit =
-    (opts.regionPrefix
-      ? list.find((b) => b.regions?.some((r) => r.regionID?.startsWith(opts.regionPrefix!)))
-      : undefined) ?? list[0];
+  const hit = (features as SlfFeature[]).find((f) => pointInGeoJsonGeometry(lon, lat, f.geometry))?.properties;
   if (!hit) return null;
 
-  const ratings = (hit.dangerRatings ?? []).map((r) => dangerFromString(r.mainValue)).filter((v) => v >= 1);
-  const dangerLevel = ratings.length ? (Math.max(...ratings) as DangerLevel) : -1;
-  const lowRating = ratings.length ? (Math.min(...ratings) as DangerLevel) : -1;
-
+  const dangerLevel = (hit.dangerRatings ?? [])
+    .map((r) => dangerFromString(r.mainValue))
+    .reduce<DangerLevel>((max, v) => (v > max ? v : max), -1);
   const travelAdvice =
-    hit.avalancheActivity?.highlights?.trim() ||
-    hit.avalancheActivity?.comment?.trim() ||
-    hit.snowpackStructure?.comment?.trim() ||
-    `Check the official ${opts.centerName} CAAML bulletin before touring.`;
-
-  const problemAspects = new Set<Compass8>();
-  for (const p of hit.avalancheProblems ?? []) {
-    for (const raw of p.aspects ?? []) {
-      const key = raw.trim().toUpperCase() as Compass8;
-      if (COMPASS_8.includes(key)) problemAspects.add(key);
-    }
-  }
-  const hasAspects = problemAspects.size > 0 && problemAspects.size < 8;
-  const band = (lvl: DangerLevel): Record<Compass8, DangerLevel> =>
-    Object.fromEntries(
-      COMPASS_8.map((c) => [c, lvl < 1 ? -1 : hasAspects && !problemAspects.has(c) ? clampDanger(Math.max(1, lvl - 1)) : lvl]),
-    ) as Record<Compass8, DangerLevel>;
-
-  const rose: DangerRose =
-    dangerLevel >= 1
-      ? {
-          upper: band(dangerLevel),
-          middle: band(dangerLevel),
-          lower: band(lowRating >= 1 ? lowRating : clampDanger(Math.max(1, dangerLevel - 1))),
-        }
-      : buildDangerRose(-1, travelAdvice);
+    stripHtml(hit.highlights) ||
+    stripHtml(hit.avalancheActivity?.highlights) ||
+    stripHtml(hit.avalancheActivity?.comment) ||
+    stripHtml(hit.snowpackStructure?.comment) ||
+    "Check the full SLF avalanche bulletin before touring.";
 
   return {
-    zoneName: hit.regions?.[0]?.name?.trim() || opts.centerName,
-    centerName: opts.centerName,
-    centerId: opts.centerId,
+    zoneName: hit.regions?.[0]?.name?.trim() || "Swiss forecast region",
+    centerName: "SLF Switzerland",
+    centerId: "SLF",
     state: "EU",
     dangerLevel,
     travelAdvice: travelAdvice.slice(0, 320),
-    link: opts.fallbackLink,
+    link: "https://www.slf.ch/en/avalanche-bulletin-and-snow-situation.html",
     startDate: hit.validTime?.startTime ?? null,
     endDate: hit.validTime?.endTime ?? null,
     offSeason: dangerLevel < 1,
-    rose,
-    sourceLabel: opts.sourceLabel,
+    elevationRatings: null,
+    sourceLabel: "SLF (CC BY 4.0)",
   };
 }
 
@@ -244,7 +197,7 @@ export function parseVarsomWarning(json: unknown): AvalancheBulletin | null {
     startDate: w.ValidFrom ?? null,
     endDate: w.ValidTo ?? null,
     offSeason: dangerLevel < 1,
-    rose: buildDangerRose(dangerLevel, travelAdvice),
+    elevationRatings: null,
     sourceLabel: "NVE / Varsom (NLOD)",
   };
 }
@@ -294,55 +247,6 @@ export function pointInGeoJsonGeometry(
   return false;
 }
 
-const ASPECT_KEYWORDS: Record<Compass8, RegExp> = {
-  N: /\b(north|northerly|n-facing|shaded)\b/i,
-  NE: /\b(northeast|ne\b|north-east|leeward|wind[- ]?loaded)/i,
-  E: /\b(east|easterly|e-facing|leeward|wind[- ]?loaded)/i,
-  SE: /\b(southeast|se\b|south-east|solar)\b/i,
-  S: /\b(south|southerly|s-facing|solar|wet)\b/i,
-  SW: /\b(southwest|sw\b|south-west|solar)\b/i,
-  W: /\b(west|westerly|w-facing)\b/i,
-  NW: /\b(northwest|nw\b|north-west|shaded)\b/i,
-};
-
-/**
- * Derives an aspect × elevation danger rose from the NAC danger level and bulletin travel advice.
- * Upper alpine slopes carry the peak regional rating; lower/sheltered elevations step down when
- * advice doesn't cite all elevations, and specifically called-out aspects stay highlighted.
- */
-export function buildDangerRose(dangerLevel: DangerLevel, travelAdvice: string): DangerRose {
-  const empty = (): Record<Compass8, DangerLevel> =>
-    Object.fromEntries(COMPASS_8.map((c) => [c, -1 as DangerLevel])) as Record<Compass8, DangerLevel>;
-
-  if (dangerLevel < 1) {
-    return { upper: empty(), middle: empty(), lower: empty() };
-  }
-
-  const mentioned = new Set<Compass8>();
-  for (const c of COMPASS_8) {
-    if (ASPECT_KEYWORDS[c].test(travelAdvice)) mentioned.add(c);
-  }
-  const hasSpecific = mentioned.size > 0 && mentioned.size < 8;
-  const allElev = /\ball elevations\b/i.test(travelAdvice);
-
-  const upper = empty();
-  const middle = empty();
-  const lower = empty();
-
-  for (const c of COMPASS_8) {
-    const isColdOrLee = c === "N" || c === "NE" || c === "E" || c === "NW";
-    const hot = hasSpecific ? mentioned.has(c) : isColdOrLee || dangerLevel >= 3;
-    const upperLvl = clampDanger(hot ? dangerLevel : Math.max(1, dangerLevel - 1));
-    const midLvl = clampDanger(hot ? dangerLevel : Math.max(1, dangerLevel - 1));
-    const lowLvl = clampDanger(allElev ? dangerLevel : Math.max(1, dangerLevel - (hot ? 1 : 2)));
-    upper[c] = upperLvl;
-    middle[c] = midLvl;
-    lower[c] = lowLvl;
-  }
-
-  return { upper, middle, lower };
-}
-
 export interface TourRiskAssessment {
   severity: "info" | "low" | "caution" | "high";
   headline: string;
@@ -366,15 +270,13 @@ export function assessTourAvalancheRisk(
     };
   }
 
-  const aspectKey = (COMPASS_8.includes(tour.aspect as Compass8) ? tour.aspect : "N") as Compass8;
-  const aspectRating = bulletin.rose.upper[aspectKey];
   const dangerName = DANGER_META[bulletin.dangerLevel].label;
 
-  if ((bulletin.dangerLevel >= 4 && avyPct >= 10) || (bulletin.dangerLevel >= 3 && avyPct >= 30 && aspectRating >= 3)) {
+  if ((bulletin.dangerLevel >= 4 && avyPct >= 10) || (bulletin.dangerLevel >= 3 && avyPct >= 30)) {
     return {
       severity: "high",
-      headline: `High exposure: ${dangerName} danger on ${tour.aspect} terrain`,
-      detail: `${avyPct}% of this route crosses 27–45° slopes (max ${tour.maxPitchDeg}°) on ${tour.aspect} aspects rated ${DANGER_META[aspectRating].label} by ${bulletin.centerName}. Consider lower-angle (<27°) ridges or sheltered trees.`,
+      headline: `High exposure: ${dangerName} regional danger`,
+      detail: `${avyPct}% of this route crosses 27–45° slopes (max ${tour.maxPitchDeg}°), mostly ${tour.aspect}-facing. ${bulletin.centerName} rates the region ${dangerName}; read the full bulletin for which slopes are most dangerous. Consider slopes under 27°.`,
     };
   }
 
@@ -382,12 +284,12 @@ export function assessTourAvalancheRisk(
     return {
       severity: "caution",
       headline: `Caution: ${dangerName} danger · ${avyPct}% avy-angle terrain`,
-      detail: `Route hits ${tour.maxPitchDeg}° on ${tour.aspect} aspects (${bulletin.centerName}). Evaluate wind slabs, test stability, and space out across steeper pitches.`,
+      detail: `Route hits ${tour.maxPitchDeg}° on ${tour.aspect} aspects. ${bulletin.centerName} rates the region ${dangerName}. Evaluate wind slabs, test stability, and space out across steeper pitches.`,
     };
   }
 
   return {
-    severity: "low",
+    severity: bulletin.dangerLevel >= 4 ? "caution" : "low",
     headline: `Lower exposure (${dangerName} regional danger)`,
     detail: `Only ${avyPct}% of this tour enters 27–45° terrain (max ${tour.maxPitchDeg}°). Still carry beacon, shovel, probe, and read the full ${bulletin.centerName} bulletin.`,
   };

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   assessTourAvalancheRisk,
-  buildDangerRose,
   parseAvCanPoint,
-  parseCaamlV6Bulletin,
+  parseSlfGeoJson,
   parseVarsomWarning,
   pointInGeoJsonGeometry,
   type AvalancheBulletin,
@@ -27,14 +26,6 @@ describe("avalanche engine", () => {
     expect(pointInGeoJsonGeometry(-110.8, 43.58, saltLakeZone)).toBe(false); // Jackson Hole
   });
 
-  it("builds aspect/elevation danger rose emphasizing mentioned aspects", () => {
-    const rose = buildDangerRose(3, "Dangerous wind-loaded slabs on north and east aspects at upper elevations.");
-    expect(rose.upper.N).toBe(3);
-    expect(rose.upper.E).toBe(3);
-    expect(rose.upper.S).toBe(2);
-    expect(rose.lower.S).toBe(1);
-  });
-
   it("cross-checks drawn 3D tour exposure against regional bulletin", () => {
     const bulletin: AvalancheBulletin = {
       zoneName: "Salt Lake",
@@ -47,16 +38,24 @@ describe("avalanche engine", () => {
       startDate: null,
       endDate: null,
       offSeason: false,
-      rose: buildDangerRose(3, "Dangerous avalanche conditions on north and east aspects."),
+      elevationRatings: null,
     };
     const highRisk = assessTourAvalancheRisk(bulletin, { aspect: "N", maxPitchDeg: 38, avyExposurePct: 0.45 });
     expect(highRisk.severity).toBe("high");
 
     const lowRisk = assessTourAvalancheRisk(bulletin, { aspect: "S", maxPitchDeg: 22, avyExposurePct: 0.04 });
     expect(lowRisk.severity).toBe("low");
+
+    // The center rated the region, not south slopes, so a south-facing route is no safer
+    const south = assessTourAvalancheRisk(bulletin, { aspect: "S", maxPitchDeg: 38, avyExposurePct: 0.45 });
+    expect(south.severity).toBe("high");
+    expect(south.detail).toContain("Utah Avalanche Center rates the region Considerable");
+
+    const highDay = assessTourAvalancheRisk({ ...bulletin, dangerLevel: 4 }, { aspect: "S", maxPitchDeg: 22, avyExposurePct: 0.04 });
+    expect(highDay.severity).toBe("caution");
   });
 
-  it("parses Avalanche Canada, EAWS CAAML v6 (SLF/ALBINA), and Norway Varsom payloads", () => {
+  it("keeps Avalanche Canada's published elevation ratings and parses Norway Varsom payloads", () => {
     const avcan = parseAvCanPoint({
       area: { name: "Sea-to-Sky" },
       url: "https://avalanche.ca/forecasts/sea-to-sky",
@@ -72,38 +71,11 @@ describe("avalanche engine", () => {
             },
           },
         ],
-        problems: [{ data: { aspects: ["N", "NE", "E"] } }],
       },
     });
     expect(avcan?.dangerLevel).toBe(3);
-    expect(avcan?.rose.upper.N).toBe(3);
-    expect(avcan?.rose.upper.S).toBe(2);
-    expect(avcan?.rose.lower.N).toBe(1);
+    expect(avcan?.elevationRatings).toEqual({ alpine: 3, treeline: 2, belowTreeline: 1 });
     expect(avcan?.centerName).toBe("Avalanche Canada");
-
-    const caaml = parseCaamlV6Bulletin(
-      {
-        bulletins: [
-          {
-            regions: [{ regionID: "CH-4211", name: "Valais" }],
-            dangerRatings: [{ mainValue: "considerable" }, { mainValue: "moderate" }],
-            avalancheProblems: [{ aspects: ["N", "NW"] }],
-            avalancheActivity: { highlights: "Fresh wind-drifted snow on steep shady slopes." },
-          },
-        ],
-      },
-      {
-        centerName: "SLF Switzerland",
-        centerId: "SLF",
-        sourceLabel: "SLF (CC BY 4.0)",
-        fallbackLink: "https://www.slf.ch",
-        regionPrefix: "CH-",
-      },
-    );
-    expect(caaml?.dangerLevel).toBe(3);
-    expect(caaml?.zoneName).toBe("Valais");
-    expect(caaml?.rose.upper.N).toBe(3);
-    expect(caaml?.rose.upper.S).toBe(2);
 
     const varsom = parseVarsomWarning([
       {
@@ -115,5 +87,37 @@ describe("avalanche engine", () => {
     expect(varsom?.dangerLevel).toBe(4);
     expect(varsom?.zoneName).toBe("Lyngen");
     expect(varsom?.centerId).toBe("VARSOM");
+    expect(varsom?.elevationRatings).toBeNull();
+  });
+
+  it("leaves an unrated Avalanche Canada band unrated", () => {
+    const b = parseAvCanPoint({
+      report: { dangerRatings: [{ ratings: { alp: { rating: { value: "high" } }, tln: { rating: { value: "norating" } } } }] },
+    });
+    expect(b?.dangerLevel).toBe(4);
+    expect(b?.elevationRatings).toEqual({ alpine: 4, treeline: -1, belowTreeline: -1 });
+  });
+
+  it("uses the Swiss bulletin whose region contains the mountain, and none outside them all", () => {
+    const box = (w: number, s: number, e: number, n: number) => ({
+      type: "Polygon",
+      coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]],
+    });
+    const feed = {
+      features: [
+        { geometry: box(6, 46.5, 7.2, 47.4), properties: { dangerRatings: [{ mainValue: "low" }] } }, // Jura
+        {
+          geometry: box(7, 45.8, 8, 46.3), // Valais
+          properties: { regions: [{ name: "Zermatt" }], dangerRatings: [{ mainValue: "moderate" }, { mainValue: "high" }], highlights: "<p>Fresh wind slabs.</p>" },
+        },
+      ],
+    };
+    const zermatt = parseSlfGeoJson(feed, 45.983, 7.73);
+    expect(zermatt?.dangerLevel).toBe(4);
+    expect(zermatt?.zoneName).toBe("Zermatt");
+    expect(zermatt?.travelAdvice).toBe("Fresh wind slabs.");
+    expect(zermatt?.elevationRatings).toBeNull();
+    expect(parseSlfGeoJson(feed, 45.9237, 6.8694)).toBeNull(); // Chamonix
+    expect(parseSlfGeoJson({ features: [] }, 45.983, 7.73)).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       <header className="mx-auto max-w-2xl space-y-3 text-center">
         <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-5xl">Free to use. Ad-free.</h1>
         <p className="text-base text-ink-soft sm:text-lg">
-          Core GPS tracking, 54 3D mountains, avalanche danger roses, and social replays stay free for every skier. Optional seasonal passes and physical keepsakes keep the lights on.
+          Core GPS tracking, 54 3D mountains, avalanche forecasts, and social replays stay free for every skier. Optional seasonal passes and physical keepsakes keep the lights on.
         </p>
       </header>
 
