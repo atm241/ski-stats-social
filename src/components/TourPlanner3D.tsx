@@ -17,6 +17,7 @@ import { buildMountainScene, type TerrainLayer } from "@/lib/mountain/buildScene
 import { formatSolarHour } from "@/lib/mountain/solar";
 import { mountainUrl } from "@/lib/mountain/source";
 import { createStage, isMobileGpu } from "@/lib/mountain/stage";
+import { loadRelief } from "@/lib/mountain/surface";
 import { densify, type Terrain } from "@/lib/mountain/terrain";
 import type { MountainData } from "@/lib/mountain/types";
 import { analyzeTourWaypoints, tourToGpx, type TourPlanView, type TourWaypoint } from "@/lib/tourPlanner";
@@ -149,9 +150,10 @@ export function TourPlanner3D({
     };
 
     load()
-      .then((data) => {
-        if (disposed) return;
-        cleanup = mount(el, data);
+      .then(async (data) => [data, await loadRelief(data.slug)] as const)
+      .then(([data, relief]) => {
+        if (disposed) return relief?.dispose();
+        cleanup = mount(el, data, relief);
         setStatus("ready");
         // Restore any saved offline draft waypoints for this mountain once loaded
         try {
@@ -166,9 +168,9 @@ export function TourPlanner3D({
       })
       .catch(() => !disposed && setStatus("error"));
 
-    function mount(el: HTMLDivElement, data: MountainData) {
+    function mount(el: HTMLDivElement, data: MountainData, relief: THREE.Texture | null) {
       const mobile = isMobileGpu();
-      const built = buildMountainScene(data, { mobile, contours: true });
+      const built = buildMountainScene(data, { mobile, relief });
       built.setTerrainLayer("slope");
       setTerrain(built.terrain);
       const stage = createStage(el, built, {

@@ -90,5 +90,16 @@ export function facing(terrain: Terrain, runPaths: [number, number][][]): THREE.
     flow.x += (x1 - x0) * down;
     flow.y += (z1 - z0) * down;
   }
+  if (flow.lengthSq() > 1) return flow.normalize();
+  // no runs mapped: look from the low side of the area
+  let mean = 0;
+  const spots: [number, number, number][] = [];
+  for (let r = 0; r <= 8; r++)
+    for (let c = 0; c <= 8; c++) {
+      const [x, z] = [(c / 8 - 0.5) * terrain.widthM, (r / 8 - 0.5) * terrain.depthM];
+      spots.push([x, z, terrain.yAt(x, z)]);
+      mean += spots[spots.length - 1][2] / 81;
+    }
+  for (const [x, z, y] of spots) flow.add(new THREE.Vector2(x, z).multiplyScalar((mean - y) / 1e4));
   return flow.lengthSq() > 1 ? flow.normalize() : new THREE.Vector2(0.39, 0.92);
 }

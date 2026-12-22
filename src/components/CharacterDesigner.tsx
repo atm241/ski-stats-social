@@ -289,6 +289,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
       sprayMat.dispose();
       sprayMesh.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       el.replaceChildren();
     };
   }, []);

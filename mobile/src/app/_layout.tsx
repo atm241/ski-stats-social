@@ -33,8 +33,9 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="day/[id]" options={{ title: "Day" }} />
         <Stack.Screen name="u/[username]" options={{ title: "" }} />
-        <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false }} />
-        <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false }} />
+        {/* iOS 26 goes back on a swipe from anywhere on the screen, which steals drags on the map: edge only here. */}
+        <Stack.Screen name="replay/[id]" options={{ title: "3D replay", headerTransparent: false, fullScreenGestureEnabled: false }} />
+        <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false, fullScreenGestureEnabled: false }} />
         <Stack.Screen name="trail/[mountain]/[trail]" options={{ title: "Trail" }} />
         <Stack.Screen name="people" options={{ title: "Find friends" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />

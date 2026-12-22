@@ -81,7 +81,7 @@ export function MapModeToggle({ variant = "glass" }: { variant?: "glass" | "card
           type="button"
           onClick={() => setMode(id)}
           aria-pressed={mode === id}
-          title={id === "lite" ? "Zero-WebGL 2D map (saves battery)" : "Full 3D diorama"}
+          title={id === "lite" ? "Zero-WebGL 2D map (saves battery)" : "Full 3D map"}
           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${mode === id ? on : "text-ink-soft hover:text-ink"}`}
         >
           <Icon size={12} aria-hidden />

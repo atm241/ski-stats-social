@@ -22,7 +22,8 @@ export interface SolarLightState {
   zenith: string;
   mid: string;
   horizon: string;
-  fog: string;
+  /** colour the surrounding valleys fade into */
+  mist: string;
   exposure: number;
 }
 
@@ -31,7 +32,7 @@ const RAD = 180 / Math.PI;
 const COMPASS: AspectCompass[] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 /**
- * Computes solar position and Niehues atmospheric palette for a local solar hour (e.g. 7.0..18.0)
+ * Computes solar position and sky colours for a local solar hour (e.g. 7.0..18.0)
  * on a mid-winter ski day (Feb 15, dayOfYear = 46 by default; negative lat auto-shifts to Jul 15).
  */
 export function solarLightAt(latDeg: number, localHour: number, dayOfYear?: number): SolarLightState {
@@ -73,7 +74,6 @@ export function solarLightAt(latDeg: number, localHour: number, dayOfYear?: numb
   const lowMid = isAfternoon ? "#c99882" : "#b87da0";
   const lowHorizon = isAfternoon ? "#fbd5a5" : "#f7beae";
   const lowSun = isAfternoon ? "#ffa95e" : "#ff9678";
-  const lowFog = isAfternoon ? "#ebd3bb" : "#e3cad1";
 
   return {
     sunDir: [sx, sy, sz],
@@ -82,13 +82,13 @@ export function solarLightAt(latDeg: number, localHour: number, dayOfYear?: numb
     zenith: mixHex(lowZenith, "#1c5eb8", low),
     mid: mixHex(lowMid, "#7eb8e8", low),
     horizon: mixHex(lowHorizon, "#e8f2fc", low),
-    fog: mixHex(lowFog, "#d9e7f5", low),
+    mist: mixHex(isAfternoon ? "#8f93b0" : "#a19bbd", "#c6d7e8", low),
     sunColor: mixHex(lowSun, "#fff5e4", low),
-    sunIntensity: 2.3 + 0.55 * low,
-    hemiSky: mixHex(isAfternoon ? "#a8b4d8" : "#b292d4", "#8ec5f8", low),
-    hemiGround: mixHex("#44426e", "#5b77a8", low),
-    hemiIntensity: 0.85 + 0.12 * low,
-    exposure: 1.02 + 0.04 * low,
+    sunIntensity: 2.7 + 0.4 * low,
+    hemiSky: mixHex(isAfternoon ? "#a8b4d8" : "#b0a6d8", "#b7cdf0", low),
+    hemiGround: mixHex("#a59fb8", "#c3cbd8", low),
+    hemiIntensity: 1.35 + 0.25 * low,
+    exposure: 1,
   };
 }
 

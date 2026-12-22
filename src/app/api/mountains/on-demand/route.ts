@@ -3,7 +3,7 @@ import { buildGlobalMountain } from "@/lib/mountain/terrarium";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 /**
- * On-demand global 3D terrain endpoint: builds a Niehues-ready MountainData JSON for ANY
+ * On-demand global 3D terrain endpoint: builds a MountainData JSON for ANY
  * resort or backcountry peak on Earth using AWS Terrarium DEM + OSM Overpass ski trails.
  */
 export async function GET(req: Request) {
