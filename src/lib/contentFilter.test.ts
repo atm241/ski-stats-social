@@ -14,7 +14,7 @@ describe("languageError", () => {
   });
 
   it("never refuses a name that's on one of our maps", () => {
-    const refused = readdirSync("public/mountains").flatMap((f) => {
+    const refused = readdirSync("public/mountains").filter((f) => f.endsWith(".json")).flatMap((f) => {
       const m = JSON.parse(readFileSync(`public/mountains/${f}`, "utf8")) as Partial<MountainData>;
       return [...(m.runs ?? []), ...(m.lifts ?? []), ...(m.peaks ?? [])].flatMap((x) => (languageError(x.name) ? [`${f}: ${x.name}`] : []));
     });
