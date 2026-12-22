@@ -11,6 +11,11 @@ export interface ApiUser {
   avatarUrl?: string | null;
 }
 
+/** GET /api/safety/block: the people you blocked, latest first. */
+export interface ApiBlocked {
+  blocked: ApiUser[];
+}
+
 export interface ApiDaySummary {
   id: string;
   user: ApiUser;

@@ -1,7 +1,8 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
 import { prisma } from "./db";
-import { friendIds, followingIds, syncFriendshipCompanions } from "./social";
+import { hiddenUserIds } from "./safety";
+import { friendIds, followingIds, isFollowing, syncFriendshipCompanions } from "./social";
 import { newUploadToken } from "./tokens";
 
 /** Finding people: search, suggestions, and invite links that make two people friends in one tap. */
@@ -12,8 +13,9 @@ const SEARCH_LIMIT = 20;
 export async function searchPeople(q: string, me: User | null) {
   const term = q.trim().replace(/^@/, "").slice(0, 40);
   if (term.length < 2) return [];
+  const hidden = await hiddenUserIds(me?.id);
   const users = await prisma.user.findMany({
-    where: { OR: [{ username: { contains: term, mode: "insensitive" } }, { displayName: { contains: term, mode: "insensitive" } }], ...(me ? { NOT: { id: me.id } } : {}) },
+    where: { OR: [{ username: { contains: term, mode: "insensitive" } }, { displayName: { contains: term, mode: "insensitive" } }], id: { notIn: [...hidden, ...(me ? [me.id] : [])] } },
     take: SEARCH_LIMIT * 2,
   });
   const friends = new Set(me ? await friendIds(me.id) : []);
@@ -29,12 +31,13 @@ export type Suggestion = { user: User; reason: string };
  * then people with days at the same mountains. Never people you already follow.
  */
 export async function suggestions(me: User, take = 8): Promise<Suggestion[]> {
-  const [following, friends, followers] = await Promise.all([
+  const [following, friends, followers, hidden] = await Promise.all([
     followingIds(me.id),
     friendIds(me.id),
     prisma.follow.findMany({ where: { followingId: me.id }, select: { followerId: true } }),
+    hiddenUserIds(me.id),
   ]);
-  const skip = new Set([me.id, ...following]);
+  const skip = new Set([me.id, ...following, ...hidden]);
   const out = new Map<string, string>();
   const add = (id: string, reason: string) => !skip.has(id) && !out.has(id) && out.set(id, reason);
 
@@ -68,11 +71,30 @@ export async function inviteCodeFor(userId: string) {
   return code;
 }
 
-export const inviterFor = (code: string) => prisma.user.findUnique({ where: { inviteCode: code } });
+/** Whose invite link this is, or null if there's no such link or `me` and they can't see each other. */
+export async function inviterFor(code: string, me: Pick<User, "id"> | null = null) {
+  const inviter = await prisma.user.findUnique({ where: { inviteCode: code } });
+  return inviter && !(await hiddenUserIds(me?.id)).has(inviter.id) ? inviter : null;
+}
+
+/** Follow or unfollow someone by username. False if there's nobody by that name `me` can follow. */
+export async function setFollowing(me: Pick<User, "id">, username: string, follow: boolean) {
+  const them = await prisma.user.findUnique({ where: { username }, select: { id: true } });
+  if (!them || them.id === me.id) return false;
+  const key = { followerId: me.id, followingId: them.id };
+  if (!follow) {
+    await prisma.follow.deleteMany({ where: key });
+    return true;
+  }
+  if ((await hiddenUserIds(me.id)).has(them.id)) return false;
+  await prisma.follow.upsert({ where: { followerId_followingId: key }, create: key, update: {} });
+  if (await isFollowing(them.id, me.id)) await syncFriendshipCompanions(me.id, them.id);
+  return true;
+}
 
 /** Accepting an invite: both follow each other, which is what "friends" means here. */
 export async function becomeFriends(a: string, b: string) {
-  if (a === b) return;
+  if (a === b || (await hiddenUserIds(a)).has(b)) return;
   await prisma.$transaction([
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: a, followingId: b } }, create: { followerId: a, followingId: b }, update: {} }),
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: b, followingId: a } }, create: { followerId: b, followingId: a }, update: {} }),

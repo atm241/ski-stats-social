@@ -1,8 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { User } from "@/generated/prisma/client";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { loadMountain } from "./mountain/registry";
+import { hiddenUserIds } from "./safety";
 import { friendIds } from "./social";
 import { projectOnMountain } from "./radarProjection";
 
@@ -69,7 +71,8 @@ export async function getCrewSession(code: string, me: User | null): Promise<Cre
       },
     },
   });
-  if (!s || s.expiresAt <= new Date()) return null;
+  const hidden = await hiddenUserIds(me?.id);
+  if (!s || s.expiresAt <= new Date() || hidden.has(s.hostId)) return null;
   return {
     id: s.id,
     code: s.code,
@@ -77,7 +80,7 @@ export async function getCrewSession(code: string, me: User | null): Promise<Cre
     title: s.title,
     expiresAt: s.expiresAt.toISOString(),
     host: s.host,
-    members: s.pings.map((p) => ({
+    members: s.pings.filter((p) => !hidden.has(p.userId)).map((p) => ({
       user: p.user,
       lat: p.lat,
       lon: p.lon,
@@ -103,6 +106,7 @@ export async function activeMountainSessions(mountain: string, me: User | null) 
     where: {
       mountain,
       expiresAt: { gt: new Date() },
+      hostId: { notIn: [...(await hiddenUserIds(me.id))] },
       OR: [{ hostId: me.id }, { pings: { some: { userId: me.id } } }, ...(friends.length ? [{ hostId: { in: friends } }] : [])],
     },
     orderBy: { createdAt: "desc" },
@@ -128,7 +132,7 @@ export async function upsertCrewPing(
   input: { lat?: unknown; lon?: unknown; eleM?: unknown; speedMps?: unknown; shout?: unknown },
 ) {
   const session = await prisma.crewSession.findUnique({ where: { code: code.toUpperCase() } });
-  if (!session || session.expiresAt <= new Date()) return { error: "Session not found or expired." as const, status: 404 as const };
+  if (!session || session.expiresAt <= new Date() || (await hiddenUserIds(userId)).has(session.hostId)) return { error: "Session not found or expired." as const, status: 404 as const };
 
   const existing = await prisma.crewPing.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId } } });
   const mt = await loadMountain(session.mountain);
@@ -140,6 +144,9 @@ export async function upsertCrewPing(
 
   const proj = projectOnMountain(mt, lat, lon, speedMps);
   const shout = typeof input.shout === "string" ? input.shout.trim().slice(0, 60) || null : undefined;
+
+  const rude = languageError(shout);
+  if (rude) return { error: rude, status: 400 as const };
 
   const ping = await prisma.crewPing.upsert({
     where: { sessionId_userId: { sessionId: session.id, userId } },

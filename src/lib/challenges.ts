@@ -2,9 +2,11 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { User } from "@/generated/prisma/client";
 import { CHALLENGE_METRICS, type ChallengeMetric } from "./challengesShared";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { listMountains, loadMountain } from "./mountain/registry";
 import { currentSeasonKey } from "./season";
+import { hiddenUserIds } from "./safety";
 import { parseSkierKit, type SkierKit } from "./skierKit";
 import { friendIds } from "./social";
 
@@ -86,6 +88,9 @@ export async function createChallenge(
   const startDate = typeof input.startDate === "string" && DATE_RE.test(input.startDate) ? input.startDate : null;
   const endDate = typeof input.endDate === "string" && DATE_RE.test(input.endDate) ? input.endDate : null;
 
+  const rude = languageError(title, description);
+  if (rude) return { error: rude };
+
   let mountainSlug: string | null = null;
   if (typeof input.mountainSlug === "string" && input.mountainSlug.trim()) {
     const slug = input.mountainSlug.trim();
@@ -113,20 +118,17 @@ export async function createChallenge(
 }
 
 export async function listChallenges(me: User | null): Promise<ChallengeSummary[]> {
-  const [friends, mountains] = await Promise.all([me ? friendIds(me.id) : Promise.resolve<string[]>([]), listMountains()]);
+  const [friends, hidden, mountains] = await Promise.all([me ? friendIds(me.id) : Promise.resolve<string[]>([]), hiddenUserIds(me?.id), listMountains()]);
   const nameBySlug = new Map(mountains.map((m) => [m.slug, m.name]));
 
   const rows = await prisma.challenge.findMany({
-    where: me
-      ? {
-          OR: [
-            { visibility: "public" },
-            { creatorId: me.id },
-            { members: { some: { userId: me.id } } },
-            ...(friends.length ? [{ visibility: "friends", creatorId: { in: friends } }] : []),
-          ],
-        }
-      : { visibility: "public" },
+    where: {
+      creatorId: { notIn: [...hidden] },
+      OR: [
+        { visibility: "public" },
+        ...(me ? [{ creatorId: me.id }, { members: { some: { userId: me.id } } }, { visibility: "friends", creatorId: { in: friends } }] : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 30,
     include: {
@@ -167,7 +169,9 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
       },
     },
   });
-  if (!row) return null;
+  const hidden = await hiddenUserIds(me?.id);
+  if (!row || hidden.has(row.creatorId)) return null;
+  const members = row.members.filter((m) => !hidden.has(m.userId));
 
   let mountainName: string | null = null;
   let resortFilter: string[] | null = null;
@@ -181,7 +185,7 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
     }
   }
 
-  const memberIds = row.members.map((m) => m.userId);
+  const memberIds = members.map((m) => m.userId);
   const days = memberIds.length
     ? await prisma.skiDay.findMany({
         where: {
@@ -211,7 +215,7 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
     byUser.set(d.userId, list);
   }
 
-  const standings: ChallengeMemberStanding[] = row.members
+  const standings: ChallengeMemberStanding[] = members
     .map((m) => {
       const userDays = byUser.get(m.userId) ?? [];
       let progress = 0;
@@ -253,7 +257,7 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
     visibility: row.visibility === "friends" ? "friends" : "public",
     creatorName: row.creator.displayName,
     creatorUsername: row.creator.username,
-    memberCount: row.members.length,
+    memberCount: members.length,
     joined: me ? row.members.some((m) => m.userId === me.id) : false,
     standings,
     completedCount: standings.filter((s) => s.completed).length,
@@ -261,8 +265,8 @@ export async function getChallenge(code: string, me: User | null): Promise<Chall
 }
 
 export async function joinChallenge(userId: string, code: string) {
-  const ch = await prisma.challenge.findUnique({ where: { code: code.toUpperCase() }, select: { id: true } });
-  if (!ch) return false;
+  const ch = await prisma.challenge.findUnique({ where: { code: code.toUpperCase() }, select: { id: true, creatorId: true } });
+  if (!ch || (await hiddenUserIds(userId)).has(ch.creatorId)) return false;
   await prisma.challengeMember.upsert({
     where: { challengeId_userId: { challengeId: ch.id, userId } },
     create: { challengeId: ch.id, userId },

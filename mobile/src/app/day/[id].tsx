@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { reportContent } from "@/lib/safety";
 import { Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import type { ApiDayDetail } from "@shared/apiTypes";
 import { duration, feet, miles, mph, prettyDate } from "@shared/format";
@@ -31,6 +32,7 @@ function AltitudeChart({ profile }: { profile: [number, number][] }) {
 
 export default function DayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { token } = useAuth();
   const { data, error, reload } = useApi<ApiDayDetail>(`/api/days/${id}`);
   if (!data) return <Loading error={error} />;
   const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: data.timezone });
@@ -122,6 +124,12 @@ export default function DayScreen() {
           })}
         </Card>
       </Section>
+
+      {token && !data.isMine && (
+        <Text accessibilityRole="button" onPress={() => reportContent(token, "day", data.id)} style={{ color: C.inkFaint, textAlign: "center", paddingVertical: 20 }}>
+          Report this day
+        </Text>
+      )}
     </ScrollView>
   );
 }
@@ -156,7 +164,7 @@ function RunActions({ run, mountain }: { run: TimelineRun; mountain: string }) {
 }
 
 function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }) {
-  const { token } = useAuth();
+  const { token, me } = useAuth();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,16 +190,25 @@ function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }
       <Card style={{ padding: 14, gap: 14 }}>
         {day.comments.map((c) => (
           <View key={c.id} style={{ flexDirection: "row", gap: 10 }}>
-            <Avatar user={c.user} size={28} />
+            <Pressable onPress={() => router.push({ pathname: "/u/[username]", params: { username: c.user.username } })} accessibilityLabel={`${c.user.displayName}'s profile`}>
+              <Avatar user={c.user} size={28} />
+            </Pressable>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
                 <Text style={{ color: C.ink, fontWeight: "500" }}>{c.user.displayName}</Text>
                 <Text style={{ color: C.inkFaint, fontSize: 11 }}>{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</Text>
-                {c.canDelete && (
-                  <Text onPress={() => remove(c.id)} style={{ color: C.inkFaint, fontSize: 11, marginLeft: "auto" }}>
-                    Delete
-                  </Text>
-                )}
+                <View style={{ flexDirection: "row", gap: 14, marginLeft: "auto" }}>
+                  {me && me.username !== c.user.username && (
+                    <Text accessibilityRole="button" onPress={() => reportContent(token, "comment", c.id)} style={{ color: C.inkFaint, fontSize: 11 }}>
+                      Report
+                    </Text>
+                  )}
+                  {c.canDelete && (
+                    <Text accessibilityRole="button" onPress={() => remove(c.id)} style={{ color: C.inkFaint, fontSize: 11 }}>
+                      Delete
+                    </Text>
+                  )}
+                </View>
               </View>
               <Text style={{ color: C.inkSoft, marginTop: 2 }}>{c.body}</Text>
             </View>

@@ -75,7 +75,7 @@ export function DayMediaBar({
     });
     setSavingCaption(false);
     if (!res.ok) {
-      setError("Couldn't save note.");
+      setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save note.");
       return;
     }
     setCaption(cleaned);

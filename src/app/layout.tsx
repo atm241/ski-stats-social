@@ -5,9 +5,11 @@ import Link from "next/link";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Logo } from "@/components/Art";
 import { Avatar } from "@/components/Avatar";
+import { LegalLinks } from "@/components/Legal";
 import { MainNav, TabBar } from "@/components/MainNav";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
+import { isModerator, openReportCount } from "@/lib/moderation";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -23,6 +25,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
+  const reports = isModerator(user) ? await openReportCount() : null;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -43,7 +46,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     <Upload size={14} aria-hidden />
                     Upload
                   </Link>
-                  <AccountMenu name={user.displayName} username={user.username}>
+                  <AccountMenu name={user.displayName} username={user.username} reports={reports}>
                     <Avatar user={user} size={32} />
                   </AccountMenu>
                 </>
@@ -56,13 +59,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 pt-6 pb-16">{children}</main>
-        <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-line px-4 pt-6 pb-24 text-xs text-ink-faint md:pb-6">
+        <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line px-4 pt-6 pb-24 text-xs text-ink-faint md:pb-6">
           <span>
             Resort boundaries © <a className="underline hover:text-ink-soft" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
           </span>
-          <Link href="/pricing" className="font-medium text-ink-soft underline hover:text-accent">
-            Pricing
-          </Link>
+          <nav aria-label="About" className="flex flex-wrap gap-x-4 gap-y-1">
+            <LegalLinks />
+            <Link href="/pricing" className="text-ink-soft underline hover:text-accent">
+              Pricing
+            </Link>
+          </nav>
         </footer>
         <TabBar username={user?.username} />
       </body>

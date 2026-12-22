@@ -17,7 +17,8 @@ export const metadata = { title: "Ski with me" };
 /** Landing page for someone's invite link. Accepting makes you friends (you follow each other). */
 export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const [inviter, me] = await Promise.all([inviterFor(code), currentUser()]);
+  const me = await currentUser();
+  const inviter = await inviterFor(code, me);
   if (!inviter) notFound();
   if (me?.id === inviter.id) redirect("/people");
   const season = currentSeasonKey();

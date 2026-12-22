@@ -7,8 +7,8 @@ import { signOut } from "@/app/actions";
 
 const ITEM = "block w-full rounded px-3 py-2 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-none";
 
-/** Your avatar: account pages that aren't part of day-to-day use. */
-export function AccountMenu({ name, username, children }: { name: string; username: string; children: React.ReactNode }) {
+/** Your avatar: account pages that aren't part of day-to-day use. `reports`: how many are open, for moderators only. */
+export function AccountMenu({ name, username, reports, children }: { name: string; username: string; reports: number | null; children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -73,6 +73,11 @@ export function AccountMenu({ name, username, children }: { name: string; userna
             <Link href="/pricing" onClick={close} className={ITEM}>
               Pricing
             </Link>
+            {reports !== null && (
+              <Link href="/moderation" onClick={close} className={ITEM}>
+                Reports{reports > 0 && <span className="num ml-2 text-accent">{reports}</span>}
+              </Link>
+            )}
           </div>
           <form action={signOut} className="mt-1 border-t border-line pt-1">
             <button className={ITEM}>Sign out</button>

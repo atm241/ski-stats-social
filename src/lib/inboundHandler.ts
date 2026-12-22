@@ -17,7 +17,7 @@ export type InboundOutcome = "no-account" | "no-attachments" | "processed";
 export async function handleInboundEmail(email: InboundEmail): Promise<InboundOutcome> {
   const token = tokenFromRecipients(email.recipients);
   const user = token ? await prisma.user.findUnique({ where: { uploadToken: token } }) : null;
-  if (!user) return "no-account";
+  if (!user || user.suspendedAt) return "no-account";
 
   const files = email.attachments.filter((a) => isGpxName(a.name) || /gpx/i.test(a.contentType)).slice(0, MAX_ATTACHMENTS);
   if (files.length === 0) {

@@ -8,6 +8,7 @@ import { loadMountain, mountainSlugForResort } from "./mountain/registry";
 import { currentSeasonKey } from "./season";
 import { followCounts, followingIds, isFollowing, skiedWithSummary } from "./social";
 import { canSeeDay, dayFilter, trackFor, visibleDays } from "./privacy";
+import { hiddenUserIds } from "./safety";
 import { activeShareCodeForDay } from "./shareLinks";
 import { mountainCompletions } from "./stats";
 import { labelSegments } from "./trails";
@@ -32,7 +33,7 @@ export async function loadDay(id: string, me: User | null) {
   const isMine = me?.id === day.userId;
   const [companions, comments, runs, shareCode] = await Promise.all([
     skiedWithSummary(day, await visibleDays(me)),
-    dayComments(day.id),
+    dayComments(day.id, me),
     prisma.run.findMany({ where: { dayId: day.id }, include: { likes: me ? { where: { userId: me.id }, select: { userId: true } } : false } }),
     isMine ? activeShareCodeForDay(me!.id, day.id) : Promise.resolve(null),
   ]);
@@ -62,7 +63,7 @@ export type DayView = NonNullable<Awaited<ReturnType<typeof loadDay>>>;
  */
 export async function loadProfile(username: string, me: User | null, season?: string) {
   const user = await prisma.user.findUnique({ where: { username }, include: { days: { orderBy: [{ localDate: "desc" }, { startedAt: "desc" }] } } });
-  if (!user) return null;
+  if (!user || (user.id !== me?.id && (await hiddenUserIds(me?.id)).has(user.id))) return null;
   const seasons = [...new Set(user.days.map((d) => d.seasonKey))];
   const key = season && seasons.includes(season) ? season : seasons.includes(currentSeasonKey()) ? currentSeasonKey() : (seasons[0] ?? currentSeasonKey());
   const [canSee, visible] = await Promise.all([dayFilter(me), visibleDays(me)]);
