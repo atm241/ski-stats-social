@@ -40,6 +40,7 @@ model User {
   following   Follow[] @relation("follower")
   followers   Follow[] @relation("following")
   apiTokens   ApiToken[]
+  watchPairings WatchPairing[]
   comments    Comment[]
   runs        Run[]
   liftRides   LiftRide[]
@@ -96,6 +97,21 @@ model ApiToken {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+/// A watch waiting to be connected: it shows `code`, someone signed in enters it, and the watch swaps
+/// its secret for an API token. Rows last a few minutes and are deleted once used.
+model WatchPairing {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  /// SHA-256 of the secret only the watch holds, so knowing the code is not enough to get the token.
+  secretHash String   @unique
+  /// Set once someone signed in enters the code.
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+
+  @@index([expiresAt])
 }
 
 /// One-way follow (like Strava): following someone puts their days in your feed and friends board.

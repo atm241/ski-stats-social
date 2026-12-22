@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ConnectWatchSection } from "@/components/ConnectWatch";
 import { HealthSection } from "@/components/HealthSync";
 import { ProfileView } from "@/components/Profile";
 import { Button, Loading, Section, useStyles } from "@/components/ui";
@@ -37,6 +38,7 @@ export default function YouScreen() {
         <>
           <AppearanceSection />
           <HealthSection />
+          <ConnectWatchSection />
           <AccountActions username={me.username} />
         </>
       }

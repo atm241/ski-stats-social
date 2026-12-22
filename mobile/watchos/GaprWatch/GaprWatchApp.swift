@@ -6,13 +6,21 @@ import AppIntents
 struct GaprWatchApp: App {
     @StateObject private var workout = SkiWorkoutManager()
     @StateObject private var sync = WatchSyncManager()
-    @StateObject private var uploader = GaprDirectUploader()
+    @StateObject private var account: WatchAccount
+    @StateObject private var uploader: GaprDirectUploader
+
+    init() {
+        let account = WatchAccount()
+        _account = StateObject(wrappedValue: account)
+        _uploader = StateObject(wrappedValue: GaprDirectUploader(account: account))
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(workout)
                 .environmentObject(sync)
+                .environmentObject(account)
                 .environmentObject(uploader)
                 .onAppear {
                     sync.activate()
@@ -56,6 +64,7 @@ struct RootView: View {
 struct StartView: View {
     @EnvironmentObject private var workout: SkiWorkoutManager
     @EnvironmentObject private var uploader: GaprDirectUploader
+    @EnvironmentObject private var account: WatchAccount
 
     var body: some View {
         ScrollView {
@@ -89,7 +98,21 @@ struct StartView: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                if uploader.pendingCount > 0 {
+                if !account.isConnected {
+                    NavigationLink {
+                        ConnectView()
+                    } label: {
+                        Label("Connect account", systemImage: "link")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    if uploader.pendingCount > 0 {
+                        Text("\(uploader.pendingCount) saved on this watch, waiting to upload")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                } else if uploader.pendingCount > 0 {
                     Button {
                         Task { await uploader.uploadAllPending() }
                     } label: {

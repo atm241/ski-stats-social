@@ -12,6 +12,17 @@ Apple Health day. Delivered files use `source: "recorder"`.
 > This folder is a **scaffold of source files**, not an Xcode project. watchOS apps can't be built by
 > Expo/EAS, so the watch app ships as its own target(s) created in Xcode. Steps below.
 
+## Building and connecting to an account
+
+`xcodegen generate` in this folder makes `GaprWatch.xcodeproj` from `project.yml`; CI compiles it on
+every change (`.github/workflows/apple.yml`).
+
+No account or token is built into the app, so the same build works for anyone. On the watch, tap
+**Connect account** and enter the code it shows in the iPhone app (You) or on the website (Settings,
+Adding days). The watch keeps its token in the keychain and uploads straight to `POST /api/uploads`.
+Revoking it in Settings signs the watch out; days not uploaded yet stay on the watch. An old
+`WatchSecrets.local.swift` is no longer used and can be deleted.
+
 ## Contents
 
 ```

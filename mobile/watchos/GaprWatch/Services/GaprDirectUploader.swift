@@ -25,16 +25,15 @@ final class GaprDirectUploader: ObservableObject {
     private let fm = FileManager.default
     private let queueDir: URL
 
-    init() {
+    private let account: WatchAccount
+
+    init(account: WatchAccount) {
+        self.account = account
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         queueDir = docs.appendingPathComponent("PendingUploads", isDirectory: true)
         try? fm.createDirectory(at: queueDir, withIntermediateDirectories: true)
         refreshPendingCount()
-    }
-
-    var isConfigured: Bool {
-        !WatchSecrets.bearerToken.isEmpty && WatchSecrets.bearerToken.hasPrefix("pp_")
     }
 
     /// Saves a completed session's GPX to disk first, then immediately tries uploading to Gapr.
@@ -69,8 +68,8 @@ final class GaprDirectUploader: ObservableObject {
         pendingCount = files.count
         guard !files.isEmpty else { return }
 
-        guard isConfigured else {
-            state = .queuedOffline("Saved locally (no Watch token)")
+        guard let token = account.token else {
+            state = .queuedOffline("Saved on Watch. Connect your account to upload.")
             return
         }
 
@@ -87,9 +86,13 @@ final class GaprDirectUploader: ObservableObject {
         for fileURL in files {
             do {
                 let gpx = try String(contentsOf: fileURL, encoding: .utf8)
-                let summary = try await postGpx(name: fileURL.lastPathComponent, gpx: gpx)
+                let summary = try await postGpx(name: fileURL.lastPathComponent, gpx: gpx, token: token)
                 try? fm.removeItem(at: fileURL)
                 lastSummary = summary
+            } catch UploadError.signedOut {
+                account.tokenRejected()
+                lastError = "Connect your account to upload."
+                break
             } catch {
                 lastError = error.localizedDescription
             }
@@ -135,8 +138,8 @@ final class GaprDirectUploader: ObservableObject {
         let error: String?
     }
 
-    private func postGpx(name: String, gpx: String) async throws -> String {
-        guard let url = URL(string: "\(WatchSecrets.apiBase)/api/uploads") else {
+    private func postGpx(name: String, gpx: String, token: String) async throws -> String {
+        guard let url = URL(string: "\(WatchAccount.apiBase)/api/uploads") else {
             throw UploadError.message("Invalid server URL")
         }
 
@@ -144,7 +147,7 @@ final class GaprDirectUploader: ObservableObject {
         req.httpMethod = "POST"
         req.timeoutInterval = 30
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(WatchSecrets.bearerToken)", forHTTPHeaderField: "Authorization")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.httpBody = try JSONEncoder().encode(
             UploadRequest(source: "recorder", files: [.init(name: name, gpx: gpx)])
         )
@@ -153,6 +156,8 @@ final class GaprDirectUploader: ObservableObject {
         guard let http = resp as? HTTPURLResponse else {
             throw UploadError.message("No server response")
         }
+
+        if http.statusCode == 401 { throw UploadError.signedOut }
 
         let decoded = try? JSONDecoder().decode(UploadResponse.self, from: data)
         guard http.statusCode == 200 else {
@@ -181,8 +186,12 @@ final class GaprDirectUploader: ObservableObject {
 
     private enum UploadError: LocalizedError {
         case message(String)
+        case signedOut
         var errorDescription: String? {
-            switch self { case .message(let m): return m }
+            switch self {
+            case .message(let m): return m
+            case .signedOut: return "Connect your account to upload."
+            }
         }
     }
 }

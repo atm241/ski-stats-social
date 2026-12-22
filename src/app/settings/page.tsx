@@ -18,6 +18,7 @@ import { PrivacyForm } from "./PrivacyForm";
 import { QuiverPanel } from "./QuiverPanel";
 import { isVisibility } from "@/lib/visibility";
 import { safeNext } from "@/lib/nextPath";
+import { ConnectWatch } from "./ConnectWatch";
 import { SyncTokens } from "./SyncTokens";
 
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -221,8 +222,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </div>
               </section>
 
+              <section id="watch">
+                <SectionTitle>Apple Watch app</SectionTitle>
+                <ConnectWatch />
+              </section>
+
               <section>
-                <SectionTitle>Phone app</SectionTitle>
+                <SectionTitle>Connected devices</SectionTitle>
                 <SyncTokens tokens={tokens.map((t) => ({ id: t.id, name: t.name, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))} />
               </section>
             </>
