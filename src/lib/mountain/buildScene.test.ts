@@ -26,14 +26,14 @@ const data: MountainData = {
 };
 
 const positions = (root: THREE.Group, kind: string) => {
-  const mesh = root.getObjectByName(`trees:${kind}`) as THREE.InstancedMesh | undefined;
-  if (!mesh) return [];
+  const chunks = (root.getObjectByName(`trees:${kind}`)?.children ?? []).filter((o) => o.name === `trees:${kind}`) as THREE.InstancedMesh[];
   const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  return Array.from({ length: mesh.count }, (_, i) => {
-    mesh.getMatrixAt(i, m);
-    return p.setFromMatrixPosition(m).clone();
-  });
+  return chunks.flatMap((mesh) =>
+    Array.from({ length: mesh.instanceMatrix.count }, (_, i) => {
+      mesh.getMatrixAt(i, m);
+      return new THREE.Vector3().setFromMatrixPosition(m);
+    }),
+  );
 };
 
 describe("satellite forest placement", () => {
@@ -73,16 +73,12 @@ describe("lidar cliffs and terrain parks", () => {
     landmarks: [{ name: "Test Cliffs", kind: "cliff", coord: [-111.0, 40.0045] }],
   };
   const scene = buildMountainScene(withExtras);
-  const rocks = scene.root.children.filter((o) => o.name === "cliffs") as THREE.InstancedMesh[];
 
-  it("puts one outcrop on every rock cell, at the cell", () => {
-    expect(rocks.reduce((n, m) => n + m.count, 0)).toBe(20);
-    const m = new THREE.Matrix4();
-    rocks[0].getMatrixAt(0, m);
-    const p = new THREE.Vector3().setFromMatrixPosition(m);
-    expect(p.z).toBeCloseTo(-500 + 60.5 * 8, 0);
-    expect(p.x).toBeGreaterThan(-500 + 10 * 8 - 1);
-    expect(p.x).toBeLessThan(-500 + 30 * 8 + 1);
+  it("paints the rock into the ground cover, at the cells", () => {
+    const { image } = scene.surface.uniforms.uCover.value as THREE.DataTexture;
+    const rock = (x: number, z: number) => image.data![(Math.floor((z / 1000 + 0.5) * image.height) * image.width + Math.floor((x / 1000 + 0.5) * image.width)) * 4];
+    expect(rock(-500 + 20 * 8, -500 + 60.5 * 8)).toBeGreaterThan(100);
+    expect(rock(-500 + 20 * 8, -500 + 80 * 8)).toBe(0);
   });
 
   it("keeps trees off the rock", () => {
@@ -124,20 +120,30 @@ describe("mobile optimization and lift cable batching", () => {
     expect(cableMeshes).toHaveLength(1);
   });
 
-  it("uses lower tree budget and disables tree shadow casting on mobile", () => {
-    const desktop = buildMountainScene(data, { mobile: false });
-    const mobile = buildMountainScene(data, { mobile: true });
-    const desktopCount =
-      positions(desktop.root, "pine").length + positions(desktop.root, "aspen").length + positions(desktop.root, "scrub").length;
-    const mobileCount =
-      positions(mobile.root, "pine").length + positions(mobile.root, "aspen").length + positions(mobile.root, "scrub").length;
-    expect(mobileCount).toBeLessThan(desktopCount);
-    const mobileTrees = mobile.root.children.filter((o) => o.name.startsWith("trees:")) as THREE.InstancedMesh[];
-    expect(mobileTrees.length).toBeGreaterThan(0);
-    expect(mobileTrees.every((m) => m.castShadow === false)).toBe(true);
+  it("plants fewer trees on phones", () => {
+    const count = (mobile: boolean) => {
+      const { root } = buildMountainScene(data, { mobile });
+      return positions(root, "pine").length + positions(root, "aspen").length + positions(root, "scrub").length;
+    };
+    expect(count(true)).toBeLessThan(count(false));
+    expect(count(true)).toBeGreaterThan(0);
   });
 
-  it("decimates huge terrain grids and disables surface shadows on mobile", () => {
+  it("draws fewer, simpler trees as the camera pulls back", () => {
+    const scene = buildMountainScene(data);
+    const drawn = (y: number) => {
+      scene.updateDetail(new THREE.Vector3(0, y, 0));
+      let tris = 0;
+      scene.root.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh && o.name.startsWith("trees:") && o.visible) tris += (o.count * (o.geometry.index?.count ?? o.geometry.attributes.position.count)) / 3;
+      });
+      return tris;
+    };
+    expect(drawn(10_000)).toBeGreaterThan(0);
+    expect(drawn(10_000)).toBeLessThan(drawn(100) * 0.2);
+  });
+
+  it("decimates huge terrain grids on mobile", () => {
     const cols = 200;
     const rows = 200;
     const bigTerrain: MountainData = {
@@ -150,24 +156,5 @@ describe("mobile optimization and lift cable batching", () => {
     const desktopVerts = desktop.surfaceMesh.geometry.attributes.position.count;
     const mobileVerts = mobile.surfaceMesh.geometry.attributes.position.count;
     expect(mobileVerts).toBeLessThan(desktopVerts * 0.35);
-    expect(mobile.surfaceMesh.castShadow).toBe(false);
-    expect(mobile.surfaceMesh.receiveShadow).toBe(false);
-  });
-
-  it("caps steep cliff outcrops on mobile while leaving desktop intact", () => {
-    const cols = 100;
-    const rows = 100;
-    const items: number[] = [];
-    // 5,000 steep rock cells (>= 52° so base keep probability is high)
-    for (let i = 0; i < 5_000; i++) items.push(i, 20150, 0, 60, 12);
-    const rocky: MountainData = {
-      ...data,
-      forest: undefined,
-      cliffs: { cellM: 10, cols, rows, items },
-    };
-    const mobile = buildMountainScene(rocky, { mobile: true });
-    const mobileCliffs = mobile.root.children.filter((o) => o.name === "cliffs") as THREE.InstancedMesh[];
-    expect(mobileCliffs.reduce((n, m) => n + m.count, 0)).toBeLessThanOrEqual(3_500);
-    expect(mobileCliffs.every((m) => m.castShadow === false && m.receiveShadow === false)).toBe(true);
   });
 });

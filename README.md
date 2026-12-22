@@ -68,10 +68,11 @@ GPS tracks are the big columns, and the Prisma client never loads them unless a 
 
 - `npx tsx scripts/build-all.ts <slug>` builds a mountain listed in `scripts/mountains.config.ts` (54 so far, including the large Epic and Ikon resorts). The steps can also run on their own:
   - `build-mountain.ts`: terrain height grid (AWS Terrain Tiles) plus runs, lifts and peaks from OpenStreetMap. Resorts mapped as a point only get a padded box around it.
+  - `build-relief.ts`: one image per mountain (`public/mountains/relief/<slug>.jpg`, ~100 KB) with the ground's slope directions and open sky at ~9 m, for lighting.
   - `build-forest.ts`: tree cover from ESA WorldCover (10 m); evergreen vs. leafless from summer vs. late-fall Sentinel-2 greenness; aspen vs. scrub from Meta/WRI's 1 m canopy height.
   - `build-cliffs.ts`: exposed rock from USGS 3DEP lidar (2 m) in the US; elsewhere, or where lidar covers under half the area, the coarser AWS Terrarium DEM.
   - `build-parks.ts`: terrain parks and halfpipes from OSM and the config, and landmark positions.
-- The scene: `src/lib/mountain/buildScene.ts` assembles it from `props.ts` (low-poly trees, outcrops, park features), `views.ts` (camera views, named lines) and the terrain. `stage.ts` renders it. Named lines (Corbet's, Chimney, McConkey's…) are labelled when the camera is close.
+- The scene: `src/lib/mountain/buildScene.ts` assembles it from `props.ts` (trees, park features), `views.ts` (camera views, named lines) and the terrain. `surface.ts` lights and colours it from images (relief, ground cover, cast shadows), `lod.ts` draws fewer, simpler trees with distance, and `stage.ts` renders it. Named lines (Corbet's, Chimney, McConkey's…) are labelled when the camera is close.
 - `/days/<id>/replay` animates a day on the mountain, with friends who skied with you riding along.
 - **Hosting the files:** they're served from `public/mountains` (gzipped by Next, cached for an hour). In production, set `NEXT_PUBLIC_MOUNTAINS_URL` to a CDN or bucket holding the same files; the browser and the server then both read from there (`src/lib/mountain/source.ts`, `registry.ts`).
 
