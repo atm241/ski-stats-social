@@ -14,10 +14,17 @@ export const UPLOAD_TOKEN_LENGTH = 12;
 
 /** Local part for a user's upload address; ~59 bits, typed rarely so kept readable. */
 export function newUploadToken() {
+  return readableCode(UPLOAD_TOKEN_LENGTH);
+}
+
+function readableCode(length: number) {
   let s = "";
-  for (let i = 0; i < UPLOAD_TOKEN_LENGTH; i++) s += ADDRESS_ALPHABET[randomInt(ADDRESS_ALPHABET.length)];
+  for (let i = 0; i < length; i++) s += ADDRESS_ALPHABET[randomInt(ADDRESS_ALPHABET.length)];
   return s;
 }
+
+/** The short code a watch shows while it waits to be connected to an account. */
+export const newWatchCode = () => readableCode(6);
 
 export function safeEqual(a: string, b: string) {
   const ba = Buffer.from(a);

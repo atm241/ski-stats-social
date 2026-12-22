@@ -1,0 +1,49 @@
+# Compiles the iPhone app (as TestFlight would build it) and the watch app, without signing.
+name: Apple apps
+on:
+  push:
+    paths: ["mobile/**", ".github/workflows/apple.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # one job, so it needs only one of GitHub's Macs: when they're busy, a second job may never get one
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: production
+      EXPO_PUBLIC_API_URL: https://gapr.tail365bd6.ts.net
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Watch app
+        working-directory: mobile/watchos
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project GaprWatch.xcodeproj -scheme GaprWatch -configuration Release \
+            -destination "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: |\*\* BUILD"
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: iPhone app
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          npm ci
+          npx expo prebuild -p ios
+          xcodebuild build -workspace ios/Gapr.xcworkspace -scheme Gapr -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\* BUILD"

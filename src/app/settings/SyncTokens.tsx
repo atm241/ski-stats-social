@@ -10,7 +10,7 @@ export function SyncTokens({ tokens }: { tokens: { id: string; name: string; cre
   return (
     <div className="card space-y-4 p-5 text-sm">
       <p className="text-ink-soft">
-        The Gapr app for iPhone signs in with your email and syncs your Apple Watch ski and snowboard workouts on its own. Each signed-in phone is listed here; revoke one to sign it out.
+        The Gapr app for iPhone signs in with your email and syncs your Apple Watch ski and snowboard workouts on its own. Each signed-in phone and watch is listed here; revoke one to sign it out.
       </p>
       {state.secret ? (
         <div className="space-y-2 rounded-lg border border-good/30 bg-good/10 p-3">
