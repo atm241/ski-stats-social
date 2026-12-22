@@ -5,6 +5,7 @@ import { prisma } from "./db";
 import type { Day } from "./dayRecord";
 import type { MeasuredTrick } from "./imu/tricks";
 import { containsRecording, packPoints } from "./recording";
+import { hiddenUserIds } from "./safety";
 import { prepareRunIndex, rewriteRunIndex, runsWithLikes, writeRunIndex } from "./runs";
 import { syncDayCompanions } from "./social";
 import { autoClusterTrips } from "./trips";
@@ -219,12 +220,14 @@ export interface Leaderboard {
 /**
  * Season leaderboard from the stored season totals: a set of people (a friends board) or the public
  * board of everyone who opted in. Standard competition ranking: ties share a rank, then the next
- * rank skips (1, 1, 3). Equal values are listed by vertical.
+ * rank skips (1, 1, 3). Equal values are listed by vertical. People hidden from `me` are left out of
+ * the rows but still hold their place, so everyone sees the same ranks.
  */
 export async function leaderboard(seasonKey: string, metric: Metric, scope: string[] | "public", opts: { limit?: number; me?: string } = {}): Promise<Leaderboard> {
   const col = METRIC_COLUMN[metric];
   const where = { seasonKey, [col]: { gt: 0 }, ...(scope === "public" ? { user: { globalBoard: true } } : { userId: { in: scope } }) };
-  const [top, total, own] = await Promise.all([
+  const [hidden, top, total, own] = await Promise.all([
+    hiddenUserIds(opts.me),
     prisma.seasonTotal.findMany({ where, include: { user: true }, orderBy: [{ [col]: "desc" }, { verticalM: "desc" }, { userId: "asc" }], take: opts.limit ?? 100 }),
     prisma.seasonTotal.count({ where }),
     opts.me ? prisma.seasonTotal.findFirst({ where: { ...where, userId: opts.me }, include: { user: true } }) : null,
@@ -237,7 +240,7 @@ export async function leaderboard(seasonKey: string, metric: Metric, scope: stri
   });
   const listed = own && rows.find((r) => r.user.id === own.userId);
   const mine = own ? (listed ?? { ...rowOf(own), rank: await rankOf(own[col]) }) : null;
-  return { rows, total, mine };
+  return { rows: rows.filter((r) => !hidden.has(r.user.id)), total, mine };
 }
 
 function rowOf({ user, verticalM, uphillM, days, resorts, backcountryDays, bestDayM, distanceM, skiTimeS }: SeasonTotals & { user: User }) {

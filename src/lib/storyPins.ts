@@ -1,8 +1,9 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { listMountains } from "./mountain/registry";
-import { friendIds } from "./social";
+import { visibleTo } from "./privacy";
 import { STORY_PIN_META, type StoryPinCategory } from "./storyPinsShared";
 
 const VISIBILITIES = new Set(["public", "friends", "private"]);
@@ -23,16 +24,8 @@ export interface StoryPinView {
 }
 
 export async function mountainStoryPins(slug: string, me: User | null): Promise<StoryPinView[]> {
-  const friends = me ? await friendIds(me.id) : [];
   const rows = await prisma.mountainStoryPin.findMany({
-    where: {
-      mountain: slug,
-      OR: [
-        { visibility: "public" },
-        ...(me ? [{ userId: me.id }] : []),
-        ...(friends.length ? [{ visibility: "friends", userId: { in: friends } }] : []),
-      ],
-    },
+    where: { mountain: slug, ...(await visibleTo(me)) },
     orderBy: { createdAt: "desc" },
     take: 40,
     include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
@@ -82,6 +75,8 @@ export async function createStoryPin(
   const category = typeof input.category === "string" && input.category in STORY_PIN_META ? (input.category as StoryPinCategory) : "viewpoint";
   const visibility = typeof input.visibility === "string" && VISIBILITIES.has(input.visibility) ? input.visibility : "public";
   const body = typeof input.body === "string" && input.body.trim() ? input.body.trim().slice(0, 260) : null;
+  const rude = languageError(title, body);
+  if (rude) return { error: rude };
   const rawEle = input.eleM !== undefined && input.eleM !== null ? Number(input.eleM) : NaN;
   const eleM = Number.isFinite(rawEle) ? Math.round(rawEle) : null;
 

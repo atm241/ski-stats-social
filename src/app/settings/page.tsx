@@ -1,5 +1,6 @@
 import { Download, Mail, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
 import { MapModePicker } from "@/components/MapModePicker";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -10,7 +11,8 @@ import { inboundDomain } from "@/lib/inbound";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { userQuiver } from "@/lib/quiver";
 import { parseSkierKit } from "@/lib/skierKit";
-import { regenerateUploadAddress, setGlobalBoard, signOut } from "../actions";
+import { listBlockedUsers } from "@/lib/safety";
+import { regenerateUploadAddress, setGlobalBoard, signOut, unblockAction } from "../actions";
 import { CopyButton } from "./CopyButton";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
@@ -43,11 +45,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { welcome, next: rawNext, section: rawSection } = await searchParams;
   const section = SECTIONS.find((s) => s.id === rawSection)?.id ?? "profile";
   const next = safeNext(rawNext);
-  const [uploads, tokens, quiver, dayCount] = await Promise.all([
+  const [uploads, tokens, quiver, dayCount, blocked] = await Promise.all([
     prisma.upload.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" }, take: 25 }),
     prisma.apiToken.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" } }),
     userQuiver(me.id),
     prisma.skiDay.count({ where: { userId: me.id } }),
+    listBlockedUsers(me.id),
   ]);
   const address = me.uploadToken ? `${me.uploadToken}@${inboundDomain()}` : null;
   const kit = parseSkierKit(me.kit);
@@ -123,6 +126,28 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <section id="privacy">
                 <SectionTitle>Privacy</SectionTitle>
                 <PrivacyForm defaultVisibility={isVisibility(me.defaultVisibility) ? me.defaultVisibility : "public"} hideTrackEnds={me.hideTrackEnds} />
+              </section>
+
+              <section id="blocked">
+                <SectionTitle right={blocked.length ? <span className="num">{blocked.length}</span> : undefined}>Blocked people</SectionTitle>
+                {blocked.length ? (
+                  <ul className="card divide-y divide-line overflow-hidden">
+                    {blocked.map((u) => (
+                      <li key={u.username} className="flex items-center gap-3 px-4 py-3 text-sm">
+                        <Avatar user={u} size={34} />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-medium">{u.displayName}</div>
+                          <div className="truncate text-xs text-ink-soft">@{u.username}</div>
+                        </div>
+                        <form action={unblockAction.bind(null, u.username)}>
+                          <button className="btn-ghost">Unblock</button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="card p-5 text-sm text-ink-soft">Nobody. You can block someone from their profile, and you won&apos;t see each other anywhere on Gapr.</p>
+                )}
               </section>
 
               <section id="leaderboards">

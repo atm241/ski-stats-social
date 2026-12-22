@@ -1,8 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { User } from "@/generated/prisma/client";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { listMountains } from "./mountain/registry";
+import { hiddenUserIds } from "./safety";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PASSES = new Set(["any", "ikon", "epic", "indy"]);
@@ -54,6 +56,9 @@ export async function createTripPoll(
   const targetDates = typeof input.targetDates === "string" && input.targetDates.trim() ? input.targetDates.trim().slice(0, 60) : null;
   const notes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim().slice(0, 300) : null;
 
+  const rude = languageError(title, targetDates, notes);
+  if (rude) return { error: rude };
+
   const poll = await prisma.tripPoll.create({
     data: {
       code: makePollCode(),
@@ -83,7 +88,8 @@ export async function getTripPoll(code: string, me: User | null): Promise<TripPo
       },
     },
   });
-  if (!poll) return null;
+  const hidden = await hiddenUserIds(me?.id);
+  if (!poll || hidden.has(poll.hostId)) return null;
 
   const options: TripPollOptionView[] = poll.options
     .map((o) => {
@@ -105,7 +111,7 @@ export async function getTripPoll(code: string, me: User | null): Promise<TripPo
         upvotes,
         vetoes,
         myVote,
-        voters: o.votes.map((v) => ({ username: v.user.username, displayName: v.user.displayName, color: v.user.color, avatarUpdatedAt: v.user.avatarUpdatedAt, score: v.score })),
+        voters: o.votes.filter((v) => !hidden.has(v.userId)).map((v) => ({ username: v.user.username, displayName: v.user.displayName, color: v.user.color, avatarUpdatedAt: v.user.avatarUpdatedAt, score: v.score })),
       };
     })
     .sort((a, b) => b.score - a.score || b.upvotes - a.upvotes || a.mountainName.localeCompare(b.mountainName));
@@ -126,7 +132,7 @@ export async function getTripPoll(code: string, me: User | null): Promise<TripPo
 
 export async function userTripPolls(userId: string) {
   const polls = await prisma.tripPoll.findMany({
-    where: { OR: [{ hostId: userId }, { options: { some: { votes: { some: { userId } } } } }] },
+    where: { hostId: { notIn: [...(await hiddenUserIds(userId))] }, OR: [{ hostId: userId }, { options: { some: { votes: { some: { userId } } } } }] },
     orderBy: { createdAt: "desc" },
     take: 20,
     include: {
@@ -147,7 +153,7 @@ export async function userTripPolls(userId: string) {
 
 export async function voteTripPollOption(userId: string, code: string, optionId: string, score: number) {
   const opt = await prisma.tripPollOption.findFirst({
-    where: { id: optionId, poll: { code: code.toUpperCase() } },
+    where: { id: optionId, poll: { code: code.toUpperCase(), hostId: { notIn: [...(await hiddenUserIds(userId))] } } },
     select: { id: true },
   });
   if (!opt) return false;

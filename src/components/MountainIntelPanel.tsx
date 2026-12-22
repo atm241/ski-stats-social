@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronDown, Compass, Gauge, Lock, Plus, Trash2 } from "l
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AvalancheCard } from "./AvalancheCard";
+import { SafetyActions } from "./SafetyActions";
 import { SectionTitle } from "./ui";
 import type { AvalancheBulletin } from "@/lib/avalancheShared";
 import { feet } from "@/lib/format";
@@ -526,7 +527,10 @@ export function MountainIntelPanel({
                           </span>
                         </div>
                         {p.notes && <p className="text-xs text-ink-soft">{p.notes}</p>}
-                        <div className="text-[11px] text-ink-faint">Reported by {p.user.displayName}</div>
+                        <div className="flex items-baseline justify-between gap-2 text-[11px] text-ink-faint">
+                          <span>Posted by {p.user.displayName}</span>
+                          {canPost && !p.isMine && <SafetyActions username={p.user.username} targetType="pulse" targetId={p.id} />}
+                        </div>
                       </li>
                     );
                   })}
@@ -631,6 +635,10 @@ export function MountainIntelPanel({
                         {c.trailRef && <span className="text-ink-faint">via {c.trailRef}</span>}
                       </div>
                       {c.notes && <p className="text-xs text-ink-soft">{c.notes}</p>}
+                      <div className="flex items-baseline justify-between gap-2 text-[11px] text-ink-faint">
+                        <span>Added by {c.user.displayName}</span>
+                        {canPost && !c.isMine && <SafetyActions username={c.user.username} targetType="line" targetId={c.id} />}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -665,6 +673,11 @@ export function MountainIntelPanel({
                     </div>
                     {p.body && <p className="text-xs text-ink-soft">{p.body}</p>}
                   </div>
+                  {canPost && !p.isMine && (
+                    <div className="flex justify-end">
+                      <SafetyActions username={p.author.username} targetType="pin" targetId={p.id} />
+                    </div>
+                  )}
                   {p.isMine && (
                     <div className="flex justify-end border-t border-line pt-2">
                       <button type="button" onClick={() => onDeleteStoryPin(p.id)} className="inline-flex items-center gap-1 text-xs text-ink-faint hover:text-bad">

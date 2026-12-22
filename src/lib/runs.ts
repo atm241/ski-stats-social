@@ -8,6 +8,7 @@ import { type Day, dayDetail, WITH_TRACK } from "./dayRecord";
 import { loadMountain, mountainSlugForResort } from "./mountain/registry";
 import type { MountainData } from "./mountain/types";
 import { dayTypeFor, type LiftRow, liftRows, type RunRow, runRows } from "./runRows";
+import { hiddenUserIds } from "./safety";
 import { friendIds } from "./social";
 import { labelSegments } from "./trails";
 
@@ -147,7 +148,7 @@ const BOARD_SIZE = 25;
  * - `friends`: signed-in skier + mutual friends' best runs down this trail (visible, unflagged days; private to your crew)
  */
 export async function trailBoards(mountain: string, trail: string, me: Pick<User, "id"> | null = null) {
-  const friendUserIds = me ? await friendIds(me.id) : [];
+  const [friendUserIds, hidden] = await Promise.all([me ? friendIds(me.id) : [], hiddenUserIds(me?.id).then((ids) => [...ids])]);
 
   const [legendRows, liked, totalRuns, friendRows, mountainData] = await Promise.all([
     prisma.$queryRaw<{ userId: string; laps: number; dayId: string; localDate: string }[]>`
@@ -163,12 +164,13 @@ export async function trailBoards(mountain: string, trail: string, me: Pick<User
         AND rt."flagged" = false
         AND d."flagged" = false
         AND d."visibility" = 'public'
+        AND d."userId" <> ALL(${hidden}::text[])
       GROUP BY rt."userId"
       ORDER BY "laps" DESC, MAX(r."startedAt") DESC
       LIMIT ${BOARD_SIZE}
     `,
     prisma.run.findMany({
-      where: { mountain, flagged: false, onTrails: { some: { trail, flagged: false } }, likeCount: { gt: 0 }, day: { visibility: "public", flagged: false } },
+      where: { mountain, flagged: false, onTrails: { some: { trail, flagged: false } }, likeCount: { gt: 0 }, userId: { notIn: hidden }, day: { visibility: "public", flagged: false } },
       include: { user: true, day: { select: { localDate: true } } },
       orderBy: [{ likeCount: "desc" }, { startedAt: "asc" }],
       take: BOARD_SIZE,

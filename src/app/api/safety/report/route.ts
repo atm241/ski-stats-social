@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { userFromRequest } from "@/lib/auth";
+import { notifyModerators } from "@/lib/moderation";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { createContentReport } from "@/lib/safety";
 
@@ -9,17 +10,9 @@ export async function POST(req: Request) {
   if (!(await rateLimit(`report:${user.id}:${clientIp(req.headers)}`, 20, 15 * 60_000))) {
     return NextResponse.json({ error: "Too many reports in a short time." }, { status: 429 });
   }
-  const body = (await req.json().catch(() => ({}))) as {
-    targetType?: string;
-    targetId?: string;
-    reason?: string;
-    details?: string;
-  };
-  const r = await createContentReport(user.id, {
-    targetType: String(body.targetType ?? ""),
-    targetId: String(body.targetId ?? ""),
-    reason: String(body.reason ?? "other"),
-    details: body.details ?? null,
-  });
-  return r.ok ? NextResponse.json({ id: r.id, received: true }) : NextResponse.json({ error: r.error }, { status: 400 });
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const r = await createContentReport(user.id, { targetType: body.targetType, targetId: body.targetId, reason: body.reason, details: body.details });
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
+  if (r.isNew) after(() => notifyModerators(r.id));
+  return NextResponse.json({ id: r.id, received: true });
 }

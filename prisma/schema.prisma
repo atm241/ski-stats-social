@@ -61,7 +61,7 @@ model User {
   storyPins        MountainStoryPin[]
   blocksGiven      UserBlock[]      @relation("blocker")
   blocksReceived   UserBlock[]      @relation("blocked")
-  reportsFiled     ContentReport[]
+  reportsFiled     ContentReport[] @relation("reporter")
   dayPhotos        DayPhoto[]
   /// Bumped on every profile-photo change; cache-busts /api/avatars/<username>?v=<ms>. Null → monogram.
   avatarUpdatedAt  DateTime?
@@ -74,6 +74,9 @@ model User {
   founderNumber    Int?           @unique
   stripeCustomerId String?        @unique
   passInterests    PassInterest[]
+  /// Set by a moderator: can't sign in, and nobody sees anything they posted. Null for everyone else.
+  suspendedAt      DateTime?
+  reportsAbout     ContentReport[] @relation("reported")
 }
 
 /// Compressed 256x256 profile photo stored out-of-band so User queries stay tiny.
@@ -695,16 +698,28 @@ model UserBlock {
 model ContentReport {
   id         String   @id @default(cuid())
   reporterId String
-  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reporter   User     @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// One of REPORT_TARGETS (src/lib/safetyShared.ts); targetId is that row's id.
   targetType String
   targetId   String
+  /// Whose account or content it is.
+  targetUserId String?
+  targetUser   User?   @relation("reported", fields: [targetUserId], references: [id], onDelete: Cascade)
+  /// What the content said when it was reported, since its author can edit or delete it.
+  snapshot   String?
   reason     String
   details    String?
+  /// "open" | "resolved"
   status     String   @default("open")
+  /// What a moderator did: one of MODERATION_ACTIONS (src/lib/safetyShared.ts).
+  resolution String?
+  resolvedAt DateTime?
   createdAt  DateTime @default(now())
 
   @@index([targetType, targetId])
   @@index([reporterId])
+  @@index([status, createdAt])
+  @@index([targetUserId])
 }
 
 /// Compressed ski-day photo (up to 3 per day, resized client-side to <=1400px JPEG).

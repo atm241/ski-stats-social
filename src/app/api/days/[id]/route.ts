@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiDay, apiUser, caller, notFound } from "@/lib/api";
 import type { ApiDayDetail } from "@/lib/apiTypes";
+import { languageError } from "@/lib/contentFilter";
 import { prisma } from "@/lib/db";
 import { setDayVisibility } from "@/lib/privacy";
 import { setDayGear } from "@/lib/quiver";
@@ -83,6 +84,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "caption must be a string or null." }, { status: 400 });
     }
     const cleaned = typeof body.caption === "string" ? body.caption.trim().slice(0, 240) || null : null;
+    const rude = languageError(cleaned);
+    if (rude) return NextResponse.json({ error: rude }, { status: 400 });
     const { count } = await prisma.skiDay.updateMany({ where: { id, userId: me.id }, data: { caption: cleaned } });
     if (count === 0) return notFound();
     result.caption = cleaned;

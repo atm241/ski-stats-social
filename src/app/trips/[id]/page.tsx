@@ -7,6 +7,7 @@ import { DayCard } from "@/components/DayCard";
 import { MountainViewer } from "@/components/MountainViewer";
 import { ShareTripButton } from "@/components/ShareTripButton";
 import { SectionTitle, Stat } from "@/components/ui";
+import { SafetyActions } from "@/components/SafetyActions";
 import { currentUser } from "@/lib/auth";
 import { duration, feet, miles, mph } from "@/lib/format";
 import { formatDateRange } from "@/lib/tripCluster";
@@ -24,7 +25,8 @@ export async function generateMetadata({ params }: Params) {
 
 export default async function TripPage({ params }: Params) {
   const { id } = await params;
-  const view = await loadTrip(id, await currentUser());
+  const me = await currentUser();
+  const view = await loadTrip(id, me);
   if (!view) notFound();
   const { trip, user, isMine, shareCode, days, totals: t, runs, lifts, maxSpeedMps, crew, conquest } = view;
 
@@ -145,6 +147,12 @@ export default async function TripPage({ params }: Params) {
           ))}
         </div>
       </section>
+
+      {me && !isMine && (
+        <div className="flex justify-end">
+          <SafetyActions username={user.username} targetType="trip" targetId={trip.id} />
+        </div>
+      )}
     </div>
   );
 }

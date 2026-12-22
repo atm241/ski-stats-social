@@ -10,6 +10,7 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { AvalancheCard } from "./AvalancheCard";
 import { SunTimeSlider } from "./MountainViewer";
+import { SafetyActions } from "./SafetyActions";
 import { SectionTitle } from "./ui";
 import type { AvalancheBulletin } from "@/lib/avalancheShared";
 import { feet, miles } from "@/lib/format";
@@ -979,6 +980,7 @@ export function TourPlanner3D({
                   >
                     Load in 3D →
                   </button>
+                  {signedIn && !t.isMine && <SafetyActions username={t.user.username} targetType="tour" targetId={t.id} />}
                   {t.isMine && (
                     <button type="button" onClick={() => onDeleteTour(t.id)} className="text-ink-faint hover:text-bad">
                       Delete

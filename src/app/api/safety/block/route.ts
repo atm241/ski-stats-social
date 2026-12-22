@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiUser } from "@/lib/api";
+import type { ApiBlocked } from "@/lib/apiTypes";
 import { userFromRequest } from "@/lib/auth";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { blockUserByUsername, listBlockedUsers, unblockUserByUsername } from "@/lib/safety";
@@ -6,7 +8,8 @@ import { blockUserByUsername, listBlockedUsers, unblockUserByUsername } from "@/
 export async function GET(req: Request) {
   const { user } = await userFromRequest(req);
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  return NextResponse.json({ blocked: await listBlockedUsers(user.id) });
+  const body: ApiBlocked = { blocked: (await listBlockedUsers(user.id)).map(apiUser) };
+  return NextResponse.json(body);
 }
 
 export async function POST(req: Request) {

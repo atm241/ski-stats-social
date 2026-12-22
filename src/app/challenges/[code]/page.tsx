@@ -1,13 +1,14 @@
 import { ArrowLeft, Trophy } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SafetyActions } from "@/components/SafetyActions";
 import { currentUser } from "@/lib/auth";
 import { getChallenge } from "@/lib/challenges";
 import { ChallengeBoard } from "./ChallengeBoard";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const ch = await getChallenge(code, null);
+  const ch = await getChallenge(code, await currentUser());
   return { title: ch ? `${ch.title} · Crew Challenge` : "Challenge not found" };
 }
 
@@ -29,6 +30,11 @@ export default async function ChallengeDetailPage({ params }: { params: Promise<
       </header>
 
       <ChallengeBoard initialChallenge={ch} signedIn={!!me} />
+      {me && me.username !== ch.creatorUsername && (
+        <div className="flex justify-end">
+          <SafetyActions username={ch.creatorUsername} targetType="challenge" targetId={ch.id} />
+        </div>
+      )}
     </div>
   );
 }

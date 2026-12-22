@@ -7,6 +7,7 @@ import { ProfileView } from "@/components/Profile";
 import { Button, Loading, Section, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { openPage } from "@/lib/safety";
 import { PALETTES, THEME_META, useTheme, type GaprThemeName } from "@/lib/theme";
 
 export default function YouScreen() {
@@ -27,6 +28,7 @@ export default function YouScreen() {
           {!token && <Button title="Sign in" onPress={() => router.push("/sign-in")} />}
         </View>
         <AppearanceSection />
+        <AboutSection />
       </ScrollView>
     );
   return (
@@ -38,6 +40,7 @@ export default function YouScreen() {
           <AppearanceSection />
           <HealthSection />
           <AccountActions username={me.username} />
+          <AboutSection />
         </>
       }
     />
@@ -108,6 +111,29 @@ function AppearanceSection() {
   );
 }
 
+const PAGES = [
+  ["/support", "Support"],
+  ["/guidelines", "Community rules"],
+  ["/privacy", "Privacy"],
+  ["/terms", "Terms"],
+] as const;
+
+/** Links to the website's help and legal pages. */
+function AboutSection() {
+  const { colors: C } = useTheme();
+  return (
+    <Section title="About">
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 20, rowGap: 4, paddingHorizontal: 16 }}>
+        {PAGES.map(([path, label]) => (
+          <Text key={path} accessibilityRole="link" onPress={() => openPage(path)} style={{ color: C.accent, paddingVertical: 8 }}>
+            {label}
+          </Text>
+        ))}
+      </View>
+    </Section>
+  );
+}
+
 function AccountActions({ username }: { username: string }) {
   const { token, signOut } = useAuth();
   const { colors: C } = useTheme();
@@ -134,6 +160,7 @@ function AccountActions({ username }: { username: string }) {
     <Section title="Account">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <Button title="Find friends" onPress={() => router.push("/people")} />
+        <Button title="Blocked people" kind="ghost" onPress={() => router.push("/blocked")} />
         <Button title="Sign out" kind="ghost" onPress={signOut} />
         {!deleting ? (
           <Text onPress={() => setDeleting(true)} style={{ color: C.bad, textAlign: "center", paddingVertical: 10 }}>

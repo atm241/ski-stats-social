@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 export async function GET(req: Request, { params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
   const user = await prisma.user.findUnique({
-    where: { username },
+    where: { username, suspendedAt: null },
     select: { avatarImage: { select: { mimeType: true, bytes: true } } },
   });
   if (!user?.avatarImage) return new NextResponse("Not found", { status: 404 });
