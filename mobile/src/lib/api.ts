@@ -17,14 +17,16 @@ const devApiUrl = () =>
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? devApiUrl() : PRODUCTION_API_URL)).replace(/\/$/, "");
 
-const TOKEN_KEY = "gapr.token";
-
 // The keychain on phones; localStorage only when the app runs in a browser for testing.
-export const tokenStore = {
-  get: async () => (Platform.OS === "web" ? globalThis.localStorage?.getItem(TOKEN_KEY) ?? null : SecureStore.getItemAsync(TOKEN_KEY)),
-  set: async (token: string) => (Platform.OS === "web" ? globalThis.localStorage?.setItem(TOKEN_KEY, token) : SecureStore.setItemAsync(TOKEN_KEY, token)),
-  clear: async () => (Platform.OS === "web" ? globalThis.localStorage?.removeItem(TOKEN_KEY) : SecureStore.deleteItemAsync(TOKEN_KEY)),
-};
+const secureItem = (key: string) => ({
+  get: async () => (Platform.OS === "web" ? globalThis.localStorage?.getItem(key) ?? null : SecureStore.getItemAsync(key)),
+  set: async (value: string) => (Platform.OS === "web" ? globalThis.localStorage?.setItem(key, value) : SecureStore.setItemAsync(key, value)),
+  clear: async () => (Platform.OS === "web" ? globalThis.localStorage?.removeItem(key) : SecureStore.deleteItemAsync(key)),
+});
+
+export const tokenStore = secureItem("gapr.token");
+/** JSON of who the token belongs to, so the app knows without a connection. */
+export const meStore = secureItem("gapr.me");
 
 export class ApiError extends Error {
   constructor(

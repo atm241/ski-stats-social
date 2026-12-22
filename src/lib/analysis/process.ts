@@ -22,6 +22,8 @@ export interface ProcessedDay {
   stats: DayStats;
   resort: { id: string; name: string; country: string | null } | null;
   track: StoredTrack;
+  /** every point, before `track` is thinned for display */
+  points: TrackPoint[];
 }
 
 export interface ProcessResult {
@@ -63,12 +65,13 @@ export function processGpx(xml: string): ProcessResult {
       stats,
       resort: resort && { id: resort.id, name: resort.name, country: resort.country },
       track: downsample(pts),
+      points: pts,
     });
   }
   return result;
 }
 
-function downsample(pts: TrackPoint[]): StoredTrack {
+export function downsample(pts: TrackPoint[]): StoredTrack {
   const despiked = despikeElevation(pts);
   const step = Math.max(1, Math.ceil(pts.length / STORED_TRACK_POINTS));
   const t0 = pts[0].t;

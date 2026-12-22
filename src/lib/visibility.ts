@@ -10,3 +10,9 @@ export const VISIBILITY_HINT: Record<Visibility, string> = {
 };
 
 export const isVisibility = (v: unknown): v is Visibility => typeof v === "string" && (VISIBILITIES as readonly string[]).includes(v);
+
+/** The setting that shows a day to the fewest people; anything unrecognised counts as private. */
+export function strictestVisibility(...all: string[]): Visibility {
+  const rank = Math.max(...all.map((v) => (isVisibility(v) ? VISIBILITIES.indexOf(v) : VISIBILITIES.length - 1)));
+  return VISIBILITIES[rank];
+}
