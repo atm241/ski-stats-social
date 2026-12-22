@@ -2,14 +2,20 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { API_TOKEN_PREFIX, APP_COOKIE, bearerToken } from "./appSession";
 import { prisma } from "./db";
 import { hashToken, newToken } from "./tokens";
 
 export const SESSION_COOKIE = "pp_session";
 const SESSION_DAYS = 30;
 
-/** The signed-in user, or null. Memoized per request. */
+/**
+ * The signed-in user, or null. Memoized per request. Pages opened inside the phone app are signed in
+ * by its API token: a header on the first page, then the cookie src/proxy.ts sets from it.
+ */
 export const currentUser = cache(async () => {
+  const appToken = bearerToken((await headers()).get("authorization")) ?? (await cookies()).get(APP_COOKIE)?.value;
+  if (appToken) return userForToken(appToken);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const session = await prisma.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
@@ -42,10 +48,11 @@ export async function destroySession() {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await prisma.session.deleteMany({ where: { tokenHash: hashToken(token) } });
   jar.delete(SESSION_COOKIE);
+  // Signing out inside the phone app signs the app out as well, not just the page it was showing.
+  const appToken = jar.get(APP_COOKIE)?.value;
+  if (appToken) await prisma.apiToken.deleteMany({ where: { tokenHash: hashToken(appToken) } });
+  jar.delete(APP_COOKIE);
 }
-
-/** API tokens look like "pp_<43 chars>" so they're recognisable if pasted somewhere they shouldn't be. */
-export const API_TOKEN_PREFIX = "pp_";
 
 /** Creates a personal API token (phone app sign-in, or scripts); returns the secret once (only its hash is stored). */
 export async function createApiToken(userId: string, name: string) {
@@ -66,20 +73,9 @@ async function userForToken(secret: string) {
   return row.user;
 }
 
-const bearer = (authorization: string | null) => (authorization?.startsWith(`Bearer ${API_TOKEN_PREFIX}`) ? authorization.slice(7).trim() : null);
-
 /** The user behind a request: a "Bearer pp_…" API token (phone app, scripts) or, failing that, the session cookie. */
 export async function userFromRequest(req: Request): Promise<{ user: Awaited<ReturnType<typeof currentUser>>; via: "token" | "session" }> {
-  const secret = bearer(req.headers.get("authorization"));
+  const secret = bearerToken(req.headers.get("authorization"));
   if (secret) return { user: await userForToken(secret), via: "token" };
   return { user: await currentUser(), via: "session" };
 }
-
-/**
- * For pages the phone app shows in a web view (the 3D replay): it sends its API token as a header,
- * since the web view has no session cookie. Elsewhere this is just the signed-in user.
- */
-export const pageViewer = cache(async () => {
-  const secret = bearer((await headers()).get("authorization"));
-  return secret ? userForToken(secret) : currentUser();
-});
