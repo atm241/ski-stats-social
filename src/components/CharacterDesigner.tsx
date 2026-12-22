@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Palette, RotateCcw, Sparkles } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
@@ -378,9 +378,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
         <div className="space-y-5 p-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="label flex items-center gap-1.5">
-                <Sparkles size={12} className="text-accent" aria-hidden /> Quick fit presets
-              </span>
+              <span className="label">Presets</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {KIT_PRESETS.map((p) => (
@@ -474,9 +472,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
 
           {/* Exact Hex Color Pickers */}
           <div className="space-y-2">
-            <div className="label flex items-center gap-1.5">
-              <Palette size={12} className="text-accent" aria-hidden /> Exact hex colors
-            </div>
+            <div className="label">Colors</div>
             <div className="grid gap-2.5 sm:grid-cols-2">
               {COLOR_FIELDS.filter((f) => !f.hideWhen?.(kit)).map((f) => (
                 <div key={f.key} className="card-raised flex items-center justify-between gap-2 px-3 py-2">
@@ -516,7 +512,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
             <p className="text-xs text-ink-faint">Your custom 3D fit appears in every solo replay, crew replay, ghost race, and shared link.</p>
             <button type="button" onClick={onSave} disabled={saving} className="btn-primary">
               {saved ? <Check size={14} aria-hidden /> : null}
-              {saving ? "Saving fit…" : saved ? "Fit saved!" : "Save my 3D fit"}
+              {saving ? "Saving…" : saved ? "Saved" : "Save figure"}
             </button>
           </div>
         </div>

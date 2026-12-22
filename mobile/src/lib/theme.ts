@@ -23,22 +23,22 @@ export interface ThemeColors {
 
 export type GaprThemeName = "obsidian" | "alpenglow" | "paper";
 
-/** Obsidian Night: same tokens as the web app's globals.css, so both feel like one product. */
+/** Alpine Slate (Dark): flat matte charcoal slate for low-light viewing. */
 const OBSIDIAN: ThemeColors = {
-  bg: "#090b10",
-  surface: "#10141b",
-  raised: "#171c25",
-  hover: "#1d2330",
-  line: "#222936",
-  lineStrong: "#2e3646",
-  ink: "#e8edf5",
-  inkSoft: "#8b95a8",
-  inkFaint: "#5d6678",
-  accent: "#5cc8ff",
-  vert: "#5cc8ff",
-  speed: "#ff7a59",
+  bg: "#111317",
+  surface: "#171a20",
+  raised: "#1e222a",
+  hover: "#252a34",
+  line: "#282e39",
+  lineStrong: "#363e4d",
+  ink: "#edf0f5",
+  inkSoft: "#98a2b3",
+  inkFaint: "#667085",
+  accent: "#4ea8de",
+  vert: "#56b4e9",
+  speed: "#e86a4a",
   lift: "#a78bfa",
-  uphill: "#fbbf24",
+  uphill: "#eab308",
   good: "#34d399",
   bad: "#f87171",
 };
@@ -86,16 +86,16 @@ const PAPER: ThemeColors = {
 export const PALETTES: Record<GaprThemeName, ThemeColors> = { obsidian: OBSIDIAN, alpenglow: ALPENGLOW, paper: PAPER };
 
 export const THEME_META: Record<GaprThemeName, { label: string; blurb: string; swatches: string[] }> = {
-  obsidian: { label: "Obsidian Night", blurb: "Cool glacier-ice telemetry on deep obsidian.", swatches: ["#090b10", "#5cc8ff", "#ff7a59", "#34d399"] },
-  alpenglow: { label: "Alpenglow Sunset", blurb: "Warm dusk basalt lit by coral and golden hour.", swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"] },
-  paper: { label: "Swiss Paper (Light)", blurb: "Warm snow-day paper built for bright mountain glare.", swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"] },
+  paper: { label: "Swiss Paper", blurb: "Warm paper canvas with high contrast for bright daylight.", swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"] },
+  obsidian: { label: "Alpine Slate", blurb: "Flat matte charcoal slate for low-light viewing.", swatches: ["#111317", "#4ea8de", "#e86a4a", "#34d399"] },
+  alpenglow: { label: "Alpenglow", blurb: "Warm dusk basalt with coral and amber accents.", swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"] },
 };
 
 /**
- * Static Obsidian Night tokens. Kept so any file that hasn't moved to `useTheme()` keeps working;
+ * Static Swiss Paper tokens. Kept so any file that hasn't moved to `useTheme()` keeps working;
  * themed screens should read `useTheme().colors` instead.
  */
-export const C = OBSIDIAN;
+export const C = PAPER;
 
 const STORE_KEY = "gapr.theme";
 const isThemeName = (v: unknown): v is GaprThemeName => v === "obsidian" || v === "alpenglow" || v === "paper";
@@ -131,10 +131,10 @@ interface ThemeValue {
   setTheme: (name: GaprThemeName) => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ name: "obsidian", colors: OBSIDIAN, isLight: false, setTheme: () => {} });
+const ThemeContext = createContext<ThemeValue>({ name: "paper", colors: PAPER, isLight: true, setTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [name, setName] = useState<GaprThemeName>("obsidian");
+  const [name, setName] = useState<GaprThemeName>("paper");
 
   useEffect(() => {
     let alive = true;

@@ -1,4 +1,4 @@
-import { Box, Check, HeartHandshake, Printer, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { Box, Check, Printer, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -14,7 +14,7 @@ import { stripeConfigured } from "@/lib/stripe";
 import { PassButton } from "./PricingActions";
 
 export const metadata = {
-  title: "Pricing — Free & Ad-Free Forever",
+  title: "Pricing — Free & Ad-Free",
   description: "No ads, no surprise subscriptions, no safety paywalls. See how Gapr funds a permanent free tier through optional passes and physical keepsakes.",
 };
 
@@ -32,10 +32,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-5xl space-y-12 pb-8">
       <header className="mx-auto max-w-2xl space-y-3 text-center">
-        <span className="chip text-xs font-medium text-accent">
-          <HeartHandshake size={12} aria-hidden /> Zero ads · Zero auto-renewals
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-5xl">Free forever. Zero ads. Built for skiers.</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-5xl">Free to use. Ad-free.</h1>
         <p className="text-base text-ink-soft sm:text-lg">
           Core GPS tracking, 54 3D mountains, avalanche forecasts, and social replays stay free for every skier. Optional seasonal passes and physical keepsakes keep the lights on.
         </p>

@@ -1,21 +1,21 @@
 "use client";
 
-import { BatteryCharging, Box, Check, Gauge, Map as MapIcon } from "lucide-react";
+import { BatteryCharging, Box, Check, Map as MapIcon } from "lucide-react";
 import { type MapMode, useMapMode } from "@/lib/mapMode";
 
 const MODES: { id: MapMode; name: string; badge?: string; description: string; icon: typeof Box }[] = [
   {
     id: "3d",
-    name: "3D Interactive Diorama",
+    name: "3D terrain",
     badge: "Default",
-    description: "Full WebGL 3D terrain, lighting moods & fly-along replays.",
+    description: "Interactive WebGL 3D terrain, slope shading, and fly-along replays.",
     icon: Box,
   },
   {
     id: "lite",
-    name: "2D Lite Mode",
+    name: "2D map",
     badge: "Battery & Mobile Saver",
-    description: "Disables WebGL 3D scenes and renders instant zero-GPU interactive 2D SVG trail maps & 2D replays.",
+    description: "Uses fast zero-GPU interactive 2D SVG trail maps and 2D replays instead of WebGL.",
     icon: BatteryCharging,
   },
 ];
@@ -26,10 +26,7 @@ export function MapModePicker() {
   return (
     <div className="card space-y-4 p-5">
       <header>
-        <div className="label flex items-center gap-1.5 text-accent">
-          <Gauge size={12} aria-hidden />
-          3D &amp; Map Performance
-        </div>
+        <div className="label">Map rendering</div>
         <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Mountain maps &amp; replays</h2>
         <p className="mt-0.5 text-sm text-ink-soft">Pick how resort maps and ski-day replays render. You can also flip it from any map toolbar.</p>
       </header>

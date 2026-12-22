@@ -68,7 +68,7 @@ export function AvalancheCard({
               return (
                 <div
                   key={lvl}
-                  className={`flex-1 rounded px-1.5 py-1 text-center text-[10px] font-semibold transition-opacity ${active ? "ring-2 ring-white/80" : "opacity-35"}`}
+                  className={`flex-1 rounded px-1.5 py-1 text-center text-[10px] font-semibold transition-opacity ${active ? "ring-2 ring-ink" : "opacity-30"}`}
                   style={{ background: m.color, color: m.textColor }}
                 >
                   {lvl} {!compact && <span className="hidden sm:inline">{m.label}</span>}

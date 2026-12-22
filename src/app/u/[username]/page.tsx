@@ -96,14 +96,9 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           </Link>
         )}
         {isMe && (
-          <div className="flex items-center gap-2">
-            <Link href="/fit" className="btn-ghost">
-              3D Fit
-            </Link>
-            <Link href="/upload" className="btn-primary">
-              Upload days
-            </Link>
-          </div>
+          <Link href="/upload" className="btn-primary">
+            Upload days
+          </Link>
         )}
       </header>
 

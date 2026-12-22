@@ -25,11 +25,11 @@ export function MoreMenu({ signedIn, username }: { signedIn: boolean; username?:
   const items: Item[] = [
     ...(signedIn ? [{ href: "/", label: "Feed", mobileOnly: true }] : []),
     ...(signedIn && username ? [{ href: `/u/${username}`, label: "Stats", mobileOnly: true }] : []),
-    { href: "/explore", label: "Atlas" },
+    { href: "/explore", label: "Backcountry & Atlas" },
     { href: "/trips/plan", label: "Trip Planner" },
     { href: "/challenges", label: "Challenges" },
     { href: "/pricing", label: "Pricing" },
-    ...(signedIn ? [{ href: "/people", label: "People" }, { href: "/fit", label: "3D Fit Studio" }] : []),
+    ...(signedIn ? [{ href: "/people", label: "People" }] : []),
   ];
   const active = items.some((i) => !i.mobileOnly && isActive(path, i.href));
 

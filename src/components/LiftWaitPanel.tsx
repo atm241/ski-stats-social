@@ -1,6 +1,6 @@
 "use client";
 
-import { Armchair, Clock } from "lucide-react";
+import { Armchair } from "lucide-react";
 import { useState } from "react";
 import { type LiftWaitSummary, waitForHour } from "@/lib/liftWaits";
 import type { DayType } from "@/lib/runRows";
@@ -35,11 +35,7 @@ export function LiftWaitPanel({ lifts }: { lifts: LiftWaitSummary[] }) {
   return (
     <section className="card p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle right="historical skier GPS queues (quietest first)">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock size={13} aria-hidden /> Lift-line forecast
-          </span>
-        </SectionTitle>
+        <SectionTitle right="historical skier GPS queues (quietest first)">Lift queues</SectionTitle>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="inline-flex rounded-lg border border-line bg-raised p-0.5">
             {DAY_TYPES.map((dt) => (

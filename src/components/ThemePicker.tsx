@@ -1,15 +1,15 @@
 "use client";
 
-import { Check, Palette } from "lucide-react";
+import { Check } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
-type ThemeId = "obsidian" | "alpenglow" | "paper";
+type ThemeId = "paper" | "obsidian" | "alpenglow";
 
 const STORAGE_KEY = "gapr-theme";
 const listeners = new Set<() => void>();
 
 function parseTheme(v: string | null | undefined): ThemeId {
-  return v === "alpenglow" || v === "paper" ? v : "obsidian";
+  return v === "obsidian" || v === "alpenglow" ? v : "paper";
 }
 
 const THEMES: {
@@ -20,43 +20,43 @@ const THEMES: {
   swatches: [string, string, string, string];
 }[] = [
   {
-    id: "obsidian",
-    name: "Obsidian Night",
-    modeLabel: "DARK",
-    description: "Nocturnal alpine GPS instrument with high-contrast Glacier Ice.",
-    swatches: ["#090b10", "#5cc8ff", "#ff7a59", "#34d399"],
-  },
-  {
-    id: "alpenglow",
-    name: "Alpenglow Sunset",
-    modeLabel: "DARK",
-    description: "Warm dusk-basalt surfaces lit by coral and golden-hour amber.",
-    swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"],
-  },
-  {
     id: "paper",
     name: "Swiss Paper",
     modeLabel: "LIGHT",
-    description: "Warm snow-day paper with alpine vermilion and glacier blue for bright mountain glare.",
+    description: "Warm paper canvas with high contrast for bright daylight.",
     swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"],
+  },
+  {
+    id: "obsidian",
+    name: "Alpine Slate",
+    modeLabel: "DARK",
+    description: "Flat matte charcoal slate for low-light viewing.",
+    swatches: ["#111317", "#4ea8de", "#e86a4a", "#34d399"],
+  },
+  {
+    id: "alpenglow",
+    name: "Alpenglow",
+    modeLabel: "DARK",
+    description: "Warm dusk basalt with coral and amber accents.",
+    swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"],
   },
 ];
 
 function getSnapshot(): ThemeId {
   if (typeof document !== "undefined") {
     const active = document.documentElement.dataset.theme;
-    if (active === "alpenglow" || active === "paper") return active;
+    if (active === "obsidian" || active === "alpenglow") return active;
   }
   try {
     if (typeof localStorage !== "undefined") return parseTheme(localStorage.getItem(STORAGE_KEY));
   } catch {
     // Ignore storage errors in restricted contexts
   }
-  return "obsidian";
+  return "paper";
 }
 
 function getServerSnapshot(): ThemeId {
-  return "obsidian";
+  return "paper";
 }
 
 function subscribe(onStoreChange: () => void) {
@@ -64,7 +64,7 @@ function subscribe(onStoreChange: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key === STORAGE_KEY) {
       const next = parseTheme(e.newValue);
-      if (next === "obsidian") delete document.documentElement.dataset.theme;
+      if (next === "paper") delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = next;
       onStoreChange();
     }
@@ -77,7 +77,7 @@ function subscribe(onStoreChange: () => void) {
 }
 
 function applyTheme(theme: ThemeId) {
-  if (theme === "obsidian") {
+  if (theme === "paper") {
     delete document.documentElement.dataset.theme;
   } else {
     document.documentElement.dataset.theme = theme;
@@ -97,16 +97,13 @@ export function ThemePicker() {
     <div className="card space-y-4 p-5">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="label flex items-center gap-1.5 text-accent">
-            <Palette size={12} aria-hidden />
-            Appearance
-          </div>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Color Concept</h2>
-          <p className="mt-0.5 text-sm text-ink-soft">Choose your telemetry palette across web, overlays, and ski-day views.</p>
+          <div className="label">Appearance</div>
+          <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Theme</h2>
+          <p className="mt-0.5 text-sm text-ink-soft">Light paper for daylight glare, or matte dark palettes for low light.</p>
         </div>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3" role="radiogroup" aria-label="Color concept">
+      <div className="grid gap-4 sm:grid-cols-3" role="radiogroup" aria-label="Theme">
         {THEMES.map((t) => {
           const isSelected = active === t.id;
           return (

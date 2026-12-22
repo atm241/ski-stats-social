@@ -12,7 +12,7 @@ import { useTheme } from "@/lib/theme";
 export function Web3DView({ url, title = "Gapr 3D" }: { url: string; title?: string }) {
   const { token } = useAuth();
   const { name: themeName, colors: C } = useTheme();
-  const syncThemeJs = `try{var t=${JSON.stringify(themeName)};localStorage.setItem("gapr-theme",t);if(t==="obsidian"){delete document.documentElement.dataset.theme;}else{document.documentElement.dataset.theme=t;}}catch{}true;`;
+  const syncThemeJs = `try{var t=${JSON.stringify(themeName)};localStorage.setItem("gapr-theme",t);if(t==="paper"){delete document.documentElement.dataset.theme;}else{document.documentElement.dataset.theme=t;}}catch{}true;`;
 
   const onMessage = async (event: WebViewMessageEvent) => {
     try {

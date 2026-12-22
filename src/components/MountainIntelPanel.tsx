@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronDown, CloudSnow, Compass, Gauge, Lock, MapPin, Mountain, Plus, ShieldCheck, Thermometer, Trash2, Wind } from "lucide-react";
+import { CheckCircle2, ChevronDown, Compass, Gauge, Lock, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AvalancheCard } from "./AvalancheCard";
@@ -23,7 +23,7 @@ const inches = (v: number | null | undefined) => (v == null ? "–" : v < 0.5 ? 
 const spread = (min: number | null, max: number | null) =>
   min == null || max == null || Math.round(min) === Math.round(max) ? null : `${inches(min)}–${inches(max)}`;
 
-/** Alpine Conditions telemetry tiles with expandable 5-day Powcast multi-model drawer. */
+/** Weather & snow conditions with expandable 5-day multi-model snowfall forecast drawer. */
 function PowcastStrip({ weather }: { weather: AlpineWeather }) {
   const [open, setOpen] = useState(false);
   const [elevation, setElevation] = useState<"summit" | "base">("summit");
@@ -37,14 +37,9 @@ function PowcastStrip({ weather }: { weather: AlpineWeather }) {
     <section className="card overflow-hidden">
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-accent/30 bg-accent-dim">
-              <CloudSnow size={15} className="text-accent" aria-hidden />
-            </span>
-            <div>
-              <span className="label block text-accent">Alpine Conditions</span>
-              <span className="text-sm font-medium text-ink">{weather.summary}</span>
-            </div>
+          <div>
+            <span className="label block">Weather &amp; snow</span>
+            <span className="text-sm font-medium text-ink">{weather.summary}</span>
           </div>
 
           {pow && (
@@ -56,45 +51,41 @@ function PowcastStrip({ weather }: { weather: AlpineWeather }) {
                 open ? "border-accent bg-accent-dim text-accent" : "border-line bg-raised text-ink hover:border-line-strong hover:bg-hover"
               }`}
             >
-              5-day Powcast
+              5-day forecast
               <ChevronDown size={13} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
           )}
         </div>
 
-        {/* Conditions Telemetry Tiles */}
-        <div className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${hasFreezing ? "lg:grid-cols-5" : ""}`}>
-          <div className="card-raised flex flex-col gap-0.5 p-3">
-            <span className="label flex items-center gap-1">
-              <Thermometer size={11} className="text-accent" aria-hidden /> Summit Temp
-            </span>
-            <span className="num text-xl font-bold text-ink">{weather.tempF}°F</span>
+        {/* Crisp hairline-bordered conditions grid */}
+        <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 ${hasFreezing ? "lg:grid-cols-5" : ""}`}>
+          <div className="flex flex-col gap-0.5 bg-raised p-3">
+            <span className="label">Summit temp</span>
+            <span className="num text-xl font-semibold text-ink">{weather.tempF}°F</span>
           </div>
 
-          <div className="card-raised flex flex-col gap-0.5 p-3">
-            <span className="label flex items-center gap-1">
-              <Wind size={11} className="text-speed" aria-hidden /> Wind
-            </span>
-            <span className={`num text-xl font-bold ${weather.windMph >= 25 ? "text-speed" : "text-ink"}`}>
+          <div className="flex flex-col gap-0.5 bg-raised p-3">
+            <span className="label">Wind</span>
+            <span className={`num text-xl font-semibold ${weather.windMph >= 25 ? "text-speed" : "text-ink"}`}>
               {weather.windMph}
-              <span className="ml-1 font-sans text-xs font-medium text-ink-soft">mph</span>
+              <span className="ml-1 font-sans text-xs font-normal text-ink-soft">mph</span>
             </span>
           </div>
 
-          <div className="card-raised flex flex-col gap-0.5 p-3">
+          <div className="flex flex-col gap-0.5 bg-raised p-3">
             <span className="label flex items-center justify-between gap-1">
-              <span>24h Snow</span>
-              {weather.snow24FromSnotel && <span className="rounded bg-good/15 px-1 py-0.5 text-[10px] font-semibold tracking-normal text-good normal-case">SNOTEL</span>}
+              <span>24h snow</span>
+              {weather.snow24FromSnotel && <span className="text-[10px] font-semibold tracking-normal text-good normal-case">SNOTEL</span>}
             </span>
-            <span className={`num text-xl font-bold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
+            <span className={`num text-xl font-semibold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
               {weather.snowfall24hIn > 0 ? `+${weather.snowfall24hIn}` : weather.snowfall24hIn}&Prime;
             </span>
           </div>
 
-          <div className="card-raised flex flex-col gap-0.5 p-3">
+          <div className="flex flex-col gap-0.5 bg-raised p-3">
             <span className="label">Next 72h</span>
             <div className="flex items-baseline gap-1.5">
-              <span className="num text-xl font-bold text-vert">
+              <span className="num text-xl font-semibold text-vert">
                 {weather.snowfall72hIn > 0 ? `+${weather.snowfall72hIn}` : weather.snowfall72hIn}&Prime;
               </span>
               {win72 && <span className="num text-xs text-ink-faint">({win72}″)</span>}
@@ -102,11 +93,11 @@ function PowcastStrip({ weather }: { weather: AlpineWeather }) {
           </div>
 
           {hasFreezing && (
-            <div className="card-raised col-span-2 flex flex-col gap-0.5 p-3 sm:col-span-4 lg:col-span-1">
-              <span className="label">Freezing Level</span>
-              <span className="num text-xl font-bold text-ink">
+            <div className="col-span-2 flex flex-col gap-0.5 bg-raised p-3 sm:col-span-4 lg:col-span-1">
+              <span className="label">Freezing level</span>
+              <span className="num text-xl font-semibold text-ink">
                 {weather.freezingLevelFt!.toLocaleString()}
-                <span className="ml-1 font-sans text-xs font-medium text-ink-soft">ft</span>
+                <span className="ml-1 font-sans text-xs font-normal text-ink-soft">ft</span>
               </span>
             </div>
           )}
@@ -142,10 +133,10 @@ function PowcastDrawer({
     <div className="space-y-4 border-t border-line bg-bg/70 px-5 py-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="label text-accent">Powcast Multi-Model Forecast</span>
+          <span className="label">Multi-model snow forecast</span>
           <h3 className="mt-0.5 text-base font-semibold tracking-tight text-ink">
-            5-Day Storm Window
-            {fiveDayTotal >= 0.5 && <span className="num ml-2 text-vert">· +{inches(fiveDayTotal)}″ Expected</span>}
+            5-day snowfall
+            {fiveDayTotal >= 0.5 && <span className="num ml-2 text-vert">· +{inches(fiveDayTotal)}″ expected</span>}
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -385,250 +376,273 @@ export function MountainIntelPanel({
     router.refresh();
   }
 
+  const showPulses = pulses.length > 0 || pulseOpen;
+  const showLines = lineCards.length > 0 || lineOpen;
+  const bothFieldNotes = showPulses && showLines;
+
   return (
     <div className="space-y-6">
+      {avalanche && <AvalancheCard bulletin={avalanche} compact />}
+
       {weather && <PowcastStrip weather={weather} />}
 
       {error && <p className="rounded-xl border border-bad/30 bg-bad/10 px-4 py-2.5 text-sm text-bad">{error}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* 48-Hour Ground-Truth Snow Pulses */}
-        <section className="card space-y-4 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <SectionTitle right={`${pulses.length} active (48h)`}>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={13} className="text-good" aria-hidden /> Ground-truth snow pulses
-              </span>
-            </SectionTitle>
-            {canPost && (
-              <button type="button" onClick={() => setPulseOpen((v) => !v)} className="btn-ghost px-2.5 py-1 text-xs">
-                <Plus size={12} aria-hidden /> Drop pulse
-              </button>
-            )}
+      {!showPulses && !showLines ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-3.5 text-sm">
+          <div className="min-w-0">
+            <span className="font-medium text-ink">Field notes</span>
+            <span className="ml-2 text-ink-soft">No recent snow reports or lines logged here yet.</span>
           </div>
-
-          {pulseOpen && (
-            <form onSubmit={onSubmitPulse} className="card-raised space-y-3 p-3.5 text-sm">
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Zone / trail</span>
-                  <input
-                    list="mountain-zones"
-                    required
-                    value={zone}
-                    onChange={(e) => setZone(e.target.value)}
-                    placeholder="McConkey's Bowl"
-                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-                  />
-                  <datalist id="mountain-zones">
-                    {zoneOptions.slice(0, 60).map((z) => (
-                      <option key={z} value={z} />
-                    ))}
-                  </datalist>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Snow feel</span>
-                  <select value={tag} onChange={(e) => setTag(e.target.value as PulseTag)} className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm">
-                    {PULSE_TAGS.map((t) => (
-                      <option key={t} value={t}>
-                        {PULSE_TAG_META[t].label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Fresh snow (in, optional)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={120}
-                    value={depthIn}
-                    onChange={(e) => setDepthIn(e.target.value)}
-                    placeholder="8"
-                    className="num w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Stash visibility</span>
-                  <select
-                    value={pulseVis}
-                    onChange={(e) => setPulseVis(e.target.value as "public" | "friends" | "private")}
-                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="public">Public</option>
-                    <option value="friends">Crew only (friends)</option>
-                    <option value="private">Private stash</option>
-                  </select>
-                </label>
-              </div>
-              <input
-                type="text"
-                value={pulseNotes}
-                onChange={(e) => setPulseNotes(e.target.value)}
-                placeholder="Quick beta — e.g. knee-deep north aspect, wind-scoured near ridge"
-                maxLength={220}
-                className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-              />
-              <div className="flex items-center justify-between text-xs text-ink-faint">
-                <span>Auto-expires in 48h · GPS-verified if you skied here recently</span>
-                <button type="submit" disabled={busy === "pulse"} className="btn-primary py-1 text-xs">
-                  Post pulse
-                </button>
-              </div>
-            </form>
-          )}
-
-          {pulses.length === 0 ? (
-            <p className="text-sm text-ink-soft">No snow pulses in the last 48 hours. Be the first to drop a ground-truth report.</p>
-          ) : (
-            <ul className="space-y-2.5">
-              {pulses.map((p) => {
-                const meta = PULSE_TAG_META[p.tag];
-                return (
-                  <li key={p.id} className="card-raised space-y-1.5 p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="rounded-md px-2 py-0.5 text-xs font-semibold"
-                        style={{ background: `${meta.color}22`, color: meta.color, border: `1px solid ${meta.color}44` }}
-                      >
-                        {meta.label}
-                        {p.snowDepthCm ? ` · ${Math.round(p.snowDepthCm / 2.54)}"` : ""}
-                      </span>
-                      <span className="font-medium">{p.zone}</span>
-                      {p.verifiedOnSnow && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-good/30 bg-good/10 px-1.5 py-0.5 text-[11px] font-medium text-good">
-                          <CheckCircle2 size={11} aria-hidden /> Verified on snow
-                        </span>
-                      )}
-                      {p.visibility !== "public" && (
-                        <span className="chip text-[11px]">
-                          <Lock size={10} aria-hidden /> {p.visibility === "friends" ? "Crew" : "Secret stash"}
-                        </span>
-                      )}
-                      <span className="num ml-auto text-[11px] text-ink-faint" suppressHydrationWarning>
-                        {hoursLeft(p.expiresAt)}
-                      </span>
-                    </div>
-                    {p.notes && <p className="text-xs text-ink-soft">{p.notes}</p>}
-                    <div className="text-[11px] text-ink-faint">Reported by {p.user.displayName}</div>
-                  </li>
-                );
-              })}
-            </ul>
+          {canPost && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setPulseOpen(true)} className="btn-ghost px-2.5! py-1! text-xs!">
+                <Plus size={12} aria-hidden /> Snow report
+              </button>
+              <button type="button" onClick={() => setLineOpen(true)} className="btn-ghost px-2.5! py-1! text-xs!">
+                <Plus size={12} aria-hidden /> Add line
+              </button>
+            </div>
           )}
         </section>
-
-        {/* 3D Freeride Line Cards */}
-        <section className="card space-y-4 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <SectionTitle right={`${lineCards.length} lines`}>
-              <span className="inline-flex items-center gap-1.5">
-                <Mountain size={13} className="text-accent" aria-hidden /> 3D Freeride Line Cards
-              </span>
-            </SectionTitle>
-            {canPost && (
-              <button type="button" onClick={() => setLineOpen((v) => !v)} className="btn-ghost px-2.5 py-1 text-xs">
-                <Plus size={12} aria-hidden /> Add line card
-              </button>
-            )}
-          </div>
-
-          {lineOpen && (
-            <form onSubmit={onSubmitLine} className="card-raised space-y-3 p-3.5 text-sm">
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Line name *</span>
-                  <input
-                    required
-                    value={lineName}
-                    onChange={(e) => setLineName(e.target.value)}
-                    placeholder="e.g. Jupiter Main Chute"
-                    maxLength={80}
-                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Anchor to mapped run (auto-LiDAR stats)</span>
-                  <select value={trailRef} onChange={(e) => setTrailRef(e.target.value)} className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm">
-                    <option value="">Custom off-piste zone</option>
-                    {zoneOptions.slice(0, 80).map((z) => (
-                      <option key={z} value={z}>
-                        {z}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="text-xs text-ink-soft">Visibility</span>
-                  <select
-                    value={lineVis}
-                    onChange={(e) => setLineVis(e.target.value as "public" | "friends" | "private")}
-                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="public">Public guidebook</option>
-                    <option value="friends">Crew stash (friends only)</option>
-                    <option value="private">Private secret stash</option>
-                  </select>
-                </label>
-                <div className="flex items-end justify-end">
-                  <button type="submit" disabled={busy === "line" || !lineName.trim()} className="btn-primary py-1.5 text-xs">
-                    Save Line Card
-                  </button>
+      ) : (
+        <div className={`grid gap-6 ${bothFieldNotes ? "lg:grid-cols-2" : ""}`}>
+          {showPulses && (
+            <section className="card space-y-4 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <SectionTitle right={`${pulses.length} active (48h)`}>Snow reports</SectionTitle>
+                <div className="flex items-center gap-2">
+                  {canPost && (
+                    <button type="button" onClick={() => setPulseOpen((v) => !v)} className="btn-ghost px-2.5! py-1! text-xs!">
+                      <Plus size={12} aria-hidden /> Add report
+                    </button>
+                  )}
+                  {!showLines && canPost && (
+                    <button type="button" onClick={() => setLineOpen(true)} className="btn-ghost px-2.5! py-1! text-xs!">
+                      <Plus size={12} aria-hidden /> Add line
+                    </button>
+                  )}
                 </div>
               </div>
-              <input
-                type="text"
-                value={lineNotes}
-                onChange={(e) => setLineNotes(e.target.value)}
-                placeholder="Drop-in beta, entry rocks, best wind/sun window…"
-                maxLength={300}
-                className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
-              />
-            </form>
+
+              {pulseOpen && (
+                <form onSubmit={onSubmitPulse} className="card-raised space-y-3 p-3.5 text-sm">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Zone / trail</span>
+                      <input
+                        list="mountain-zones"
+                        required
+                        value={zone}
+                        onChange={(e) => setZone(e.target.value)}
+                        placeholder="McConkey's Bowl"
+                        className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                      />
+                      <datalist id="mountain-zones">
+                        {zoneOptions.slice(0, 60).map((z) => (
+                          <option key={z} value={z} />
+                        ))}
+                      </datalist>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Snow feel</span>
+                      <select value={tag} onChange={(e) => setTag(e.target.value as PulseTag)} className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm">
+                        {PULSE_TAGS.map((t) => (
+                          <option key={t} value={t}>
+                            {PULSE_TAG_META[t].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Fresh snow (in, optional)</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        value={depthIn}
+                        onChange={(e) => setDepthIn(e.target.value)}
+                        placeholder="8"
+                        className="num w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Visibility</span>
+                      <select
+                        value={pulseVis}
+                        onChange={(e) => setPulseVis(e.target.value as "public" | "friends" | "private")}
+                        className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                      >
+                        <option value="public">Public</option>
+                        <option value="friends">Crew only (friends)</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={pulseNotes}
+                    onChange={(e) => setPulseNotes(e.target.value)}
+                    placeholder="Quick conditions note — aspect, crust, wind loading…"
+                    maxLength={220}
+                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                  />
+                  <div className="flex items-center justify-between text-xs text-ink-faint">
+                    <span>Expires in 48h · GPS-verified if you skied here recently</span>
+                    <button type="submit" disabled={busy === "pulse"} className="btn-primary py-1 text-xs">
+                      Post report
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {pulses.length > 0 && (
+                <ul className="space-y-2.5">
+                  {pulses.map((p) => {
+                    const meta = PULSE_TAG_META[p.tag];
+                    return (
+                      <li key={p.id} className="card-raised space-y-1.5 p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="rounded-md px-2 py-0.5 text-xs font-semibold"
+                            style={{ background: `${meta.color}22`, color: meta.color, border: `1px solid ${meta.color}44` }}
+                          >
+                            {meta.label}
+                            {p.snowDepthCm ? ` · ${Math.round(p.snowDepthCm / 2.54)}"` : ""}
+                          </span>
+                          <span className="font-medium">{p.zone}</span>
+                          {p.verifiedOnSnow && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-good/30 bg-good/10 px-1.5 py-0.5 text-[11px] font-medium text-good">
+                              <CheckCircle2 size={11} aria-hidden /> Verified on snow
+                            </span>
+                          )}
+                          {p.visibility !== "public" && (
+                            <span className="chip text-[11px]">
+                              <Lock size={10} aria-hidden /> {p.visibility === "friends" ? "Crew" : "Private"}
+                            </span>
+                          )}
+                          <span className="num ml-auto text-[11px] text-ink-faint" suppressHydrationWarning>
+                            {hoursLeft(p.expiresAt)}
+                          </span>
+                        </div>
+                        {p.notes && <p className="text-xs text-ink-soft">{p.notes}</p>}
+                        <div className="text-[11px] text-ink-faint">Reported by {p.user.displayName}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           )}
 
-          {lineCards.length === 0 ? (
-            <p className="text-sm text-ink-soft">No freeride line cards logged yet. Anchor a chute, bowl, or secret glade to extract its LiDAR pitch &amp; aspect.</p>
-          ) : (
-            <ul className="space-y-2.5">
-              {lineCards.map((c) => (
-                <li key={c.id} className="card-raised space-y-1.5 p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{c.name}</span>
-                    {c.visibility !== "public" && (
-                      <span className="chip text-[11px]">
-                        <Lock size={10} aria-hidden /> {c.visibility === "friends" ? "Crew stash" : "Private stash"}
-                      </span>
-                    )}
-                    <span className="num ml-auto text-xs font-semibold text-warn">{c.maxPitchDeg}° max</span>
-                  </div>
-                  <div className="num flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
-                    <span>Avg {c.avgPitchDeg}°</span>
-                    <span>{feet(c.verticalM)} ft drop</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Compass size={11} aria-hidden /> {c.aspect}-facing
-                    </span>
-                    {c.trailRef && <span className="text-ink-faint">via {c.trailRef}</span>}
-                  </div>
-                  {c.notes && <p className="text-xs text-ink-soft">{c.notes}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+          {showLines && (
+            <section className="card space-y-4 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <SectionTitle right={`${lineCards.length} lines`}>Lines &amp; routes</SectionTitle>
+                <div className="flex items-center gap-2">
+                  {canPost && (
+                    <button type="button" onClick={() => setLineOpen((v) => !v)} className="btn-ghost px-2.5! py-1! text-xs!">
+                      <Plus size={12} aria-hidden /> Add line
+                    </button>
+                  )}
+                  {!showPulses && canPost && (
+                    <button type="button" onClick={() => setPulseOpen(true)} className="btn-ghost px-2.5! py-1! text-xs!">
+                      <Plus size={12} aria-hidden /> Snow report
+                    </button>
+                  )}
+                </div>
+              </div>
 
-      {avalanche && <AvalancheCard bulletin={avalanche} compact />}
+              {lineOpen && (
+                <form onSubmit={onSubmitLine} className="card-raised space-y-3 p-3.5 text-sm">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Line name *</span>
+                      <input
+                        required
+                        value={lineName}
+                        onChange={(e) => setLineName(e.target.value)}
+                        placeholder="e.g. Jupiter Main Chute"
+                        maxLength={80}
+                        className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Anchor to mapped run</span>
+                      <select value={trailRef} onChange={(e) => setTrailRef(e.target.value)} className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm">
+                        <option value="">Custom off-piste zone</option>
+                        {zoneOptions.slice(0, 80).map((z) => (
+                          <option key={z} value={z}>
+                            {z}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <label className="space-y-1">
+                      <span className="text-xs text-ink-soft">Visibility</span>
+                      <select
+                        value={lineVis}
+                        onChange={(e) => setLineVis(e.target.value as "public" | "friends" | "private")}
+                        className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                      >
+                        <option value="public">Public guidebook</option>
+                        <option value="friends">Crew only (friends)</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </label>
+                    <div className="flex items-end justify-end">
+                      <button type="submit" disabled={busy === "line" || !lineName.trim()} className="btn-primary py-1.5 text-xs">
+                        Save line
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={lineNotes}
+                    onChange={(e) => setLineNotes(e.target.value)}
+                    placeholder="Entry notes, rocks, wind/sun window…"
+                    maxLength={300}
+                    className="w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm"
+                  />
+                </form>
+              )}
+
+              {lineCards.length > 0 && (
+                <ul className="space-y-2.5">
+                  {lineCards.map((c) => (
+                    <li key={c.id} className="card-raised space-y-1.5 p-3 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{c.name}</span>
+                        {c.visibility !== "public" && (
+                          <span className="chip text-[11px]">
+                            <Lock size={10} aria-hidden /> {c.visibility === "friends" ? "Crew" : "Private"}
+                          </span>
+                        )}
+                        <span className="num ml-auto text-xs font-semibold text-warn">{c.maxPitchDeg}° max</span>
+                      </div>
+                      <div className="num flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
+                        <span>Avg {c.avgPitchDeg}°</span>
+                        <span>{feet(c.verticalM)} ft drop</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Compass size={11} aria-hidden /> {c.aspect}-facing
+                        </span>
+                        {c.trailRef && <span className="text-ink-faint">via {c.trailRef}</span>}
+                      </div>
+                      {c.notes && <p className="text-xs text-ink-soft">{c.notes}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
+      )}
 
       {storyPins.length > 0 && (
         <section className="card space-y-3 p-5">
-          <SectionTitle right={`${storyPins.length} pinned on 3D map`}>
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin size={13} className="text-accent" aria-hidden /> 3D Trail-Map Story Pins
-            </span>
-          </SectionTitle>
+          <SectionTitle right={`${storyPins.length} pinned on map`}>Map notes</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {storyPins.map((p) => {
               const meta = STORY_PIN_META[p.category];
