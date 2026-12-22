@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Upload } from "lucide-react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
-import { Avatar } from "@/components/Avatar";
+import { AccountMenu } from "@/components/AccountMenu";
 import { Logo } from "@/components/Art";
-import { MoreMenu } from "@/components/MoreMenu";
-import { NavLink } from "@/components/NavLink";
+import { Avatar } from "@/components/Avatar";
+import { MainNav, TabBar } from "@/components/MainNav";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
 import "./globals.css";
@@ -29,51 +29,34 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body className={`${geist.variable} ${geistMono.variable} relative min-h-screen antialiased`}>
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-            <Link href="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
+        <header className="sticky top-0 z-30 border-b border-line bg-bg">
+          <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+            <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" title={APP_NAME}>
               <Logo className="h-7 w-7" />
-              <span className="hidden sm:inline" title={APP_NAME}>
-                {APP_SHORT_NAME}
-              </span>
+              {APP_SHORT_NAME}
             </Link>
-            <nav aria-label="Primary" className="flex min-w-0 items-center gap-0.5 text-[13px] whitespace-nowrap sm:gap-1 sm:text-sm">
-              {user && (
-                <span className="hidden sm:inline">
-                  <NavLink href="/">Feed</NavLink>
-                </span>
-              )}
-              <NavLink href="/leaderboard">
-                <span className="sm:hidden">Ranks</span>
-                <span className="hidden sm:inline">Leaderboard</span>
-              </NavLink>
-              <NavLink href="/mountains">Mountains</NavLink>
-              {user && (
-                <span className="hidden sm:inline">
-                  <NavLink href={`/u/${user.username}`}>Stats</NavLink>
-                </span>
-              )}
-              <MoreMenu signedIn={!!user} username={user?.username} />
+            <MainNav username={user?.username} />
+            <div className="ml-auto flex items-center gap-3">
               {user ? (
                 <>
-                  <Link href="/upload" className="btn-primary ml-1.5 px-2.5! py-1.5! font-semibold sm:ml-2 sm:px-3.5!" aria-label="Upload">
+                  <Link href="/upload" className="btn-primary px-3! py-1.5! font-semibold">
                     <Upload size={14} aria-hidden />
-                    <span className="hidden sm:inline">Upload</span>
+                    Upload
                   </Link>
-                  <Link href="/settings" className="ml-1.5 rounded-full transition-opacity hover:opacity-90 sm:ml-2" aria-label="Settings">
+                  <AccountMenu name={user.displayName} username={user.username}>
                     <Avatar user={user} size={32} />
-                  </Link>
+                  </AccountMenu>
                 </>
               ) : (
-                <Link href="/login" className="btn-primary ml-2 px-3.5! py-1.5! font-semibold">
+                <Link href="/login" className="btn-primary px-3.5! py-1.5! font-semibold">
                   Sign in
                 </Link>
               )}
-            </nav>
+            </div>
           </div>
         </header>
-        <main className="relative z-10 mx-auto max-w-6xl px-4 pt-6 pb-20">{children}</main>
-        <footer className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-6 text-xs text-ink-faint">
+        <main className="mx-auto max-w-6xl px-4 pt-6 pb-16">{children}</main>
+        <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-line px-4 pt-6 pb-24 text-xs text-ink-faint md:pb-6">
           <span>
             Resort boundaries © <a className="underline hover:text-ink-soft" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
           </span>
@@ -81,6 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             Pricing
           </Link>
         </footer>
+        <TabBar username={user?.username} />
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
-import { ArrowRight, CheckCircle2, Lock, Mountain, Trophy, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Mountain, Users } from "lucide-react";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { listChallenges } from "@/lib/challenges";
@@ -9,7 +10,7 @@ import { listMountains } from "@/lib/mountain/registry";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
 import { CreateChallengeForm } from "./CreateChallengeForm";
 
-export const metadata = { title: "Crew Challenges" };
+export const metadata = { title: "Challenges" };
 
 export default async function ChallengesHubPage() {
   const [me, challenges, mountains, seasons] = await Promise.all([
@@ -21,20 +22,15 @@ export default async function ChallengesHubPage() {
   const defaultSeason = seasons[0] ?? currentSeasonKey();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
-          <Trophy size={26} className="text-warn" aria-hidden /> Crew Season Challenges
-        </h1>
-        <p className="text-sm text-ink-soft">
-          Set a season vertical goal, uphill dawn-patrol target, or resort-passport sprint with your ski crew — progress updates automatically from uploaded days.
-        </p>
-      </header>
+    <div className="max-w-4xl space-y-8">
+      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <SectionTabs section="crew" current="/challenges" />
+      <p className="text-sm text-ink-soft">Set a season goal with friends, such as 100,000 ft or five resorts. Progress updates on its own as you upload days.</p>
 
       {challenges.length > 0 && (
         <section className="space-y-3">
           <SectionTitle right={`${challenges.length} active`}>Active challenges</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {challenges.map((c) => (
               <Link key={c.id} href={`/challenges/${c.code}`} className="card group flex flex-col justify-between gap-3 p-4 transition-colors hover:border-line-strong hover:bg-raised">
                 <div className="space-y-1">
@@ -79,7 +75,7 @@ export default async function ChallengesHubPage() {
 
       {me ? (
         <section className="space-y-3">
-          <SectionTitle>Create a custom challenge</SectionTitle>
+          <SectionTitle>Start a challenge</SectionTitle>
           <CreateChallengeForm mountains={mountains.map((m) => ({ slug: m.slug, name: m.name }))} defaultSeason={defaultSeason} />
         </section>
       ) : (

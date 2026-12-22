@@ -168,7 +168,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
       <LiftWaitPanel lifts={liftWaits} />
 
       {myProgress && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section>
             <SectionTitle right="all seasons">Your runs here</SectionTitle>
             <CompletionCard c={myProgress} />
@@ -201,7 +201,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
       )}
 
       {season && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section>
             <SectionTitle right={seasonLabel(season)}>Top skiers here</SectionTitle>
             <ol className="card space-y-2 p-4">

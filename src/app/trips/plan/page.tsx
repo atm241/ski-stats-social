@@ -1,31 +1,27 @@
-import { ArrowRight, CalendarDays, Compass } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { listMountains } from "@/lib/mountain/registry";
 import { userTripPolls } from "@/lib/tripPolls";
 import { CreateTripPollForm } from "./CreateTripPollForm";
 
-export const metadata = { title: "Crew Trip Planner" };
+export const metadata = { title: "Plan a trip" };
 
 export default async function TripPlannerHubPage() {
   const [me, mountains] = await Promise.all([currentUser(), listMountains()]);
   const polls = me ? await userTripPolls(me.id) : [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
-          <Compass size={26} className="text-accent" aria-hidden /> Crew Trip Planner
-        </h1>
-        <p className="text-sm text-ink-soft">
-          Pick next winter&apos;s destination together — drop 2–6 candidate 3D mountains into a shareable crew poll, explore each mountain in 3D, and vote.
-        </p>
-      </header>
+    <div className="max-w-4xl space-y-8">
+      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <SectionTabs section="crew" current="/trips/plan" />
+      <p className="text-sm text-ink-soft">Pick two to six mountains, send the poll to your crew, and let everyone vote.</p>
 
       {me ? (
         <section className="space-y-3">
-          <SectionTitle>Start a new resort poll</SectionTitle>
+          <SectionTitle>Start a poll</SectionTitle>
           <CreateTripPollForm mountains={mountains.map((m) => ({ slug: m.slug, name: m.name }))} />
         </section>
       ) : (
@@ -47,7 +43,7 @@ export default async function TripPlannerHubPage() {
 
       {polls.length > 0 && (
         <section className="space-y-3">
-          <SectionTitle right={`${polls.length} active`}>Your crew polls</SectionTitle>
+          <SectionTitle right={`${polls.length} active`}>Your polls</SectionTitle>
           <ul className="card divide-y divide-line overflow-hidden">
             {polls.map((p) => (
               <li key={p.id}>

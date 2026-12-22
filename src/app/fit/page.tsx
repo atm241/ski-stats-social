@@ -13,7 +13,7 @@ export default async function FitStudioPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="space-y-1">
-        <Link href="/settings" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
+        <Link href="/settings?section=gear" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> Back to settings
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight">3D replay figure</h1>

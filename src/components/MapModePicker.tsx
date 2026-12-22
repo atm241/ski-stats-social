@@ -3,19 +3,17 @@
 import { BatteryCharging, Box, Check, Map as MapIcon } from "lucide-react";
 import { type MapMode, useMapMode } from "@/lib/mapMode";
 
-const MODES: { id: MapMode; name: string; badge?: string; description: string; icon: typeof Box }[] = [
+const MODES: { id: MapMode; name: string; description: string; icon: typeof Box }[] = [
   {
     id: "3d",
     name: "3D terrain",
-    badge: "Default",
-    description: "Interactive WebGL 3D terrain, slope shading, and fly-along replays.",
+    description: "Terrain you can turn and fly through.",
     icon: Box,
   },
   {
     id: "lite",
     name: "2D map",
-    badge: "Battery & Mobile Saver",
-    description: "Uses fast zero-GPU interactive 2D SVG trail maps and 2D replays instead of WebGL.",
+    description: "A flat trail map. Loads faster and saves battery.",
     icon: BatteryCharging,
   },
 ];
@@ -26,9 +24,8 @@ export function MapModePicker() {
   return (
     <div className="card space-y-4 p-5">
       <header>
-        <div className="label">Map rendering</div>
-        <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Mountain maps &amp; replays</h2>
-        <p className="mt-0.5 text-sm text-ink-soft">Pick how resort maps and ski-day replays render. You can also flip it from any map toolbar.</p>
+        <h2 className="text-lg font-semibold tracking-tight">Mountain maps &amp; replays</h2>
+        <p className="mt-0.5 text-sm text-ink-soft">You can also switch from any map.</p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Map rendering mode">
         {MODES.map((m) => {
@@ -51,15 +48,9 @@ export function MapModePicker() {
                   {m.name}
                 </span>
                 {selected ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-accent uppercase">
-                    <Check size={11} strokeWidth={2.5} aria-hidden />
-                    ACTIVE
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-semibold tracking-[0.08em] text-ink-soft uppercase">ALT</span>
-                )}
+                  <Check size={16} className="text-accent" aria-hidden />
+                ) : null}
               </div>
-              {m.badge && <span className="w-fit rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-soft uppercase">{m.badge}</span>}
               <p className="text-sm text-ink-soft">{m.description}</p>
             </button>
           );

@@ -1,5 +1,6 @@
-import { ArrowLeft, Box, Clock, Compass, Scale, ShieldCheck } from "lucide-react";
+import { Box, Compass } from "lucide-react";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { runCatalog } from "@/lib/completion";
@@ -7,7 +8,7 @@ import { liftWaitForecast } from "@/lib/liftWaitsServer";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { mountainPulses } from "@/lib/pulses";
 
-export const metadata = { title: "Compare 3D Mountains" };
+export const metadata = { title: "Compare mountains" };
 
 const FT = 3.28084;
 
@@ -51,16 +52,9 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
   const [a, b] = await Promise.all([summarizeMountain(slugA, me), summarizeMountain(slugB, me)]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <header className="space-y-1">
-        <Link href="/mountains" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
-          <ArrowLeft size={12} aria-hidden /> All 3D mountains
-        </Link>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
-          <Scale size={24} className="text-accent" aria-hidden /> Compare 3D Mountains
-        </h1>
-        <p className="text-sm text-ink-soft">Side-by-side relief, trail difficulty DNA, historical lift queues, and active 48h Snow Pulses.</p>
-      </header>
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight">Mountains</h1>
+      <SectionTabs section="mountains" current="/mountains/compare" />
 
       <form method="GET" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto]">
         <select name="a" defaultValue={slugA} aria-label="First mountain" className="rounded-lg border border-line bg-raised px-3 py-2 text-sm">
@@ -82,7 +76,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
         </button>
       </form>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {[a, b].map((m, idx) => {
           const other = idx === 0 ? b : a;
           return (
@@ -99,7 +93,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
 
               <dl className="grid grid-cols-2 gap-4 text-sm">
                 <div className="card-raised p-3">
-                  <dt className="label">Vertical relief</dt>
+                  <dt className="label">Vertical</dt>
                   <dd className={`num mt-1 text-xl font-semibold ${m.vertFt >= other.vertFt ? "text-vert" : ""}`}>
                     {m.vertFt.toLocaleString()} ft
                   </dd>
@@ -113,9 +107,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
                   <dd className="num mt-1 text-xl font-semibold">{m.lifts}</dd>
                 </div>
                 <div className="card-raised p-3">
-                  <dt className="label flex items-center gap-1">
-                    <Clock size={11} aria-hidden /> Avg lift wait
-                  </dt>
+                  <dt className="label">Typical lift wait</dt>
                   <dd className="num mt-1 text-xl font-semibold">
                     {m.medianWaitS !== null ? `${Math.max(1, Math.round(m.medianWaitS / 60))}m` : "—"}
                   </dd>
@@ -124,7 +116,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
 
               {m.diffTotal > 0 && (
                 <div className="space-y-2">
-                  <SectionTitle>Terrain DNA</SectionTitle>
+                  <SectionTitle>Runs by difficulty</SectionTitle>
                   <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
                     {DIFFICULTY_ORDER.filter((d) => m.diffCounts[d]).map((d) => (
                       <div key={d} style={{ flexGrow: m.diffCounts[d], background: DIFFICULTY_COLOR[d] }} title={DIFFICULTY_NAME[d]} />
@@ -141,11 +133,11 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
               )}
 
               <div className="flex items-center justify-between border-t border-line pt-3 text-xs text-ink-soft">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck size={12} className="text-good" aria-hidden /> {m.pulseCount} active 48h pulses
+                <span>
+                  {m.pulseCount} snow {m.pulseCount === 1 ? "report" : "reports"} in the last 48 hours
                 </span>
                 <Link href={`/mountains/${m.slug}/planner`} className="inline-flex items-center gap-1 text-accent hover:underline">
-                  <Compass size={12} aria-hidden /> Tour Planner →
+                  <Compass size={12} aria-hidden /> Plan a tour →
                 </Link>
               </div>
             </section>

@@ -156,7 +156,7 @@ body {
   @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent/25;
 }
 @utility label {
-  @apply text-[11px] font-medium tracking-[0.08em] text-ink-soft uppercase;
+  @apply text-xs font-medium text-ink-soft;
 }
 @utility num {
   @apply font-mono tabular-nums tracking-tight;
@@ -165,6 +165,7 @@ body {
 /* ?embed=1 (the phone app shows pages in a web view): drop the site chrome around the content. */
 body:has([data-embed]) > header,
 body:has([data-embed]) > footer,
+body:has([data-embed]) > nav,
 body:has([data-embed]) [data-embed-hide] {
   display: none;
 }

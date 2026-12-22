@@ -194,27 +194,29 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
           ))}
         </div>
       )}
-      <table className="sr-only">
-        <caption>Vertical feet per ski day</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Resort</th>
-            <th>Vertical (ft)</th>
-            <th>Runs</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((d) => (
-            <tr key={d.id}>
-              <td>{d.localDate}</td>
-              <td>{d.resortName ?? "Backcountry"}</td>
-              <td>{Math.round(d.verticalM * FT)}</td>
-              <td>{d.runCount}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Vertical feet per ski day</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Resort</th>
+              <th>Vertical (ft)</th>
+              <th>Runs</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sorted.map((d) => (
+              <tr key={d.id}>
+                <td>{d.localDate}</td>
+                <td>{d.resortName ?? "Backcountry"}</td>
+                <td>{Math.round(d.verticalM * FT)}</td>
+                <td>{d.runCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

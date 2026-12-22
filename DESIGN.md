@@ -82,8 +82,8 @@ When rendering the interactive 3D mountain canvas or hero visual banners, contra
 
 ## 5. Layout Principles
 
-- **Web Shell:** Sticky translucent top navigation (`56px` height, `bg-[#090B10]/80 backdrop-blur-xl`, max-width `1152px`) containing compact logo mark, primary tabs (`Feed`, `Leaderboard`, `3D`, `Atlas`, `Plan`, `Stats`), primary `Upload` CTA, and user avatar.
-- **Mobile Navigation:** 4–5 clean bottom tabs (`Feed`, `Record`, `3D / Mountains`, `Leaderboard`, `Profile`) with generous safe-area padding and one-thumb reachability.
+- **Web Shell:** Sticky top bar with logo, five tabs (`Feed`, `Mountains`, `Leaderboard`, `Crew`, `My stats`), `Upload`, and an avatar menu for everything about your account. No "More" menu: a feature lives under the tab it belongs to.
+- **Mobile Navigation:** The same five tabs along the bottom (`Leaderboard` reads `Ranks`), with safe-area padding.
 - **Breathing Room & Rhythm:** Use an `8px` base grid (`16px` mobile screen margins, `20px–24px` card padding, `16px–24px` vertical section gaps). Break up dense lists with featured hero cards, visual dividers, and bento-style stat grids rather than uniform tables.
 - **Information Density:** Scannable in under 2 seconds — every screen should have **one unmistakable focal number or visual** (e.g., today's vert, the 3D mountain, or the #1 crew leader) supported by calm secondary metadata.
 

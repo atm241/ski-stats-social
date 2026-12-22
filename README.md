@@ -26,6 +26,7 @@ In development, `/login` has one-click sign-in buttons for the demo skiers.
 | `npm run db:reset` | wipe the dev database, re-apply migrations, reseed |
 | `npm run runs:reindex [-- <slug>]` | re-label saved days after rebuilding a mountain (see "Run index") |
 | `npm run mountains:index` | rewrite `public/mountains/index.json` |
+| `npm run maps:build` | redraw the trail map pictures in `public/maps` (run after adding or rebuilding a mountain) |
 | `npm run totals:rebuild` | recompute stored season totals (leaderboards) |
 
 `samples/` has GPX files to try in the uploader (`npx tsx scripts/make-samples.ts` regenerates them).

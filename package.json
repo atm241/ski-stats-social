@@ -24,6 +24,7 @@
     "resorts:build": "tsx scripts/build-resorts.ts",
     "runs:reindex": "tsx --conditions=react-server scripts/reindex-runs.ts",
     "mountains:index": "tsx scripts/mountains-index.ts",
+    "maps:build": "tsx scripts/build-maps.ts",
     "totals:rebuild": "tsx --conditions=react-server scripts/rebuild-season-totals.ts"
   },
   "dependencies": {

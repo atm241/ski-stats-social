@@ -1,18 +1,18 @@
 import { currentUser } from "@/lib/auth";
+import { SectionTabs } from "@/components/SectionTabs";
 import { GlobalExplorerClient } from "./GlobalExplorerClient";
 
-export const metadata = { title: "Backcountry & Global Terrain" };
+export const metadata = { title: "Any mountain" };
 
 export default async function GlobalExplorePage() {
   const me = await currentUser();
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Backcountry &amp; Global Terrain</h1>
-        <p className="text-sm text-ink-soft">
-          Load 3D terrain for any ski resort or backcountry peak with slope angle, aspect, winter sun exposure, tour planning, and GPX export.
-        </p>
-      </header>
+      <h1 className="text-3xl font-semibold tracking-tight">Mountains</h1>
+      <SectionTabs section="mountains" current="/explore" />
+      <p className="max-w-2xl text-sm text-ink-soft">
+        Look up any ski resort or backcountry peak in 3D, check slope angle, aspect and sun, then draw a tour and export it as GPX.
+      </p>
 
       <GlobalExplorerClient signedIn={!!me} />
     </div>

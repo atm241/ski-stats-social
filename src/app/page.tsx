@@ -4,6 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import type { DifficultyKey, FeedDayItem, FeedElevationSegment } from "@/components/FeedHeroCard";
 import { FeedView } from "@/components/FeedView";
 import { normDifficulty } from "@/components/ui";
+import type { StoredTrack } from "@/lib/analysis/process";
 import type { Segment } from "@/lib/analysis/types";
 import { currentUser } from "@/lib/auth";
 import { fetchAvalancheBulletin } from "@/lib/avalanche";
@@ -11,7 +12,9 @@ import { DANGER_META, type AvalancheBulletin, type DangerLevel } from "@/lib/ava
 import { prisma } from "@/lib/db";
 import { leaderboard, seasonsWithData, totals } from "@/lib/days";
 import { feet, milestoneProgress, toFeet } from "@/lib/format";
+import { dayMap } from "@/lib/mountain/maps";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
+import { trackFor } from "@/lib/privacy";
 import { buildRoutePreview } from "@/lib/routePreview";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
 import { feedDays } from "@/lib/views";
@@ -107,6 +110,10 @@ export default async function Home() {
         if (key) difficulties[key] = (difficulties[key] ?? 0) + 1;
       }
     }
+    const slug = d.resortName ? (resortToSlug.get(d.resortName) ?? null) : null;
+    // other people's tracks lose their ends here, as everywhere else (Settings → Privacy)
+    const track = meta ? trackFor(JSON.parse(meta.track) as StoredTrack, d.user, me) : null;
+    const map = slug && track && meta ? dayMap(track, JSON.parse(meta.segments) as Segment[], slug) : null;
     return {
       id: d.id,
       localDate: d.localDate,
@@ -128,9 +135,10 @@ export default async function Home() {
       commentCount: meta?._count.comments ?? 0,
       kudosCount: meta?._count.dayLikes ?? 0,
       likedByMe: (meta?.dayLikes?.length ?? 0) > 0,
-      mountainSlug: d.resortName ? (resortToSlug.get(d.resortName) ?? null) : null,
+      mountainSlug: slug,
       profile: meta?.segments ? parseProfile(meta.segments) : [],
-      routePreview: buildRoutePreview(meta?.track, meta?.segments),
+      map,
+      routePreview: map ? null : buildRoutePreview(track, meta?.segments),
       difficulties,
       user: {
         id: d.user.id,
@@ -333,28 +341,12 @@ export default async function Home() {
               </div>
             )}
 
-            {mountains.length > 0 && (
-              <ul className="divide-y divide-line border-t border-line pt-1">
-                {mountains
-                  .filter((m) => m.slug !== focusMountain?.slug)
-                  .slice(0, 4)
-                  .map((m) => (
-                    <li key={m.slug}>
-                      <Link href={`/mountains/${m.slug}`} className="flex items-center justify-between py-2 text-sm text-ink transition-colors hover:text-accent">
-                        <span className="truncate">{m.name}</span>
-                        <span className="text-xs text-ink-faint">→</span>
-                      </Link>
-                    </li>
-                  ))}
-              </ul>
-            )}
-
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
               <Link href="/mountains" className="font-medium text-ink-soft hover:text-ink">
                 All {mountains.length} mountains →
               </Link>
               <Link href="/explore" className="font-medium text-accent hover:text-accent-strong">
-                Backcountry &amp; global →
+                Anywhere else →
               </Link>
             </div>
           </section>

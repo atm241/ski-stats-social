@@ -138,7 +138,7 @@ export function CreateChallengeForm({
 
       <div className="flex justify-end">
         <button type="submit" disabled={busy} className="btn-primary">
-          <Trophy size={14} aria-hidden /> {busy ? "Creating…" : "Launch Crew Challenge"}
+          <Trophy size={14} aria-hidden /> {busy ? "Creating…" : "Start challenge"}
         </button>
       </div>
     </form>

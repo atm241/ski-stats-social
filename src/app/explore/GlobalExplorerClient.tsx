@@ -148,7 +148,7 @@ export function GlobalExplorerClient({ signedIn, initialSpot }: { signedIn: bool
                 className="min-w-0 flex-1 rounded-lg border border-line bg-raised px-2.5 py-2 text-sm"
               />
               <button type="submit" className="btn-primary px-3 py-2 text-xs">
-                Build 3D
+                Show in 3D
               </button>
             </div>
           </form>
@@ -156,7 +156,7 @@ export function GlobalExplorerClient({ signedIn, initialSpot }: { signedIn: bool
 
         {/* Iconic one-click global presets */}
         <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
-          <span className="mr-1 text-xs text-ink-faint">Iconic zones:</span>
+          <span className="mr-1 text-xs text-ink-faint">Try:</span>
           {FEATURED_SPOTS.map((s) => (
             <button
               key={s.name}

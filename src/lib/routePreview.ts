@@ -47,7 +47,7 @@ interface TaggedPoint {
  * so feed cards render real ski tracks instead of decorative placeholder waves.
  */
 export function buildRoutePreview(
-  trackJson: string | null | undefined,
+  trackJson: string | StoredTrack | null | undefined,
   segmentsJson: string | null | undefined,
   width = 600,
   height = 220,
@@ -56,7 +56,7 @@ export function buildRoutePreview(
 
   let parsedTrack: StoredTrack;
   try {
-    parsedTrack = JSON.parse(trackJson) as StoredTrack;
+    parsedTrack = typeof trackJson === "string" ? (JSON.parse(trackJson) as StoredTrack) : trackJson;
   } catch {
     return null;
   }

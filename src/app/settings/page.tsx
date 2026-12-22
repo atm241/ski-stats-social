@@ -27,11 +27,21 @@ const STATUS: Record<string, { label: string; className: string }> = {
   error: { label: "Failed", className: "text-bad border-bad/30 bg-bad/10" },
 };
 
+const SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "privacy", label: "Privacy" },
+  { id: "import", label: "Adding days" },
+  { id: "gear", label: "Gear" },
+  { id: "display", label: "Look and maps" },
+  { id: "account", label: "Plan and data" },
+] as const;
+
 export const metadata = { title: "Settings" };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string; section?: string }> }) {
   const me = await requireUser();
-  const { welcome, next: rawNext } = await searchParams;
+  const { welcome, next: rawNext, section: rawSection } = await searchParams;
+  const section = SECTIONS.find((s) => s.id === rawSection)?.id ?? "profile";
   const next = safeNext(rawNext);
   const [uploads, tokens, quiver, dayCount] = await Promise.all([
     prisma.upload.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" }, take: 25 }),
@@ -44,217 +54,254 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const tier = effectiveTier(me);
   const ent = entitlementsFor(tier);
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-10">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{welcome ? "Welcome to Gapr" : "Settings"}</h1>
-        {welcome && <p className="mt-1 text-ink-soft">Set your display name, theme, and how you want to import days.</p>}
-        {welcome && next && (
-          <Link href={next} className="btn-primary mt-3">
-            {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
-          </Link>
-        )}
-      </div>
-
-      {welcome && !me.kit && (
-        <section id="fit">
-          <SectionTitle right="One-time setup (optional)">3D replay figure</SectionTitle>
-          <p className="mb-3 text-xs text-ink-soft">
-            Pick skier or snowboarder and your colors for 3D day replays. Once saved, this moves to the bottom of Settings.
-          </p>
-          <CharacterDesigner initialKit={kit} compact />
-        </section>
-      )}
-
-      <section id="appearance" className="space-y-6">
-        <ThemePicker />
-        <MapModePicker />
-      </section>
-
-      <section id="membership">
-        <SectionTitle right={tier === "founder" && me.founderNumber ? `Founder #${me.founderNumber}` : ent.badgeLabel}>Membership &amp; support</SectionTitle>
-        <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
-          <div className="max-w-xl space-y-1">
-            <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
-              <span>{ent.badgeLabel}{tier === "founder" && me.founderNumber ? ` #${me.founderNumber}` : ""}</span>
-              <span className="chip text-[11px]!">{ent.maxPhotosPerDay} photos/day</span>
-              {ent.watermarkFreeExports && <span className="chip text-[11px]! text-good">Watermark-free exports</span>}
-            </div>
-            <p className="text-ink-soft">
-              {tier === "free"
-                ? "Core tracking, 3D maps, avalanche forecasts, and exports are free forever with zero ads. Optional passes & keepsakes help fund Gapr."
-                : tier === "founder"
-                  ? "Thank you for helping keep Gapr free and ad-free for everyone — your Founder perks never expire."
-                  : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}
-            </p>
-          </div>
-          <Link href="/pricing" className="btn-ghost shrink-0">
-            {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
-          </Link>
+  if (welcome) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-10">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Welcome to Gapr</h1>
+          <p className="mt-1 text-ink-soft">Pick a name and theme, then add your first ski day. You can change everything later in Settings.</p>
+          {next && (
+            <Link href={next} className="btn-primary mt-3">
+              {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
+            </Link>
+          )}
         </div>
-      </section>
-
-      <div className="grid gap-6 md:grid-cols-2">
         <section>
           <SectionTitle right={me.email ?? "demo account"}>Profile</SectionTitle>
           <ProfileForm user={me} />
         </section>
-
-        <section>
-          <SectionTitle>Email in your days</SectionTitle>
-          <div className="card space-y-4 p-5 text-sm">
-            <p className="text-ink-soft">Send a GPX file to your private address and it lands on your profile. You&apos;ll get a receipt by email.</p>
-            {address ? (
-              <div className="flex items-center gap-2">
-                <code className="num min-w-0 flex-1 truncate rounded-lg border border-line bg-raised px-3 py-2.5 text-[13px] select-all">{address}</code>
-                <CopyButton text={address} />
-              </div>
-            ) : (
-              <form action={regenerateUploadAddress}>
-                <button className="btn-primary">Create my upload address</button>
-              </form>
-            )}
-            <ol className="list-decimal space-y-1.5 pl-5 text-ink-soft marker:text-ink-faint">
-              <li>
-                <span className="text-ink">Slopes:</span> open a day → ••• → Export As → GPX → Mail.
-              </li>
-              <li>
-                <span className="text-ink">Garmin Connect:</span> activity → settings → Export to GPX, then email the file.
-              </li>
-              <li>Save the address as a contact so it&apos;s two taps from any share sheet.</li>
-            </ol>
-            {address && (
-              <form action={regenerateUploadAddress} className="border-t border-line pt-3">
-                <button className="text-xs text-ink-faint hover:text-bad">Get a new address (the old one stops working)</button>
-              </form>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <section id="leaderboards">
-        <SectionTitle>Leaderboards</SectionTitle>
-        <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
-          <div className="max-w-xl">
-            <div className="font-medium">{me.globalBoard ? "You're on the public leaderboard" : "You're on friends boards only"}</div>
-            <p className="mt-1 text-ink-soft">
-              Friends (people you follow who follow you back) always see your stats. The public board ranks everyone who joins it by vertical, days, resorts, best day and uphill. Top speed is never ranked publicly.
-            </p>
-          </div>
-          <form action={setGlobalBoard.bind(null, !me.globalBoard)}>
-            <button className={me.globalBoard ? "btn-ghost" : "btn-primary"}>{me.globalBoard ? "Leave the public board" : "Join the public board"}</button>
-          </form>
-        </div>
-      </section>
-
-      <section id="privacy">
-        <SectionTitle>Privacy</SectionTitle>
-        <PrivacyForm defaultVisibility={isVisibility(me.defaultVisibility) ? me.defaultVisibility : "public"} hideTrackEnds={me.hideTrackEnds} />
-      </section>
-
-      {(!welcome || !!me.kit) && (
-        <details id="fit" className="card p-5">
-          <summary className="cursor-pointer list-none">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-ink">3D replay figure</h2>
-                <p className="mt-0.5 text-xs text-ink-soft">Optional skier/boarder outfit shown inside 3D day replays.</p>
-              </div>
-              <span className="text-xs font-medium text-accent">Customize</span>
-            </div>
-          </summary>
-          <div className="mt-4 space-y-3 border-t border-line pt-4">
-            <div className="flex justify-end">
-              <Link href="/fit" className="text-xs font-medium text-ink-soft hover:text-ink">
-                Open fullscreen →
-              </Link>
-            </div>
-            <CharacterDesigner initialKit={kit} compact />
-          </div>
-        </details>
-      )}
-
-      <section id="quiver">
-        <SectionTitle right={`${quiver.filter((g) => !g.retired).length} active`}>Skis &amp; gear</SectionTitle>
-        <QuiverPanel items={quiver} />
-      </section>
-
-      <section id="export">
-        <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Export your data</SectionTitle>
-        <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
-          <div className="max-w-xl">
-            <div className="font-medium">Permanent 1-click GPX &amp; JSON export</div>
-            <p className="mt-1 text-ink-soft">
-              Your ski tracks belong to you forever. Download a single ZIP with every ski day as a standard GPX file alongside{" "}
-              <code className="text-xs text-ink">gapr-archive.json</code> (trips, quiver specs, maintenance logs, and stats) — free, with zero lock-in.
-            </p>
-          </div>
-          <a href="/api/me/export" download className="btn-primary shrink-0">
-            <Download size={14} aria-hidden /> Download archive (.zip)
-          </a>
-        </div>
-      </section>
-
-      <section>
-        <SectionTitle>Phone app</SectionTitle>
-        <SyncTokens tokens={tokens.map((t) => ({ id: t.id, name: t.name, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))} />
-      </section>
-
-      <section>
-        <SectionTitle
-          right={
-            <Link href="/upload" className="hover:text-ink">
-              Upload files →
-            </Link>
-          }
-        >
-          Recent imports
-        </SectionTitle>
-        {uploads.length === 0 ? (
-          <p className="card p-6 text-center text-sm text-ink-soft">Nothing yet. Upload a file or email one in.</p>
-        ) : (
-          <ul className="card divide-y divide-line overflow-hidden">
-            {uploads.map((u) => {
-              const st = STATUS[u.status] ?? STATUS.error;
-              const dayIds = JSON.parse(u.dayIds) as string[];
-              const Icon = u.source === "email" ? Mail : UploadIcon;
-              return (
-                <li key={u.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                  <span className={`mt-0.5 rounded-md border px-2 py-0.5 text-xs font-medium ${st.className}`}>{st.label}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 truncate">
-                      <Icon size={13} className="shrink-0 text-ink-faint" aria-hidden />
-                      <span className="truncate">{u.fileName}</span>
-                    </div>
-                    <div className="text-ink-soft">{u.message}</div>
-                    {dayIds.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-3">
-                        {dayIds.map((id, i) => (
-                          <Link key={id} href={`/days/${id}`} className="text-accent hover:underline">
-                            View day {dayIds.length > 1 ? i + 1 : ""} →
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <time className="num text-xs text-ink-faint" dateTime={u.createdAt.toISOString()}>
-                    {u.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </time>
-                </li>
-              );
-            })}
-          </ul>
+        <ThemePicker />
+        {!next && (
+          <Link href="/upload" className="btn-primary">
+            Add your first ski day →
+          </Link>
         )}
-      </section>
+        {!me.kit && (
+          <section id="fit">
+            <SectionTitle right="One-time setup (optional)">3D replay figure</SectionTitle>
+            <p className="mb-3 text-xs text-ink-soft">
+              Pick skier or snowboarder and your colors for 3D day replays. You can change it later under Settings, Gear.
+            </p>
+            <CharacterDesigner initialKit={kit} compact />
+          </section>
+        )}
+      </div>
+    );
+  }
 
-      <section>
-        <SectionTitle>Delete account</SectionTitle>
-        <DeleteAccount username={me.username} />
-      </section>
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+      <div className="grid gap-8 md:grid-cols-[180px_1fr]">
+        <nav aria-label="Settings" className="flex flex-wrap gap-1 self-start md:flex-col">
+          {SECTIONS.map((s) => (
+            <Link
+              key={s.id}
+              href={s.id === "profile" ? "/settings" : `/settings?section=${s.id}`}
+              aria-current={s.id === section ? "page" : undefined}
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${s.id === section ? "bg-raised text-ink" : "text-ink-soft hover:bg-raised hover:text-ink"}`}
+            >
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="max-w-3xl min-w-0 space-y-10">
+          {section === "profile" && (
+            <>
+              <section>
+                <SectionTitle right={me.email ?? "demo account"}>Profile</SectionTitle>
+                <ProfileForm user={me} />
+              </section>
 
-      <form action={signOut}>
-        <button className="btn-ghost">Sign out</button>
-      </form>
+              <form action={signOut}>
+                <button className="btn-ghost">Sign out</button>
+              </form>
+            </>
+          )}
+          {section === "privacy" && (
+            <>
+              <section id="privacy">
+                <SectionTitle>Privacy</SectionTitle>
+                <PrivacyForm defaultVisibility={isVisibility(me.defaultVisibility) ? me.defaultVisibility : "public"} hideTrackEnds={me.hideTrackEnds} />
+              </section>
+
+              <section id="leaderboards">
+                <SectionTitle>Leaderboards</SectionTitle>
+                <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                  <div className="max-w-xl">
+                    <div className="font-medium">{me.globalBoard ? "You're on the public leaderboard" : "You're on friends boards only"}</div>
+                    <p className="mt-1 text-ink-soft">
+                      Friends (people you follow who follow you back) always see your stats. The public board ranks everyone who joins it by vertical, days, resorts, best day and uphill. Top speed is never ranked publicly.
+                    </p>
+                  </div>
+                  <form action={setGlobalBoard.bind(null, !me.globalBoard)}>
+                    <button className={me.globalBoard ? "btn-ghost" : "btn-primary"}>{me.globalBoard ? "Leave the public board" : "Join the public board"}</button>
+                  </form>
+                </div>
+              </section>
+            </>
+          )}
+          {section === "import" && (
+            <>
+              <section>
+                <SectionTitle
+                  right={
+                    <Link href="/upload" className="hover:text-ink">
+                      Upload a file →
+                    </Link>
+                  }
+                >
+                  Recent imports
+                </SectionTitle>
+                {uploads.length === 0 ? (
+                  <p className="card p-6 text-center text-sm text-ink-soft">Nothing yet. Upload a file or email one in.</p>
+                ) : (
+                  <ul className="card divide-y divide-line overflow-hidden">
+                    {uploads.map((u) => {
+                      const st = STATUS[u.status] ?? STATUS.error;
+                      const dayIds = JSON.parse(u.dayIds) as string[];
+                      const Icon = u.source === "email" ? Mail : UploadIcon;
+                      return (
+                        <li key={u.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-sm">
+                          <span className={`mt-0.5 rounded-md border px-2 py-0.5 text-xs font-medium ${st.className}`}>{st.label}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 truncate">
+                              <Icon size={13} className="shrink-0 text-ink-faint" aria-hidden />
+                              <span className="truncate">{u.fileName}</span>
+                            </div>
+                            <div className="text-ink-soft">{u.message}</div>
+                            {dayIds.length > 0 && (
+                              <div className="mt-1 flex flex-wrap gap-3">
+                                {dayIds.map((id, i) => (
+                                  <Link key={id} href={`/days/${id}`} className="text-accent hover:underline">
+                                    View day {dayIds.length > 1 ? i + 1 : ""} →
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <time className="num text-xs text-ink-faint" dateTime={u.createdAt.toISOString()}>
+                            {u.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </time>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <SectionTitle>Email in your days</SectionTitle>
+                <div className="card space-y-4 p-5 text-sm">
+                  <p className="text-ink-soft">Send a GPX file to your private address and it lands on your profile. You&apos;ll get a receipt by email.</p>
+                  {address ? (
+                    <div className="flex items-center gap-2">
+                      <code className="num min-w-0 flex-1 truncate rounded-lg border border-line bg-raised px-3 py-2.5 text-[13px] select-all">{address}</code>
+                      <CopyButton text={address} />
+                    </div>
+                  ) : (
+                    <form action={regenerateUploadAddress}>
+                      <button className="btn-primary">Create my upload address</button>
+                    </form>
+                  )}
+                  <ol className="list-decimal space-y-1.5 pl-5 text-ink-soft marker:text-ink-faint">
+                    <li>
+                      <span className="text-ink">Slopes:</span> open a day → ••• → Export As → GPX → Mail.
+                    </li>
+                    <li>
+                      <span className="text-ink">Garmin Connect:</span> activity → settings → Export to GPX, then email the file.
+                    </li>
+                    <li>Save the address as a contact so it&apos;s two taps from any share sheet.</li>
+                  </ol>
+                  {address && (
+                    <form action={regenerateUploadAddress} className="border-t border-line pt-3">
+                      <button className="text-xs text-ink-faint hover:text-bad">Get a new address (the old one stops working)</button>
+                    </form>
+                  )}
+                </div>
+              </section>
+
+              <section>
+                <SectionTitle>Phone app</SectionTitle>
+                <SyncTokens tokens={tokens.map((t) => ({ id: t.id, name: t.name, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))} />
+              </section>
+            </>
+          )}
+          {section === "gear" && (
+            <>
+              <section id="quiver">
+                <SectionTitle right={`${quiver.filter((g) => !g.retired).length} active`}>Skis &amp; gear</SectionTitle>
+                <QuiverPanel items={quiver} />
+              </section>
+
+              <section>
+                <SectionTitle
+                  right={
+                    <Link href="/fit" className="hover:text-ink">
+                      Open full screen →
+                    </Link>
+                  }
+                >
+                  3D replay figure
+                </SectionTitle>
+                <CharacterDesigner initialKit={kit} compact />
+              </section>
+            </>
+          )}
+          {section === "display" && (
+            <>
+              <ThemePicker />
+              <MapModePicker />
+            </>
+          )}
+          {section === "account" && (
+            <>
+              <section id="membership">
+                <SectionTitle right={tier === "founder" && me.founderNumber ? `Founder #${me.founderNumber}` : ent.badgeLabel}>Membership &amp; support</SectionTitle>
+                <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                  <div className="max-w-xl space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                      <span>{ent.badgeLabel}{tier === "founder" && me.founderNumber ? ` #${me.founderNumber}` : ""}</span>
+                      <span className="chip text-[11px]!">{ent.maxPhotosPerDay} photos/day</span>
+                      {ent.watermarkFreeExports && <span className="chip text-[11px]! text-good">Watermark-free exports</span>}
+                    </div>
+                    <p className="text-ink-soft">
+                      {tier === "free"
+                        ? "Core tracking, 3D maps, avalanche forecasts, and exports are free forever with zero ads. Optional passes & keepsakes help fund Gapr."
+                        : tier === "founder"
+                          ? "Thank you for helping keep Gapr free and ad-free for everyone — your Founder perks never expire."
+                          : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}
+                    </p>
+                  </div>
+                  <Link href="/pricing" className="btn-ghost shrink-0">
+                    {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
+                  </Link>
+                </div>
+              </section>
+
+              <section id="export">
+                <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Export your data</SectionTitle>
+                <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                  <div className="max-w-xl">
+                    <div className="font-medium">Download everything</div>
+                    <p className="mt-1 text-ink-soft">
+                      One ZIP with every ski day as a GPX file, plus your trips, gear and stats in <code className="text-xs text-ink">gapr-archive.json</code>. Always free.
+                    </p>
+                  </div>
+                  <a href="/api/me/export" download className="btn-primary shrink-0">
+                    <Download size={14} aria-hidden /> Download ZIP
+                  </a>
+                </div>
+              </section>
+
+              <section>
+                <SectionTitle>Delete account</SectionTitle>
+                <DeleteAccount username={me.username} />
+              </section>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -23,7 +23,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const pillTab = (active: boolean) => `shrink-0 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${active ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="label text-accent">{seasonLabel(season)} Season</span>
@@ -62,7 +62,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       {me && !friends && !me.globalBoard && (
         <p className="card px-4 py-3 text-sm text-ink-soft">
           You&apos;re not on the public board. Your friends see your stats either way;{" "}
-          <Link href="/settings#leaderboards" className="text-accent hover:text-accent-strong">
+          <Link href="/settings?section=privacy" className="text-accent hover:text-accent-strong">
             join it in Settings
           </Link>{" "}
           if you want to rank against everyone.

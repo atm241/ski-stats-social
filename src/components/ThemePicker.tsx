@@ -15,28 +15,24 @@ function parseTheme(v: string | null | undefined): ThemeId {
 const THEMES: {
   id: ThemeId;
   name: string;
-  modeLabel?: string;
   description: string;
   swatches: [string, string, string, string];
 }[] = [
   {
     id: "paper",
     name: "Swiss Paper",
-    modeLabel: "LIGHT",
     description: "Warm paper canvas with high contrast for bright daylight.",
     swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"],
   },
   {
     id: "obsidian",
     name: "Alpine Slate",
-    modeLabel: "DARK",
     description: "Flat matte charcoal slate for low-light viewing.",
     swatches: ["#111317", "#4ea8de", "#e86a4a", "#34d399"],
   },
   {
     id: "alpenglow",
     name: "Alpenglow",
-    modeLabel: "DARK",
     description: "Warm dusk basalt with coral and amber accents.",
     swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"],
   },
@@ -97,8 +93,7 @@ export function ThemePicker() {
     <div className="card space-y-4 p-5">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="label">Appearance</div>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Theme</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Theme</h2>
           <p className="mt-0.5 text-sm text-ink-soft">Light paper for daylight glare, or matte dark palettes for low light.</p>
         </div>
       </header>
@@ -120,13 +115,8 @@ export function ThemePicker() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[15px] font-semibold tracking-tight text-ink">{t.name}</span>
                 {isSelected ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-accent uppercase">
-                    <Check size={11} strokeWidth={2.5} aria-hidden />
-                    ACTIVE
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-semibold tracking-[0.08em] text-ink-soft uppercase">{t.modeLabel ?? "ALT"}</span>
-                )}
+                  <Check size={16} className="text-accent" aria-hidden />
+                ) : null}
               </div>
 
               <div className="flex items-center gap-2" aria-hidden="true">

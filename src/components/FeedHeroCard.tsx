@@ -1,9 +1,11 @@
 import { AlertTriangle, MessageSquare, Play } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { DayMapImage } from "@/components/DayMapImage";
 import { KudosButton } from "@/components/KudosButton";
 import { DIFFICULTY_ORDER, Difficulty } from "@/components/ui";
 import { duration, feet, miles, prettyDate } from "@/lib/format";
+import type { DayMap } from "@/lib/mountain/maps";
 import type { FeedRoutePreview } from "@/lib/routePreview";
 
 export interface FeedElevationSegment {
@@ -37,6 +39,8 @@ export interface FeedDayItem {
   likedByMe: boolean;
   mountainSlug: string | null;
   profile: FeedElevationSegment[];
+  /** the day drawn on its mountain's trail map, when we have one */
+  map?: DayMap | null;
   routePreview?: FeedRoutePreview | null;
   difficulties: Partial<Record<DifficultyKey, number>>;
   user: {
@@ -283,6 +287,25 @@ export function FeedHeroCard({ day, viewerId }: { day: FeedDayItem; viewerId: st
                 {day.skiTimeS > 0 && <span>Ski {duration(day.skiTimeS * 1000)}</span>}
                 {day.liftTimeS > 0 && <span>Lift {duration(day.liftTimeS * 1000)}</span>}
                 {day.skinTimeS > 0 && <span>Skin {duration(day.skinTimeS * 1000)}</span>}
+              </div>
+            </div>
+          </>
+        ) : day.map ? (
+          <>
+            <div className="h-56 sm:h-72">
+              <DayMapImage map={day.map} label={`${day.user.displayName}'s runs at ${resortTitle}`} />
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line bg-surface px-4 py-2.5">
+              <div className="flex items-baseline gap-1.5">
+                <span className={`num text-2xl leading-none font-bold tracking-tight sm:text-3xl ${heroIsUphillOnly ? "text-uphill" : "text-ink"}`}>
+                  {feet(heroVertM)}
+                </span>
+                <span className="text-xs font-medium text-ink-soft">ft {heroIsUphillOnly ? "uphill" : "vert"}</span>
+              </div>
+              <div className="num flex items-center gap-3 text-xs text-ink-soft">
+                {day.skiTimeS > 0 && <span>Ski {duration(day.skiTimeS * 1000)}</span>}
+                {day.skinTimeS > 0 && <span>Skin {duration(day.skinTimeS * 1000)}</span>}
+                {day.liftTimeS > 0 && <span>Lift {duration(day.liftTimeS * 1000)}</span>}
               </div>
             </div>
           </>
