@@ -7,9 +7,9 @@ import { api, ApiError } from "./api";
  *
  * On-mountain cell service drops constantly, so a finished recording is written to disk *before*
  * any network call. Each pending day is one JSON file under `<documents>/upload-queue/`. A day only
- * leaves the queue once the server has accepted it (any HTTP 200 — the server dedupes, so a resend
- * is harmless and a per-file rejection won't help by retrying). Everything else — no signal, a 5xx,
- * a dropped request — keeps the file on disk to retry automatically next time, or on a tap.
+ * leaves the queue once the server has dealt with it (the server dedupes, so a resend is harmless,
+ * and a file it rejects on its merits won't do better next time). Everything else — no signal, a 5xx,
+ * a dropped request, a file the server failed to save — keeps the file on disk to retry automatically next time, or on a tap.
  */
 
 export interface UploadPayload {
@@ -106,8 +106,14 @@ async function doFlush(token: string): Promise<FlushResult> {
   for (const record of listPending()) {
     try {
       const res = await api<ApiUploadResponse>("/api/uploads", { method: "POST", token, body: JSON.stringify(record.payload) });
-      // HTTP 200: the server owns this day now (saved, deduped, or rejected on its merits). Either
-      // way, retrying won't change the outcome, so it leaves the queue.
+      const failed = res.results.find((r) => r.retry);
+      if (failed) {
+        // The server hit a problem of its own with this day: keep it, but let the others through.
+        lastError = failed.error ?? "Upload failed";
+        save({ ...record, attempts: record.attempts + 1, lastError });
+        continue;
+      }
+      // Saved, deduped, or rejected on its merits: retrying won't change the outcome.
       for (const r of res.results) {
         saved.push(...r.saved);
         notes.push(...r.notes);

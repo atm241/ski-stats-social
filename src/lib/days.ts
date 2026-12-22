@@ -1,16 +1,49 @@
 import type { Prisma, User } from "@/generated/prisma/client";
-import type { ProcessedDay } from "./analysis/process";
+import type { ProcessedDay, StoredTrack } from "./analysis/process";
+import type { DayStats } from "./analysis/types";
 import { prisma } from "./db";
 import type { Day } from "./dayRecord";
 import type { MeasuredTrick } from "./imu/tricks";
-import { prepareRunIndex, writeRunIndex } from "./runs";
+import { containsRecording, packPoints } from "./recording";
+import { prepareRunIndex, rewriteRunIndex, runsWithLikes, writeRunIndex } from "./runs";
 import { syncDayCompanions } from "./social";
 import { autoClusterTrips } from "./trips";
 
 export { type Day, dayDetail, WITH_TRACK } from "./dayRecord";
 
-export type SaveOutcome = { status: "saved"; day: Day } | { status: "duplicate"; localDate: string };
+export type SaveOutcome = { status: "saved"; day: Day; replaced?: boolean } | { status: "duplicate"; localDate: string };
 
+/** The SkiDay columns that come from analysing a track. */
+export function analysisColumns(stats: DayStats, track: StoredTrack) {
+  return {
+    startedAt: new Date(stats.startedAt),
+    endedAt: new Date(stats.endedAt),
+    kind: stats.kind,
+    verticalM: stats.verticalM,
+    uphillM: stats.uphillM,
+    distanceM: stats.distanceM,
+    maxSpeedMps: stats.maxSpeedMps,
+    runCount: stats.runCount,
+    liftCount: stats.liftCount,
+    skiTimeS: stats.skiTimeS,
+    liftTimeS: stats.liftTimeS,
+    liftWaitS: stats.liftWaitS,
+    skinTimeS: stats.skinTimeS,
+    driveTimeS: stats.driveTimeS,
+    longestRunM: stats.longestRunM,
+    tallestRunM: stats.tallestRunM,
+    peakEleM: stats.peakEleM,
+    flagged: stats.flags.length > 0,
+    flagReasons: stats.flags.length ? JSON.stringify(stats.flags) : null,
+    track: JSON.stringify(track),
+    segments: JSON.stringify(stats.segments),
+  };
+}
+
+/**
+ * Saves an uploaded day. A longer copy of a recording that's already saved (half a day uploaded at
+ * lunch, then the whole file) updates that day in place, keeping its photos, kudos, comments and links.
+ */
 export async function saveDay(userId: string, d: ProcessedDay, source: string, fileName?: string, tricks?: MeasuredTrick[]): Promise<SaveOutcome> {
   const startedAt = new Date(d.stats.startedAt);
   const endedAt = new Date(d.stats.endedAt);
@@ -18,10 +51,38 @@ export async function saveDay(userId: string, d: ProcessedDay, source: string, f
   // Compute trail/lift matches before opening the DB transaction so mountain JSON I/O doesn't hold a connection.
   const prepared = await prepareRunIndex(d.resort?.name ?? null, d.localDate, d.track, d.stats.segments);
 
+  const points = packPoints(d.points);
+  const columns = {
+    ...analysisColumns(d.stats, d.track),
+    resortId: d.resort?.id ?? null,
+    resortName: d.resort?.name ?? null,
+    resortCountry: d.resort?.country ?? null,
+  };
+
   const outcome = await prisma.$transaction(async (tx): Promise<SaveOutcome> => {
     // Same day uploaded twice (or from two apps) would double-count vertical.
-    const overlap = await tx.skiDay.findFirst({ where: { userId, startedAt: { lt: endedAt }, endedAt: { gt: startedAt } } });
-    if (overlap) return { status: "duplicate", localDate: d.localDate };
+    const overlaps = await tx.skiDay.findMany({ where: { userId, startedAt: { lt: endedAt }, endedAt: { gt: startedAt } }, omit: { track: false } });
+    if (overlaps.length) {
+      const [old] = overlaps;
+      const longer = endedAt.getTime() - startedAt.getTime() > old.endedAt.getTime() - old.startedAt.getTime();
+      if (overlaps.length > 1 || !longer || old.localDate !== d.localDate || !containsRecording(d.points, JSON.parse(old.track) as StoredTrack)) {
+        return { status: "duplicate", localDate: d.localDate };
+      }
+      const previousRuns = await runsWithLikes(tx, [old.id]);
+      const day = await tx.skiDay.update({
+        where: { id: old.id },
+        data: {
+          ...columns,
+          source,
+          fileName,
+          ...(tricks?.length ? { tricks: JSON.stringify(tricks) } : {}),
+          recording: { upsert: { create: { points }, update: { points } } },
+        },
+      });
+      await rewriteRunIndex(tx, day, prepared, previousRuns);
+      await refreshSeasonTotal(userId, day.seasonKey, tx);
+      return { status: "saved", day, replaced: true };
+    }
 
     const [owner, defaultGear] = await Promise.all([
       tx.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultVisibility: true } }),
@@ -35,33 +96,11 @@ export async function saveDay(userId: string, d: ProcessedDay, source: string, f
         localDate: d.localDate,
         seasonKey: d.seasonKey,
         timezone: d.timezone,
-        startedAt,
-        endedAt,
-        kind: d.stats.kind,
-        resortId: d.resort?.id,
-        resortName: d.resort?.name,
-        resortCountry: d.resort?.country,
-        verticalM: d.stats.verticalM,
-        uphillM: d.stats.uphillM,
-        distanceM: d.stats.distanceM,
-        maxSpeedMps: d.stats.maxSpeedMps,
-        runCount: d.stats.runCount,
-        liftCount: d.stats.liftCount,
-        skiTimeS: d.stats.skiTimeS,
-        liftTimeS: d.stats.liftTimeS,
-        liftWaitS: d.stats.liftWaitS,
-        skinTimeS: d.stats.skinTimeS,
-        driveTimeS: d.stats.driveTimeS,
-        longestRunM: d.stats.longestRunM,
-        tallestRunM: d.stats.tallestRunM,
-        peakEleM: d.stats.peakEleM,
-        flagged: d.stats.flags.length > 0,
-        flagReasons: d.stats.flags.length ? JSON.stringify(d.stats.flags) : null,
+        ...columns,
         source,
         fileName,
-        track: JSON.stringify(d.track),
-        segments: JSON.stringify(d.stats.segments),
         tricks: tricks?.length ? JSON.stringify(tricks) : null,
+        recording: { create: { points } },
       },
     });
     if (prepared) await writeRunIndex(tx, day, prepared);

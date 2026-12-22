@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { PALETTES, THEME_META, useTheme, type GaprThemeName } from "@/lib/theme";
 
 export default function YouScreen() {
-  const { ready, me } = useAuth();
+  const { ready, me, token } = useAuth();
   const { colors: C } = useTheme();
   const s = useStyles();
   if (!ready) return <Loading />;
@@ -19,8 +19,12 @@ export default function YouScreen() {
       <ScrollView style={s.screen} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
         <View style={{ alignItems: "center", gap: 14, paddingHorizontal: 24, paddingTop: 80, paddingBottom: 16 }}>
           <Text style={{ color: C.ink, fontSize: 22, fontWeight: "600" }}>Gapr</Text>
-          <Text style={{ color: C.inkSoft, textAlign: "center", maxWidth: 300 }}>Sign in to see your days, your crew&apos;s, and where you stand.</Text>
-          <Button title="Sign in" onPress={() => router.push("/sign-in")} />
+          <Text style={{ color: C.inkSoft, textAlign: "center", maxWidth: 300 }}>
+            {token
+              ? "You're signed in, but Gapr can't be reached. Your profile shows up here once you're back online."
+              : "Sign in to see your days, your crew's, and where you stand."}
+          </Text>
+          {!token && <Button title="Sign in" onPress={() => router.push("/sign-in")} />}
         </View>
         <AppearanceSection />
       </ScrollView>

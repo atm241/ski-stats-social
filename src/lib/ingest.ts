@@ -35,12 +35,19 @@ export async function ingestFile(
       for (const d of days) {
         const outcome = await saveDay(userId, d, source === "web" ? "gpx" : source, fileName, days.length === 1 ? tricks : undefined);
         if (outcome.status === "duplicate") r.notes.push(`${d.localDate}: already uploaded`);
-        else r.saved.push({ id: outcome.day.id, localDate: d.localDate, resortName: d.resort?.name ?? null, verticalM: d.stats.verticalM, flagged: outcome.day.flagged });
+        else {
+          if (outcome.replaced) r.notes.push(`${d.localDate}: updated your earlier upload with this longer recording`);
+          r.saved.push({ id: outcome.day.id, localDate: d.localDate, resortName: d.resort?.name ?? null, verticalM: d.stats.verticalM, flagged: outcome.day.flagged });
+        }
       }
       if (days.length === 0 && skipped.length === 0) r.notes.push("No ski days found in this file.");
     } catch (e) {
-      r.error = e instanceof GpxError ? e.message : "Couldn't read this file.";
-      if (!(e instanceof GpxError)) console.error(e);
+      if (e instanceof GpxError) r.error = e.message;
+      else {
+        console.error(e);
+        r.error = "Something went wrong saving this file. Try again.";
+        r.retry = true;
+      }
     }
   }
 

@@ -17,6 +17,9 @@ import { labelSegments } from "./trails";
  * are intentionally omitted so crowded groomers never incentivize reckless speed.
  */
 
+/** Re-analysis can shift where a run starts by a few seconds, never by as long as a lap. */
+const SAME_RUN_MS = 2 * 60_000;
+
 export interface PreparedRunIndex {
   slug: string;
   rows: RunRow[];
@@ -60,6 +63,39 @@ export async function writeRunIndex(tx: Prisma.TransactionClient, day: Pick<Day,
   });
   return rows.length;
 }
+
+/**
+ * Replaces a day's runs and lift rides after its track changed (merged, or replaced by a fuller upload).
+ * Runs are renumbered, so likes follow each run by start time instead of index.
+ * @param previousRuns runs with their likes, read before the change; may come from a day being merged in
+ */
+export async function rewriteRunIndex(
+  tx: Prisma.TransactionClient,
+  day: Pick<Day, "id" | "userId" | "flagged">,
+  prepared: PreparedRunIndex | null,
+  previousRuns: { startedAt: Date; likes: { userId: string; createdAt: Date }[] }[],
+) {
+  await tx.run.deleteMany({ where: { dayId: day.id } });
+  await tx.liftRide.deleteMany({ where: { dayId: day.id } });
+  if (!prepared) return;
+  await writeRunIndex(tx, day, prepared);
+
+  const liked = previousRuns.filter((r) => r.likes.length);
+  if (!liked.length) return;
+  const runs = await tx.run.findMany({ where: { dayId: day.id }, select: { id: true, startedAt: true } });
+  if (!runs.length) return;
+  const gap = (r: { startedAt: Date }, to: Date) => Math.abs(r.startedAt.getTime() - to.getTime());
+  for (const old of liked) {
+    const run = runs.reduce((best, r) => (gap(r, old.startedAt) < gap(best, old.startedAt) ? r : best));
+    if (gap(run, old.startedAt) > SAME_RUN_MS) continue;
+    await tx.runLike.createMany({ data: old.likes.map((l) => ({ ...l, runId: run.id })), skipDuplicates: true });
+    await tx.run.update({ where: { id: run.id }, data: { likeCount: await tx.runLike.count({ where: { runId: run.id } }) } });
+  }
+}
+
+/** Reads what `rewriteRunIndex` needs to carry likes over. */
+export const runsWithLikes = (tx: Prisma.TransactionClient, dayIds: string[]) =>
+  tx.run.findMany({ where: { dayId: { in: dayIds } }, select: { startedAt: true, likes: { select: { userId: true, createdAt: true } } } });
 
 /**
  * (Re)builds a saved day's runs and lift rides. Safe to run twice: existing likes on a run survive a

@@ -210,6 +210,7 @@ model SkiDay {
   shareLinks     ShareLink[]
   photos         DayPhoto[]
   dayLikes       DayLike[]
+  recording      DayRecording?
 
   @@unique([userId, startedAt])
   @@index([seasonKey, flagged])
@@ -487,6 +488,15 @@ model MountainStoryPin {
 
   @@index([mountain, visibility])
   @@index([userId])
+}
+
+/// Every GPS point of a day as it was uploaded. SkiDay.track is thinned for display; this is what
+/// merging and any later re-analysis work from. Days saved before this existed have none.
+model DayRecording {
+  dayId  String @id
+  day    SkiDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  /// gzipped JSON, see src/lib/recording.ts
+  points Bytes
 }
 
 /// Precomputed "skied with" pair between two days at the same resort and date.

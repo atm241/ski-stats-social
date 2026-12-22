@@ -184,6 +184,8 @@ export interface ApiUploadFile {
   saved: { id: string; localDate: string; resortName: string | null; verticalM: number; flagged: boolean }[];
   notes: string[];
   error?: string;
+  /** the failure was ours, not the file's: keep it and send it again */
+  retry?: boolean;
 }
 
 export interface ApiUploadResponse {
