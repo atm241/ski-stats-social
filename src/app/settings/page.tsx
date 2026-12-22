@@ -82,7 +82,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
             <p className="text-ink-soft">
               {tier === "free"
-                ? "Core tracking, 3D maps, avalanche roses, and exports are free forever with zero ads. Optional passes & keepsakes help fund Gapr."
+                ? "Core tracking, 3D maps, avalanche forecasts, and exports are free forever with zero ads. Optional passes & keepsakes help fund Gapr."
                 : tier === "founder"
                   ? "Thank you for helping keep Gapr free and ad-free for everyone — your Founder perks never expire."
                   : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}

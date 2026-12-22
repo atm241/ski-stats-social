@@ -111,7 +111,7 @@ export const PASS_FEATURES = {
 export const FREE_PLEDGE = [
   {
     title: "Safety & avalanche data",
-    body: "Live danger roses, slope angle shading, and aspect overlays stay free for every skier — never behind a paywall.",
+    body: "Official avalanche ratings, slope angle shading, and aspect overlays stay free for every skier — never behind a paywall.",
   },
   {
     title: "Core recording & sync",
