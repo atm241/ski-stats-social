@@ -4,6 +4,7 @@ import { downsample, type StoredTrack } from "./analysis/process";
 import type { TrackPoint } from "./analysis/types";
 import { analysisColumns, refreshSeasonTotal } from "./days";
 import { prisma } from "./db";
+import { levelPoints } from "./levelDay";
 import { packPoints, unpackPoints } from "./recording";
 import { dominantResort } from "./resorts/match";
 import { prepareRunIndex, rewriteRunIndex, runsWithLikes } from "./runs";
@@ -12,7 +13,7 @@ import { autoClusterTrips } from "./trips";
 import { strictestVisibility } from "./visibility";
 
 /** Every point we hold for a saved session: the full recording, or the thinned track for older days. */
-function sessionPoints(day: { track: string; recording: { points: Uint8Array } | null }): TrackPoint[] {
+export function sessionPoints(day: { track: string; recording: { points: Uint8Array } | null }): TrackPoint[] {
   if (day.recording) return unpackPoints(day.recording.points);
   const { t0, pts } = JSON.parse(day.track) as StoredTrack;
   return pts.map(([dtS, lat, lon, ele]) => ({ t: t0 + dtS * 1000, lat, lon, ele }));
@@ -54,19 +55,23 @@ export async function mergeSameDaySessions(userId: string, primaryId: string, se
   }
   if (pts.length < 20) return { ok: false as const, error: "Not enough GPS points to merge." };
 
-  const stats = analyzeDay(pts);
-  if (!a.recording || !b.recording) {
-    // Speeds from a thinned track are unreliable: keep what the full files measured
-    stats.maxSpeedMps = Math.max(a.maxSpeedMps, b.maxSpeedMps);
-    stats.flags = [...new Set([a, b].flatMap((d) => (d.flagReasons ? (JSON.parse(d.flagReasons) as string[]) : [])))];
-  }
+  let stats = analyzeDay(pts);
   const samples = pts.filter((p, i) => i % 20 === 0 && stats.segments.some((s) => s.kind !== "drive" && p.t >= s.startT && p.t <= s.endT));
   const matchedResort = stats.kind === "backcountry" ? null : dominantResort(samples);
   const resortId = matchedResort?.id ?? a.resortId ?? b.resortId;
   const resortName = matchedResort?.name ?? a.resortName ?? b.resortName;
   const resortCountry = matchedResort?.country ?? a.resortCountry ?? b.resortCountry;
 
-  const mergedTrack = downsample(pts);
+  // Recordings are kept as recorded, so altitude jumps have to be corrected again here
+  const level = await levelPoints(pts, resortName);
+  if (level) stats = analyzeDay(level);
+  if (!a.recording || !b.recording) {
+    // Speeds from a thinned track are unreliable: keep what the full files measured
+    stats.maxSpeedMps = Math.max(a.maxSpeedMps, b.maxSpeedMps);
+    stats.flags = [...new Set([a, b].flatMap((d) => (d.flagReasons ? (JSON.parse(d.flagReasons) as string[]) : [])))];
+  }
+
+  const mergedTrack = downsample(level ?? pts);
   const prepared = await prepareRunIndex(resortName ?? null, a.localDate, mergedTrack, stats.segments);
 
   // Merge tricks JSON if either session had tricks

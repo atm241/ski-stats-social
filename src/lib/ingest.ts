@@ -37,7 +37,7 @@ export async function ingestFile(
         if (outcome.status === "duplicate") r.notes.push(`${d.localDate}: already uploaded`);
         else {
           if (outcome.replaced) r.notes.push(`${d.localDate}: updated your earlier upload with this longer recording`);
-          r.saved.push({ id: outcome.day.id, localDate: d.localDate, resortName: d.resort?.name ?? null, verticalM: d.stats.verticalM, flagged: outcome.day.flagged });
+          r.saved.push({ id: outcome.day.id, localDate: d.localDate, resortName: d.resort?.name ?? null, verticalM: outcome.day.verticalM, flagged: outcome.day.flagged });
         }
       }
       if (days.length === 0 && skipped.length === 0) r.notes.push("No ski days found in this file.");
