@@ -1,10 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { ApiDaySummary, ApiFeed } from "@shared/apiTypes";
+import type { ApiDaySummary, ApiFeed, ApiFeedDay } from "@shared/apiTypes";
 import { feet, miles, prettyDate } from "@shared/format";
+import { DayPhoto } from "@/components/DayPhoto";
+import { KudosButton } from "@/components/KudosButton";
 import { Avatar, Loading, useStyles } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { useTheme, type ThemeColors } from "@/lib/theme";
 
@@ -25,8 +28,17 @@ export default function FeedScreen() {
   const { colors: C } = useTheme();
   const s = useStyles();
   const [filter, setFilter] = useState<Filter>("All");
-  const { data, error, loading, reload } = useApi<ApiFeed>("/api/feed");
+  const { data, error, loading, reload, refresh } = useApi<ApiFeed>("/api/feed");
   const days = useMemo(() => (data ? data.days.filter(MATCH[filter]) : []), [data, filter]);
+
+  // back from a day: show the kudos, comments and photos just added there
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (opened.current) refresh();
+      opened.current = true;
+    }, [refresh]),
+  );
 
   if (!data) return <Loading error={error} />;
   return (
@@ -69,61 +81,92 @@ function badgeFor(day: ApiDaySummary, C: ThemeColors) {
 }
 
 /** Stitch "Alpine Hero Card": who/where/when, a big vert callout, top speed, and a 3-stat strip. */
-function HeroCard({ day }: { day: ApiDaySummary }) {
+function HeroCard({ day }: { day: ApiFeedDay }) {
   const { colors: C } = useTheme();
   const st = useMemo(() => cardStyles(C), [C]);
   const badge = badgeFor(day, C);
   const topMph = (day.maxSpeedMps * MPH_PER_MPS).toFixed(1);
   const showUphill = isBackcountry(day) && day.uphillM > 0;
-  // The feed API may include the owner's 1-line caption; render it only when present.
-  const caption = (day as ApiDaySummary & { caption?: string | null }).caption?.trim();
+  const caption = day.caption?.trim();
+  const photos = day.photos ?? [];
+  const comments = day.commentCount ?? 0;
+  const { kudos } = day;
+  const { me } = useAuth();
+  const showKudos = kudos && (kudos.canLike || kudos.count > 0 || !me);
+  const open = () => router.push({ pathname: "/day/[id]", params: { id: day.id } });
 
+  // the footer's buttons sit beside the tappable card, not inside it, so VoiceOver can reach them
   return (
-    <Pressable onPress={() => router.push({ pathname: "/day/[id]", params: { id: day.id } })} style={({ pressed }) => [st.card, pressed && { backgroundColor: C.raised }]}>
-      <View style={st.header}>
-        <Avatar user={day.user} size={36} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={st.name} numberOfLines={1}>
-            {day.user.displayName}
-          </Text>
-          <Text style={st.meta} numberOfLines={1}>
-            {day.resortName ?? "Backcountry"} · {prettyDate(day.localDate, { weekday: "short", month: "short", day: "numeric" })}
-          </Text>
+    <View style={st.card}>
+      <Pressable onPress={open} style={({ pressed }) => [st.body, pressed && { backgroundColor: C.raised }]}>
+        <View style={st.header}>
+          <Avatar user={day.user} size={36} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={st.name} numberOfLines={1}>
+              {day.user.displayName}
+            </Text>
+            <Text style={st.meta} numberOfLines={1}>
+              {day.resortName ?? "Backcountry"} · {prettyDate(day.localDate, { weekday: "short", month: "short", day: "numeric" })}
+            </Text>
+          </View>
+          <View style={[st.badge, { borderColor: `${badge.color}66`, backgroundColor: `${badge.color}1f` }]}>
+            <Text style={[st.badgeText, { color: badge.color }]}>{badge.label.toUpperCase()}</Text>
+          </View>
         </View>
-        <View style={[st.badge, { borderColor: `${badge.color}66`, backgroundColor: `${badge.color}1f` }]}>
-          <Text style={[st.badgeText, { color: badge.color }]}>{badge.label.toUpperCase()}</Text>
-        </View>
-      </View>
 
-      <View style={st.band}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.bandLabel}>VERTICAL</Text>
-          <Text style={st.vert} numberOfLines={1} adjustsFontSizeToFit>
-            +{feet(day.verticalM)}
-            <Text style={st.vertUnit}> ft</Text>
+        {photos.length > 0 && (
+          <View style={{ marginTop: 14 }}>
+            <DayPhoto photo={photos[0]} style={{ aspectRatio: 1.5, borderRadius: 12 }} />
+            {photos.length > 1 && (
+              <View style={st.more}>
+                <Ionicons name="images" size={12} color="#fff" />
+                <Text style={st.moreText}>{photos.length}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        <View style={st.band}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.bandLabel}>VERTICAL</Text>
+            <Text style={st.vert} numberOfLines={1} adjustsFontSizeToFit>
+              +{feet(day.verticalM)}
+              <Text style={st.vertUnit}> ft</Text>
+            </Text>
+          </View>
+          <View style={[st.speedPill, { borderColor: `${C.speed}66`, backgroundColor: `${C.speed}1a` }]}>
+            <Ionicons name="speedometer" size={12} color={C.speed} />
+            <Text style={[st.speedText, { color: C.speed }]}>{topMph} mph</Text>
+          </View>
+        </View>
+
+        <View style={st.strip}>
+          <StripStat label="Runs" value={String(day.runCount)} st={st} />
+          <View style={st.divider} />
+          <StripStat label="Max mph" value={topMph} st={st} />
+          <View style={st.divider} />
+          {showUphill ? <StripStat label="Uphill" value={`${feet(day.uphillM)} ft`} st={st} /> : <StripStat label="Dist" value={`${miles(day.distanceM)} mi`} st={st} />}
+        </View>
+
+        {caption ? (
+          <Text style={st.caption} numberOfLines={3}>
+            {caption}
           </Text>
+        ) : null}
+        {day.flagged && <Text style={[st.meta, { color: C.bad, marginTop: 8 }]}>Flagged for review</Text>}
+      </Pressable>
+      {(showKudos || comments > 0) && (
+        <View style={st.footer}>
+          {showKudos && <KudosButton dayId={day.id} kudos={kudos} />}
+          {comments > 0 && (
+            <Pressable onPress={open} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${comments} ${comments === 1 ? "comment" : "comments"}`} style={st.comments}>
+              <Ionicons name="chatbubble-outline" size={15} color={C.inkSoft} />
+              <Text style={st.commentsText}>{comments}</Text>
+            </Pressable>
+          )}
         </View>
-        <View style={[st.speedPill, { borderColor: `${C.speed}66`, backgroundColor: `${C.speed}1a` }]}>
-          <Ionicons name="speedometer" size={12} color={C.speed} />
-          <Text style={[st.speedText, { color: C.speed }]}>{topMph} mph</Text>
-        </View>
-      </View>
-
-      <View style={st.strip}>
-        <StripStat label="Runs" value={String(day.runCount)} st={st} />
-        <View style={st.divider} />
-        <StripStat label="Max mph" value={topMph} st={st} />
-        <View style={st.divider} />
-        {showUphill ? <StripStat label="Uphill" value={`${feet(day.uphillM)} ft`} st={st} /> : <StripStat label="Dist" value={`${miles(day.distanceM)} mi`} st={st} />}
-      </View>
-
-      {caption ? (
-        <Text style={st.caption} numberOfLines={1}>
-          “{caption}”
-        </Text>
-      ) : null}
-      {day.flagged && <Text style={[st.meta, { color: C.bad, marginTop: 8 }]}>Flagged for review</Text>}
-    </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -140,7 +183,13 @@ function StripStat({ label, value, st }: { label: string; value: string; st: Ret
 
 const cardStyles = (C: ThemeColors) =>
   StyleSheet.create({
-    card: { backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, marginHorizontal: 16, marginBottom: 14, padding: 16 },
+    card: { backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, marginHorizontal: 16, marginBottom: 14, overflow: "hidden" },
+    body: { padding: 16 },
+    footer: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingBottom: 14 },
+    comments: { flexDirection: "row", alignItems: "center", gap: 6 },
+    commentsText: { color: C.inkSoft, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
+    more: { position: "absolute", top: 8, right: 8, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: "rgba(0,0,0,0.6)" },
+    moreText: { color: "#fff", fontSize: 12, fontWeight: "700" },
     header: { flexDirection: "row", alignItems: "center", gap: 10 },
     name: { color: C.ink, fontSize: 15, fontWeight: "600" },
     meta: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
@@ -156,5 +205,5 @@ const cardStyles = (C: ThemeColors) =>
     divider: { width: 1, alignSelf: "stretch", backgroundColor: C.line },
     stripValue: { color: C.ink, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
     stripLabel: { color: C.inkFaint, fontSize: 9, fontWeight: "700", letterSpacing: 1, marginTop: 2 },
-    caption: { color: C.inkSoft, fontSize: 13, fontStyle: "italic", marginTop: 12 },
+    caption: { color: C.ink, fontSize: 15, lineHeight: 20, marginTop: 12 },
   });

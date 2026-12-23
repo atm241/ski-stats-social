@@ -34,12 +34,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
   if (!allowed) return new NextResponse("Not found", { status: 404 });
 
-  const cache = photo.day.visibility === "public" ? "public, max-age=31536000, immutable" : "private, max-age=3600";
   return new NextResponse(Buffer.from(photo.bytes), {
     status: 200,
     headers: {
       "Content-Type": photo.mimeType,
-      "Cache-Control": cache,
+      // short and private: who may see a day changes, and a photo can be taken down
+      "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
   });

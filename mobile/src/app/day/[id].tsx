@@ -8,6 +8,8 @@ import { Pressable, ScrollView, Share, Text, TextInput, View } from "react-nativ
 import type { ApiDayDetail } from "@shared/apiTypes";
 import { duration, feet, miles, mph, prettyDate } from "@shared/format";
 import { VISIBILITIES, VISIBILITY_LABEL } from "@shared/visibility";
+import { DayMedia } from "@/components/DayMedia";
+import { KudosButton } from "@/components/KudosButton";
 import { Avatar, Button, Card, Loading, Section, Stat, useStyles } from "@/components/ui";
 import { difficultyColor, useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
@@ -42,16 +44,21 @@ export default function DayScreen() {
   let runNo = 0;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: data.resortName ?? "Backcountry" }} />
-      <Pressable onPress={() => router.push({ pathname: "/u/[username]", params: { username: data.user.username } })} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 12 }}>
+        <Pressable onPress={() => router.push({ pathname: "/u/[username]", params: { username: data.user.username } })} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Avatar user={data.user} size={22} />
-          <Text style={{ color: C.inkSoft }}>
+          <Text style={{ color: C.inkSoft, flexShrink: 1 }}>
             {data.user.displayName} · {prettyDate(data.localDate)}
           </Text>
-      </Pressable>
+        </Pressable>
+        {data.kudos && <KudosButton dayId={data.id} kudos={data.kudos} />}
+      </View>
 
       <VisibilityRow day={data} onChange={reload} />
+
+      <DayMedia day={data} onChange={reload} />
 
       <Card style={{ marginTop: 14, paddingHorizontal: 16, paddingVertical: 8 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>

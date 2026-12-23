@@ -64,6 +64,9 @@ export default function PrivacyPage() {
             <strong>Comments</strong> can be read by anyone who can see that day.
           </li>
           <li>
+            <strong>Photos</strong> can be seen by anyone who can see that day. We remove the hidden details cameras save in them, such as where a photo was taken, before storing them.
+          </li>
+          <li>
             <strong>Share links</strong> work for anyone who has the link, until you revoke it.
           </li>
           <li>

@@ -1,6 +1,7 @@
 import { File as ExpoFile, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import type { ApiPhoto } from "@shared/apiTypes";
 
 /**
  * Talks to the Gapr web app's JSON API with a personal API token (the same kind the web's
@@ -28,6 +29,9 @@ export const tokenStore = secureItem("gapr.token");
 /** JSON of who the token belongs to, so the app knows without a connection. */
 export const meStore = secureItem("gapr.me");
 
+/** Site-relative API paths (e.g. /api/avatars/…) → absolute URLs on the Gapr server. */
+export const absUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`);
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -48,41 +52,35 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   return body as T;
 }
 
-/** Uploads a pre-cropped 256×256 JPEG avatar to POST /api/me/avatar using native multipart upload. */
-export async function uploadAvatar(uri: string, token: string): Promise<{ avatarUrl: string }> {
+/** Sends a JPEG on the phone to an endpoint that takes one as the form field "file". */
+async function uploadJpeg<T>(path: string, uri: string, token: string): Promise<T> {
+  const url = `${API_URL}${path}`;
+  const headers = { Authorization: `Bearer ${token}` };
+  let status: number;
+  let text: string;
   if (Platform.OS === "web") {
     const form = new FormData();
-    const blob = await (await fetch(uri)).blob();
-    form.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
-    const res = await fetch(`${API_URL}/api/me/avatar`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError((body as { error?: string }).error ?? `Upload failed (${res.status})`, res.status);
-    return body as { avatarUrl: string };
+    form.append("file", new File([await (await fetch(uri)).blob()], "photo.jpg", { type: "image/jpeg" }));
+    const res = await fetch(url, { method: "POST", headers, body: form });
+    [status, text] = [res.status, await res.text()];
+  } else {
+    const res = await new ExpoFile(uri).upload(url, { httpMethod: "POST", uploadType: UploadType.MULTIPART, fieldName: "file", mimeType: "image/jpeg", sessionType: "foreground", headers });
+    [status, text] = [res.status, res.body];
   }
-
-  const res = await new ExpoFile(uri).upload(`${API_URL}/api/me/avatar`, {
-    httpMethod: "POST",
-    uploadType: UploadType.MULTIPART,
-    fieldName: "file",
-    mimeType: "image/jpeg",
-    sessionType: "foreground",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  let body: { avatarUrl?: string; error?: string } = {};
+  let body: (T & { error?: string }) | null = null;
   try {
-    body = JSON.parse(res.body) as { avatarUrl?: string; error?: string };
+    body = JSON.parse(text) as T & { error?: string };
   } catch {
-    // ignore non-JSON body
+    // not JSON: a proxy's error page
   }
-  if (res.status < 200 || res.status >= 300 || !body.avatarUrl) {
-    throw new ApiError(body.error ?? `Upload failed (${res.status})`, res.status);
-  }
-  return { avatarUrl: body.avatarUrl };
+  if (status < 200 || status >= 300 || !body) throw new ApiError(body?.error ?? `Upload failed (${status})`, status);
+  return body;
 }
+
+/** Uploads a pre-cropped 256×256 JPEG as the caller's profile photo. */
+export const uploadAvatar = (uri: string, token: string) => uploadJpeg<{ avatarUrl: string }>("/api/me/avatar", uri, token);
+
+export const uploadDayPhoto = (dayId: string, uri: string, token: string) => uploadJpeg<ApiPhoto>(`/api/days/${dayId}/photos`, uri, token);
 
 /** Clears the caller's profile photo so avatars fall back to their initials monogram. */
 export async function deleteAvatar(token: string): Promise<{ ok: true }> {

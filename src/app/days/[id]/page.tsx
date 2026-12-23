@@ -15,6 +15,7 @@ import { ShareCardStudio } from "@/components/ShareCardStudio";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
 import { Difficulty, DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle, Stat } from "@/components/ui";
 import { primaryGearLink } from "@/lib/affiliates";
+import { apiPhoto } from "@/lib/api";
 import { currentUser } from "@/lib/auth";
 import { avatarUrlFor } from "@/lib/avatarUrl";
 import { prisma } from "@/lib/db";
@@ -52,8 +53,8 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   const me = await currentUser();
   const view = await loadDay(id, me);
   if (!view) notFound();
-  const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment } = view;
-  const [gearOptions, sameDayOthers, dayPhotos, kudosCount, myKudos] = await Promise.all([
+  const { day, track, segments, flagReasons, slug, labels, companions, comments, isMine, shareCode, canComment, photos, kudos } = view;
+  const [gearOptions, sameDayOthers] = await Promise.all([
     isMine
       ? prisma.gearItem.findMany({
           where: { userId: day.userId, OR: [{ retired: false }, ...(day.gear ? [{ id: day.gear.id }] : [])] },
@@ -68,13 +69,6 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
           select: { id: true, startedAt: true, endedAt: true, runCount: true },
         })
       : Promise.resolve([]),
-    prisma.dayPhoto.findMany({
-      where: { dayId: day.id },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, width: true, height: true },
-    }),
-    prisma.dayLike.count({ where: { dayId: day.id } }),
-    me ? prisma.dayLike.findUnique({ where: { userId_dayId: { userId: me.id, dayId: day.id } }, select: { userId: true } }) : Promise.resolve(null),
   ]);
   const runSocial: RunSocial = Object.fromEntries(
     [...view.runs].map(([i, r]) => [i, { id: r.id, likes: r.likes, liked: r.liked, canLike: r.canLike, signedIn: !!me, board: `/mountains/${r.mountain}/runs/${encodeURIComponent(r.trail)}` }]),
@@ -180,7 +174,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <KudosButton dayId={day.id} initialCount={kudosCount} initialLiked={!!myKudos} canLike={!!me && !isMine} signedIn={!!me} />
+              <KudosButton dayId={day.id} initialCount={kudos.count} initialLiked={kudos.liked} canLike={kudos.canLike} signedIn={!!me} />
               <ShareCardStudio
                 skierName={day.user.displayName}
                 avatarUrl={avatarUrlFor(day.user)}
@@ -193,7 +187,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 runCount={day.runCount}
                 distanceM={day.distanceM}
                 caption={day.caption ?? null}
-                photoIds={dayPhotos.map((p) => p.id)}
+                photoIds={photos.map((p) => p.id)}
                 trackPoints={cardTrack.points}
                 peakIndex={cardTrack.peakIndex}
               />
@@ -262,8 +256,8 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         dayId={day.id}
         isMine={isMine}
         initialCaption={day.caption ?? null}
-        initialPhotos={dayPhotos.map((p) => ({ id: p.id, url: `/api/photos/${p.id}`, width: p.width, height: p.height }))}
-        maxPhotos={ownerEnt.maxPhotosPerDay}
+        initialPhotos={photos.map(apiPhoto)}
+        maxPhotos={view.maxPhotos}
       />
 
       <section className="card grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 lg:grid-cols-7">

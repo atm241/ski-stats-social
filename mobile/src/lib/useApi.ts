@@ -32,5 +32,8 @@ export function useApi<T>(path: string | null) {
     setVersion((v) => v + 1);
   }, []);
 
-  return { data, error, loading, reload };
+  /** Fetch again without the spinner. */
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  return { data, error, loading, reload, refresh };
 }

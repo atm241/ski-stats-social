@@ -34,9 +34,33 @@ export interface ApiDaySummary {
   mountain: string | null;
 }
 
+/** A photo on a ski day. Its URL needs the caller's token unless the day is public. */
+export interface ApiPhoto {
+  id: string;
+  /** site-relative */
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface ApiKudos {
+  count: number;
+  liked: boolean;
+  /** signed in, and not your own day */
+  canLike: boolean;
+}
+
+/** Optional fields are missing on servers older than the app. */
+export interface ApiFeedDay extends ApiDaySummary {
+  /** oldest first */
+  photos?: ApiPhoto[];
+  kudos?: ApiKudos;
+  commentCount?: number;
+}
+
 export interface ApiFeed {
   me: ApiUser | null;
-  days: ApiDaySummary[];
+  days: ApiFeedDay[];
 }
 
 export interface ApiLeaderboard {
@@ -124,6 +148,11 @@ export interface ApiDayDetail extends ApiDaySummary {
   /** "public" | "friends" | "private" (see @shared/visibility) */
   visibility: string;
   isMine: boolean;
+  /** oldest first; missing, with the next two, on servers older than the app */
+  photos?: ApiPhoto[];
+  /** how many photos the owner's plan allows on a day */
+  maxPhotos?: number;
+  kudos?: ApiKudos;
   /** Active /s/<code> share code, when the owner has created one */
   shareCode: string | null;
   /** Equipment used on this day (Digital Quiver), if assigned */
