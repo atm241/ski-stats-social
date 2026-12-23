@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, LOGO } from "@/lib/brand";
 import { feet, miles, mph, prettyDate } from "@/lib/format";
 import { resolveShareLink } from "@/lib/shareLinks";
 import { formatDateRange } from "@/lib/tripCluster";
@@ -76,22 +76,10 @@ export default async function ShareOgImage({ params }: { params: Promise<{ code:
         {/* Top brand bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                background: "#38bdf8",
-                color: "#06101f",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 26,
-                fontWeight: 900,
-              }}
-            >
-              G
-            </div>
+            <svg width="52" height="52" viewBox="0 0 100 100" strokeWidth={LOGO.stroke} strokeLinejoin="round">
+              <path d={LOGO.helmet} fill="#38bdf8" stroke="#38bdf8" />
+              <path d={LOGO.goggles} fill="#f1f5f9" stroke="#f1f5f9" />
+            </svg>
             <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4 }}>GAPR</div>
           </div>
           <div

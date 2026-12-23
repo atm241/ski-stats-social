@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, LOGO } from "@/lib/brand";
 import { prisma } from "@/lib/db";
 import { feet, miles, mph, prettyDate } from "@/lib/format";
 
@@ -65,7 +65,13 @@ export default async function DayOgImage({ params }: { params: Promise<{ id: str
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4 }}>GAPR</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <svg width="52" height="52" viewBox="0 0 100 100" strokeWidth={LOGO.stroke} strokeLinejoin="round">
+              <path d={LOGO.helmet} fill="#38bdf8" stroke="#38bdf8" />
+              <path d={LOGO.goggles} fill="#f1f5f9" stroke="#f1f5f9" />
+            </svg>
+            <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4 }}>GAPR</div>
+          </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#38bdf8" }}>SKI DAY · 3D REPLAY</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
