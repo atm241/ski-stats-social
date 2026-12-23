@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { ConnectWatchSection } from "@/components/ConnectWatch";
 import { HealthSection } from "@/components/HealthSync";
 import { ProfileView } from "@/components/Profile";
 import { Button, Loading, Section, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
+import { canChangeIcon, useMatchIcon } from "@/lib/appIcon";
 import { useAuth } from "@/lib/auth";
 import { openPage } from "@/lib/safety";
 import { PALETTES, THEME_META, useTheme, type GaprThemeName } from "@/lib/theme";
@@ -54,6 +55,7 @@ const THEME_ORDER: GaprThemeName[] = ["paper", "obsidian", "alpenglow"];
 /** Theme picker: switch palette across mobile screens and embedded 3D views. */
 function AppearanceSection() {
   const { name: active, colors: C, setTheme } = useTheme();
+  const icon = useMatchIcon();
   return (
     <Section title="Appearance">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
@@ -64,7 +66,7 @@ function AppearanceSection() {
           return (
             <Pressable
               key={name}
-              onPress={() => setTheme(name)}
+              onPress={() => (setTheme(name), icon.themePicked(name))}
               accessibilityRole="radio"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={meta.label}
@@ -108,6 +110,17 @@ function AppearanceSection() {
             </Pressable>
           );
         })}
+        {canChangeIcon && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 6 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: C.ink, fontSize: 15 }}>Match app icon to theme</Text>
+              <Text style={{ color: icon.failed ? C.bad : C.inkSoft, fontSize: 12 }}>
+                {icon.failed ? "The icon couldn't be changed. Try again." : "iPhone shows a message each time the icon changes."}
+              </Text>
+            </View>
+            <Switch value={icon.on} onValueChange={(next) => void icon.setMatch(next, active)} trackColor={{ true: C.accent }} accessibilityLabel="Match app icon to theme" />
+          </View>
+        )}
       </View>
     </Section>
   );

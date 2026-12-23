@@ -34,6 +34,10 @@ codesign --verify --strict "$APP"
 echo "Entitlements in the app:"
 codesign --display --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - && echo
 scripts/check-entitlements.sh "$APP"
+# the icons src/lib/appIcon.ts switches to
+for icon in AlpineSlate Alpenglow; do
+  /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" "$APP/Info.plist" > /dev/null
+done
 for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption; do
   echo "$key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist")"
 done
