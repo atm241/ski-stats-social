@@ -306,13 +306,13 @@ export default async function Home() {
                     <div className="num mt-0.5 text-sm font-semibold text-ink">{weather.windMph}</div>
                   </div>
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">24h</div>
+                    <div className="text-[10px] font-medium text-ink-soft uppercase">Past 24h</div>
                     <div className={`num mt-0.5 text-sm font-semibold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
                       {weather.snowfall24hIn > 0 ? `+${weather.snowfall24hIn}` : weather.snowfall24hIn}&Prime;
                     </div>
                   </div>
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">72h</div>
+                    <div className="text-[10px] font-medium text-ink-soft uppercase">Next 72h</div>
                     <div className={`num mt-0.5 text-sm font-semibold ${weather.snowfall72hIn > 0 ? "text-vert" : "text-ink"}`}>
                       {weather.snowfall72hIn > 0 ? `+${weather.snowfall72hIn}` : weather.snowfall72hIn}&Prime;
                     </div>

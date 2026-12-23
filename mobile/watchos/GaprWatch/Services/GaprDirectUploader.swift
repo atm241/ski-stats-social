@@ -37,13 +37,21 @@ final class GaprDirectUploader: ObservableObject {
     }
 
     /// Saves a completed session's GPX to disk first, then immediately tries uploading to Gapr.
-    func enqueueAndUpload(_ session: CompletedSkiSession) {
+    /// Returns false if the day couldn't be written to disk.
+    @discardableResult
+    func enqueueAndUpload(_ session: CompletedSkiSession) -> Bool {
+        // Without a track the server has nothing to measure, and would refuse the file every time.
+        guard session.trackPoints.count >= 2 else {
+            state = .failed("No GPS recorded, so there's nothing to upload. Check that Gapr can use your location.")
+            return true
+        }
         let name = session.suggestedFileName
         let gpx = session.gpx(name: name)
-        enqueueRawGpx(name: name, gpx: gpx)
+        return enqueueRawGpx(name: name, gpx: gpx)
     }
 
-    func enqueueRawGpx(name: String, gpx: String) {
+    @discardableResult
+    func enqueueRawGpx(name: String, gpx: String) -> Bool {
         let safeName = name.hasSuffix(".gpx") ? name : "\(name).gpx"
         let url = queueDir.appendingPathComponent(safeName)
         do {
@@ -51,8 +59,10 @@ final class GaprDirectUploader: ObservableObject {
             refreshPendingCount()
             state = .queuedOffline("Saved on Watch — uploading…")
             Task { await uploadAllPending() }
+            return true
         } catch {
             state = .failed("Could not save GPX locally")
+            return false
         }
     }
 
@@ -82,6 +92,7 @@ final class GaprDirectUploader: ObservableObject {
 
         var lastSummary: String?
         var lastError: String?
+        var refusal: String?
 
         for fileURL in files {
             do {
@@ -93,18 +104,33 @@ final class GaprDirectUploader: ObservableObject {
                 account.tokenRejected()
                 lastError = "Connect your account to upload."
                 break
+            } catch UploadError.refused(let reason) {
+                // Sending it again won't help. Keep the file, but out of the queue so other days aren't held up.
+                setAside(fileURL)
+                refusal = reason
             } catch {
                 lastError = error.localizedDescription
             }
         }
 
         refreshPendingCount()
-        if pendingCount == 0, let lastSummary {
+        if let refusal {
+            state = .failed("Gapr couldn't use this recording: \(refusal)")
+        } else if pendingCount == 0, let lastSummary {
             lastUploadedSummary = lastSummary
             state = .uploaded(lastSummary)
         } else if let lastError {
             state = .queuedOffline("Saved offline · \(lastError)")
         }
+    }
+
+    /// Moves a file the server refused into `Documents/RefusedUploads`.
+    private func setAside(_ fileURL: URL) {
+        let dir = queueDir.deletingLastPathComponent().appendingPathComponent("RefusedUploads", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = dir.appendingPathComponent(fileURL.lastPathComponent)
+        try? fm.removeItem(at: target)
+        try? fm.moveItem(at: fileURL, to: target)
     }
 
     private func pendingFiles() -> [URL] {
@@ -133,6 +159,8 @@ final class GaprDirectUploader: ObservableObject {
             let saved: [SavedDay]?
             let notes: [String]?
             let error: String?
+            /// true when the server had a problem of its own, so the same file is worth sending again
+            let retry: Bool?
         }
         let results: [FileResult]?
         let error: String?
@@ -167,7 +195,7 @@ final class GaprDirectUploader: ObservableObject {
 
         if let first = decoded?.results?.first {
             if let err = first.error {
-                throw UploadError.message(err)
+                throw first.retry == true ? UploadError.message(err) : UploadError.refused(err)
             }
             if let day = first.saved?.first {
                 let resort = day.resortName ?? "Ski Day"
@@ -186,10 +214,11 @@ final class GaprDirectUploader: ObservableObject {
 
     private enum UploadError: LocalizedError {
         case message(String)
+        case refused(String)
         case signedOut
         var errorDescription: String? {
             switch self {
-            case .message(let m): return m
+            case .message(let m), .refused(let m): return m
             case .signedOut: return "Connect your account to upload."
             }
         }
