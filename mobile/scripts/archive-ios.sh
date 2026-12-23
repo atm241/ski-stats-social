@@ -3,8 +3,12 @@
 # Usage (on a Mac, from mobile/, after npm ci): scripts/archive-ios.sh <output.xcarchive>
 #
 # The archive is made without an Apple account, so CI doesn't create a new development certificate on
-# every run. Leaving signing out also leaves out the entitlements (HealthKit), and the export step
-# reads those from the app itself, so they're put back with a local "ad hoc" signature.
+# every run. Leaving signing out also leaves out the entitlements, and the export step reads those from
+# the app itself, so they're put back with a local "ad hoc" signature: HealthKit from the project, plus
+# the app and team identifiers Xcode normally adds. Without an identifier iOS gives the app no keychain,
+# and it can't remember the sign-in or theme.
+#
+# APPLE_TEAM_ID must be the real team for a build that gets uploaded; a compile check can leave it out.
 set -euo pipefail
 ARCHIVE="${1:?Usage: scripts/archive-ios.sh <output.xcarchive>}"
 cd "$(dirname "$0")/.."
@@ -18,12 +22,18 @@ APP="$ARCHIVE/Products/Applications/Gapr.app"
 if [[ -d "$APP/Frameworks" ]]; then
   find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 fi
-codesign --force --sign - --entitlements ios/Gapr/Gapr.entitlements "$APP"
+TEAM="${APPLE_TEAM_ID:-0000000000}"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")"
+ENTITLEMENTS="$(mktemp -d)/Gapr.entitlements"
+cp ios/Gapr/Gapr.entitlements "$ENTITLEMENTS"
+/usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$BUNDLE_ID" \
+  -c "Add :com.apple.developer.team-identifier string $TEAM" "$ENTITLEMENTS"
+codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --strict "$APP"
 
 echo "Entitlements in the app:"
 codesign --display --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - && echo
-codesign --display --entitlements - --xml "$APP" 2>/dev/null | grep -q com.apple.developer.healthkit
+scripts/check-entitlements.sh "$APP"
 for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption; do
   echo "$key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist")"
 done
