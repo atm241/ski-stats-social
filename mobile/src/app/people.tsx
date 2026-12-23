@@ -2,14 +2,16 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
 import type { ApiPeople, ApiUser } from "@shared/apiTypes";
-import { Avatar, Button, Card, Loading, s, Section } from "@/components/ui";
+import { Avatar, Button, Card, Loading, Section, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { C } from "@/lib/theme";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 /** Search skiers, people you may know, and sharing your invite link. */
 export default function PeopleScreen() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const [q, setQ] = useState("");
   const { data, error } = useApi<ApiPeople>(`/api/people?q=${encodeURIComponent(q.trim())}`);
   if (!data) return <Loading error={error} />;
@@ -51,6 +53,8 @@ export default function PeopleScreen() {
 }
 
 function PersonRow({ user, following, note }: { user: ApiUser; following: boolean; note?: string }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { token } = useAuth();
   const [on, setOn] = useState(following);
   const toggle = async () => {

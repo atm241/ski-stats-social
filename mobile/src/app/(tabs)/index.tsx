@@ -8,20 +8,16 @@ import { Avatar, Loading, useStyles } from "@/components/ui";
 import { useApi } from "@/lib/useApi";
 import { useTheme, type ThemeColors } from "@/lib/theme";
 
-/** A day counts as "Big Vert" at 10,000 ft or more. */
-const BIG_VERT_M = 3048;
 const MPH_PER_MPS = 2.236936;
 
-const FILTERS = ["All", "Resort", "Backcountry", "Big Vert"] as const;
+const FILTERS = ["All", "Resort", "Backcountry"] as const;
 type Filter = (typeof FILTERS)[number];
 
-const isBigVert = (d: ApiDaySummary) => d.verticalM >= BIG_VERT_M;
 const isBackcountry = (d: ApiDaySummary) => d.kind !== "resort";
 const MATCH: Record<Filter, (d: ApiDaySummary) => boolean> = {
   All: () => true,
   Resort: (d) => d.kind !== "backcountry",
   Backcountry: isBackcountry,
-  "Big Vert": isBigVert,
 };
 
 /** Your days and the people you follow; everyone's while you follow nobody yet. */
@@ -43,18 +39,9 @@ export default function FeedScreen() {
       refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={C.accent} />}
       ListHeaderComponent={
         <View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }}>
-            <Text style={{ color: C.inkSoft, fontSize: 13, flex: 1 }}>
-              {data.me ? `Signed in as ${data.me.displayName}` : "Recent days from everyone. Sign in on the You tab to see your crew."}
-            </Text>
-            <Pressable
-              onPress={() => router.push("/radar")}
-              style={{ flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 99, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: C.surface, paddingHorizontal: 10, paddingVertical: 6 }}
-            >
-              <Ionicons name="radio" size={13} color={C.good} />
-              <Text style={{ color: C.ink, fontSize: 12, fontWeight: "600" }}>Radar</Text>
-            </Pressable>
-          </View>
+          <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }}>
+            {data.me ? `Signed in as ${data.me.displayName}` : "Recent days from everyone. Sign in on the You tab to see your crew."}
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
             {FILTERS.map((f) => {
               const active = f === filter;
@@ -77,7 +64,6 @@ export default function FeedScreen() {
 }
 
 function badgeFor(day: ApiDaySummary, C: ThemeColors) {
-  if (isBigVert(day)) return { label: "Big Vert", color: C.speed };
   if (isBackcountry(day)) return { label: "Backcountry", color: C.uphill };
   return { label: "Resort", color: C.accent };
 }
