@@ -9,6 +9,8 @@ import { prisma } from "@/lib/db";
 import { deleteSkiDay } from "@/lib/days";
 import { normalizeEmail, redeemLoginLink, requestLoginLink } from "@/lib/magicLink";
 import { deleteUserAccount } from "@/lib/account";
+import { announceDay, setNotify } from "@/lib/activity";
+import { isActivityKind } from "@/lib/activityShared";
 import { addComment, deleteComment } from "@/lib/comments";
 import { languageError } from "@/lib/contentFilter";
 import { becomeFriends, inviterFor, setFollowing } from "@/lib/people";
@@ -203,6 +205,7 @@ export async function setDayVisibilityAction(dayId: string, visibility: string) 
   const me = await currentUser();
   if (!me) redirect("/login");
   if (!isVisibility(visibility) || !(await setDayVisibility(me.id, dayId, visibility))) return;
+  await announceDay(dayId);
   revalidatePath(`/days/${dayId}`);
 }
 
@@ -217,6 +220,15 @@ export async function savePrivacyAction(_: PrivacyState, form: FormData): Promis
   await savePrivacy(me.id, { defaultVisibility: visibility, hideTrackEnds: form.get("hideTrackEnds") === "on", applyToPast: form.get("applyToPast") === "on" });
   revalidatePath("/", "layout");
   return { saved: true };
+}
+
+/** Settings → Notifications: one kind on or off. */
+export async function setNotifyAction(kind: string, on: boolean) {
+  const me = await currentUser();
+  if (!me) redirect("/login");
+  if (!isActivityKind(kind)) return;
+  await setNotify(me, kind, on);
+  revalidatePath("/", "layout");
 }
 
 /** Undo a block, from Settings or their profile. */

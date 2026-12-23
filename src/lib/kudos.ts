@@ -1,4 +1,5 @@
 import "server-only";
+import { announceKudos, retractKudos } from "./activity";
 import { prisma } from "./db";
 import { canSeeDay } from "./privacy";
 
@@ -10,7 +11,7 @@ export type KudosResult = { ok: true; liked: boolean; count: number } | { ok: fa
  * blocked either way) answer 404 so their existence doesn't leak. You can't kudos your own day.
  */
 export async function setDayKudos(userId: string, dayId: string, like?: boolean): Promise<KudosResult> {
-  const day = await prisma.skiDay.findUnique({ where: { id: dayId }, select: { userId: true, visibility: true } });
+  const day = await prisma.skiDay.findUnique({ where: { id: dayId }, select: { id: true, userId: true, visibility: true } });
   if (!day || !(await canSeeDay(day, { id: userId }))) return { ok: false, status: 404, error: "Day not found." };
   if (day.userId === userId) return { ok: false, status: 400, error: "You can't give kudos to your own day." };
 
@@ -25,6 +26,8 @@ export async function setDayKudos(userId: string, dayId: string, like?: boolean)
     await tx.dayLike.createMany({ data: [{ userId, dayId }], skipDuplicates: true });
     return true;
   });
+  if (liked) await announceKudos(userId, day);
+  else await retractKudos(userId, dayId);
   const count = await prisma.dayLike.count({ where: { dayId } });
   return { ok: true, liked, count };
 }

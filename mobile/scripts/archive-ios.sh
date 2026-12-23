@@ -4,7 +4,7 @@
 #
 # The archive is made without an Apple account, so CI doesn't create a new development certificate on
 # every run. Leaving signing out also leaves out the entitlements, and the export step reads those from
-# the app itself, so they're put back with a local "ad hoc" signature: HealthKit from the project, plus
+# the app itself, so they're put back with a local "ad hoc" signature: HealthKit and push from the project, plus
 # the app and team identifiers Xcode normally adds. Without an identifier iOS gives the app no keychain,
 # and it can't remember the sign-in or theme.
 #
@@ -33,7 +33,7 @@ codesign --verify --strict "$APP"
 
 echo "Entitlements in the app:"
 codesign --display --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - && echo
-scripts/check-entitlements.sh "$APP"
+scripts/check-entitlements.sh "$APP" development
 # the icons src/lib/appIcon.ts switches to
 for icon in AlpineSlate Alpenglow; do
   /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" "$APP/Info.plist" > /dev/null

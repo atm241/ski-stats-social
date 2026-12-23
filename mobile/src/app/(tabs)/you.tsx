@@ -178,6 +178,7 @@ function AccountActions({ username }: { username: string }) {
     <Section title="Account">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <Button title="3D replay figure" kind="ghost" onPress={() => router.push({ pathname: "/web3d", params: { path: "/fit", title: "3D replay figure" } })} />
+        <Button title="Notifications" kind="ghost" onPress={() => router.push("/notifications")} />
         <Button title="Blocked people" kind="ghost" onPress={() => router.push("/blocked")} />
         <Button title="Sign out" kind="ghost" onPress={signOut} />
         {!deleting ? (

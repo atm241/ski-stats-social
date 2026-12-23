@@ -78,6 +78,56 @@ model User {
   /// Set by a moderator: can't sign in, and nobody sees anything they posted. Null for everyone else.
   suspendedAt      DateTime?
   reportsAbout     ContentReport[] @relation("reported")
+  /// Kinds of activity this person turned off (ACTIVITY_KINDS in src/lib/activityShared.ts).
+  notifyOff        String[]       @default([])
+  /// Activity newer than this is unread.
+  activitySeenAt   DateTime       @default(now())
+  notifications    Notification[] @relation("recipient")
+  notificationsBy  Notification[] @relation("actor")
+  pushDevices      PushDevice[]
+}
+
+/// Something a friend did that `user` should hear about. Holds only references, never text, so what it
+/// says always follows who may see the day right now. Kept about 90 days.
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation("actor", fields: [actorId], references: [id], onDelete: Cascade)
+  /// "day" | "comment" | "kudos" | "follow"
+  kind      String
+  /// What happened, e.g. "kudos:<actor>:<day>". Doing it again finds this row instead of notifying twice.
+  key       String
+  /// Null for a follow, or once the day is deleted (the row stays, so uploading it again isn't news).
+  dayId     String?
+  day       SkiDay?  @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  commentId String?
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  /// Taken back (kudos removed, unfollowed): not shown, and not announced again if it's redone.
+  retracted Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+  @@index([actorId])
+  @@index([dayId])
+  @@index([commentId])
+  @@index([createdAt])
+}
+
+/// An iPhone that gets push notifications. Tied to the app's sign-in: signing out or revoking it stops them.
+model PushDevice {
+  /// Apple's address for the app on this phone.
+  token      String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiTokenId String
+  apiToken   ApiToken @relation(fields: [apiTokenId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([apiTokenId])
 }
 
 /// Compressed 256x256 profile photo stored out-of-band so User queries stay tiny.
@@ -98,6 +148,7 @@ model ApiToken {
   tokenHash  String    @unique
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
+  devices    PushDevice[]
 
   @@index([userId])
 }
@@ -230,6 +281,7 @@ model SkiDay {
   photos         DayPhoto[]
   dayLikes       DayLike[]
   recording      DayRecording?
+  notifications  Notification[]
 
   @@unique([userId, startedAt])
   @@index([seasonKey, flagged])
@@ -563,6 +615,7 @@ model Comment {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   body      String
   createdAt DateTime @default(now())
+  notifications Notification[]
 
   @@index([dayId, createdAt])
 }

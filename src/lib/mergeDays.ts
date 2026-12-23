@@ -89,6 +89,7 @@ export async function mergeSameDaySessions(userId: string, primaryId: string, se
     await tx.comment.updateMany(move);
     await tx.dayPhoto.updateMany(move);
     await tx.shareLink.updateMany(move);
+    await tx.notification.updateMany(move);
     const kudos = await tx.dayLike.findMany({ where: { dayId: b.id } });
     await tx.dayLike.createMany({ data: kudos.map((k) => ({ ...k, dayId: a.id })), skipDuplicates: true });
     // Upload history links to the day each file made

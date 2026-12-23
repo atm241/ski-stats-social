@@ -1,13 +1,16 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { router, Tabs, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ApiDaySummary, ApiFeed, ApiFeedDay } from "@shared/apiTypes";
 import { feet, miles, prettyDate } from "@shared/format";
+import { ActivityBell } from "@/components/ActivityBell";
 import { DayPhoto } from "@/components/DayPhoto";
 import { KudosButton } from "@/components/KudosButton";
+import { NotifyCard } from "@/components/NotifyCard";
 import { Avatar, Loading, useStyles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { setIconBadge } from "@/lib/push";
 import { useApi } from "@/lib/useApi";
 import { useTheme, type ThemeColors } from "@/lib/theme";
 
@@ -40,6 +43,11 @@ export default function FeedScreen() {
     }, [refresh]),
   );
 
+  const unread = data?.unread;
+  useEffect(() => {
+    if (unread !== undefined) setIconBadge(unread);
+  }, [unread]);
+
   if (!data) return <Loading error={error} />;
   return (
     <FlatList
@@ -51,6 +59,7 @@ export default function FeedScreen() {
       refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={C.accent} />}
       ListHeaderComponent={
         <View>
+          <Tabs.Screen options={{ headerRight: unread === undefined ? undefined : () => <ActivityBell unread={unread} /> }} />
           <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }}>
             {data.me ? `Signed in as ${data.me.displayName}` : "Recent days from everyone. Sign in on the You tab to see your crew."}
           </Text>
@@ -68,6 +77,7 @@ export default function FeedScreen() {
               );
             })}
           </ScrollView>
+          {data.offerPush && <NotifyCard />}
         </View>
       }
       ListEmptyComponent={<Text style={{ color: C.inkSoft, padding: 16 }}>{filter === "All" ? "No days yet." : `No ${filter.toLowerCase()} days in your feed yet.`}</Text>}

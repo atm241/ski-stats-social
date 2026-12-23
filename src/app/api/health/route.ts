@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { pushConfigured } from "@/lib/push";
 
 const STARTED_AT = Date.now();
 
@@ -13,6 +14,7 @@ export async function GET() {
         db: "up",
         uptimeS: Math.floor((Date.now() - STARTED_AT) / 1000),
         emailConfigured: Boolean(process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)),
+        pushConfigured: pushConfigured(),
         timestamp: new Date().toISOString(),
       },
       { headers: { "Cache-Control": "no-store" } },

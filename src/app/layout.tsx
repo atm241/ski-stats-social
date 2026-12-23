@@ -3,10 +3,12 @@ import { Upload } from "lucide-react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { AccountMenu } from "@/components/AccountMenu";
+import { ActivityBell } from "@/components/ActivityBell";
 import { Logo } from "@/components/Art";
 import { Avatar } from "@/components/Avatar";
 import { LegalLinks } from "@/components/Legal";
 import { MainNav, TabBar } from "@/components/MainNav";
+import { unreadCount } from "@/lib/activity";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
 import { appUrl } from "@/lib/magicLink";
@@ -31,7 +33,7 @@ export function generateMetadata(): Metadata {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  const reports = isModerator(user) ? await openReportCount() : null;
+  const [reports, unread] = await Promise.all([isModerator(user) ? openReportCount() : null, user ? unreadCount(user) : 0]);
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -52,6 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     <Upload size={14} aria-hidden />
                     Upload
                   </Link>
+                  <ActivityBell unread={unread} />
                   <AccountMenu name={user.displayName} username={user.username} reports={reports}>
                     <Avatar user={user} size={32} />
                   </AccountMenu>

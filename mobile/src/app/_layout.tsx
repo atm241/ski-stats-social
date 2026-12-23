@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { HealthAutoSync } from "@/components/HealthSync";
+import { PushSync } from "@/components/PushSync";
 import { AuthProvider } from "@/lib/auth";
 import "@/lib/backgroundLocation";
 import { ThemeProvider, useTheme } from "@/lib/theme";
@@ -11,6 +12,7 @@ export default function RootLayout() {
       <AuthProvider>
         <HealthAutoSync />
         <RootStack />
+        <PushSync />
       </AuthProvider>
     </ThemeProvider>
   );
@@ -41,6 +43,8 @@ function RootStack() {
         <Stack.Screen name="web3d" options={{ title: "3D Map", headerTransparent: false, fullScreenGestureEnabled: false }} />
         <Stack.Screen name="trail/[mountain]/[trail]" options={{ title: "Trail" }} />
         <Stack.Screen name="blocked" options={{ title: "Blocked people" }} />
+        <Stack.Screen name="activity" options={{ title: "Activity" }} />
+        <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="people" options={{ title: "Find friends" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />

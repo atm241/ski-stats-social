@@ -9,7 +9,7 @@ If a run ends with "The job was not acquired by Runner", GitHub had no Mac free.
 ## One-time setup
 
 1. **App ID.** At developer.apple.com, Certificates, Identifiers & Profiles, Identifiers: register an
-   App ID with the explicit bundle ID `app.gapr.mobile` and the HealthKit capability.
+   App ID with the explicit bundle ID `app.gapr.mobile` and the HealthKit and Push Notifications capabilities.
 2. **App record.** In App Store Connect, Apps, add a new iOS app with that bundle ID.
 3. **API key.** In App Store Connect, Users and Access, Integrations: generate a **team** key with
    **Admin** access. Signing in the cloud doesn't work with a lesser role. It downloads once.
@@ -22,3 +22,10 @@ If a run ends with "The job was not acquired by Runner", GitHub had no Mac free.
 
 The key can manage the whole Apple account, so never put it in a file in this repository or in a chat.
 If it leaks, revoke it in App Store Connect.
+
+## Notifications
+
+The server sends notifications straight to Apple, for free, with its own key: at developer.apple.com, Keys,
+add one with **Apple Push Notifications service**, environment **Production**. It goes in the server's `.env`
+(`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`; see `.env.example`), not in GitHub. `/api/health` says
+`"pushConfigured": true` when the server can read it. Builds run from Xcode don't get notifications.
