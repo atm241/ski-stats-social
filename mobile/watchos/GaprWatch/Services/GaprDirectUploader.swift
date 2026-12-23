@@ -100,6 +100,7 @@ final class GaprDirectUploader: ObservableObject {
                 let summary = try await postGpx(name: fileURL.lastPathComponent, gpx: gpx, token: token)
                 try? fm.removeItem(at: fileURL)
                 lastSummary = summary
+                refusal = nil // files go oldest first: the newest day decides what the screen says
             } catch UploadError.signedOut {
                 account.tokenRejected()
                 lastError = "Connect your account to upload."
@@ -114,10 +115,10 @@ final class GaprDirectUploader: ObservableObject {
         }
 
         refreshPendingCount()
+        if let lastSummary { lastUploadedSummary = lastSummary }
         if let refusal {
             state = .failed("Gapr couldn't use this recording: \(refusal)")
         } else if pendingCount == 0, let lastSummary {
-            lastUploadedSummary = lastSummary
             state = .uploaded(lastSummary)
         } else if let lastError {
             state = .queuedOffline("Saved offline · \(lastError)")

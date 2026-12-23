@@ -33,6 +33,8 @@ struct GaprWatchApp: App {
                 }
                 .onOpenURL { url in
                     if url.host == "start", !workout.isRunning {
+                        // a complication can open the app straight into this, before onAppear
+                        workout.keepInterruptedDay = { uploader.enqueueAndUpload($0) }
                         Task { await workout.start() }
                     }
                 }
