@@ -29,7 +29,7 @@ async function prepareAvatarJpeg(asset: ImagePicker.ImagePickerAsset): Promise<s
 }
 
 /** A skier's season, lifetime, runs-skied progress per mountain, and days. */
-export function ProfileView({ username, editable = false, footer }: { username: string; editable?: boolean; footer?: ReactNode }) {
+export function ProfileView({ username, editable = false, links, footer }: { username: string; editable?: boolean; links?: ReactNode; footer?: ReactNode }) {
   const { colors: C } = useTheme();
   const { token } = useAuth();
   const s = useStyles();
@@ -194,6 +194,8 @@ export function ProfileView({ username, editable = false, footer }: { username: 
           Lifetime {feet(data.lifetime.verticalM)} ft over {data.lifetime.days} days
         </Text>
       </Card>
+
+      {links}
 
       {data.trips.length > 0 && (
         <Section title="Trip chapters" right={<Text style={{ color: C.inkFaint, fontSize: 12 }}>{data.trips.length}</Text>}>

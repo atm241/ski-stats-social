@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { ConnectWatchSection } from "@/components/ConnectWatch";
+import { CrewSection } from "@/components/CrewSection";
 import { HealthSection } from "@/components/HealthSync";
 import { ProfileView } from "@/components/Profile";
 import { Button, Loading, Section, useStyles } from "@/components/ui";
@@ -28,6 +29,7 @@ export default function YouScreen() {
           </Text>
           {!token && <Button title="Sign in" onPress={() => router.push("/sign-in")} />}
         </View>
+        <CrewSection />
         <AppearanceSection />
         <AboutSection />
       </ScrollView>
@@ -36,6 +38,7 @@ export default function YouScreen() {
     <ProfileView
       username={me.username}
       editable
+      links={<CrewSection />}
       footer={
         <>
           <AppearanceSection />
@@ -161,7 +164,7 @@ function AccountActions({ username }: { username: string }) {
   return (
     <Section title="Account">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
-        <Button title="Find friends" onPress={() => router.push("/people")} />
+        <Button title="3D replay figure" kind="ghost" onPress={() => router.push({ pathname: "/web3d", params: { path: "/fit", title: "3D replay figure" } })} />
         <Button title="Blocked people" kind="ghost" onPress={() => router.push("/blocked")} />
         <Button title="Sign out" kind="ghost" onPress={signOut} />
         {!deleting ? (

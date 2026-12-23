@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.gapr.mobile",
@@ -81,7 +81,7 @@
       ]
     ],
     "scheme": "gapr",
-    "backgroundColor": "#090b10",
+    "backgroundColor": "#f6f5f1",
     "experiments": {
       "typedRoutes": true
     }

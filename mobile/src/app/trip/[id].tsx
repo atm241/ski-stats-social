@@ -3,13 +3,15 @@ import { useState } from "react";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 import type { ApiTripDetail } from "@shared/apiTypes";
 import { duration, feet, mph } from "@shared/format";
-import { Avatar, Button, Card, DayRow, Loading, s, Section, Stat } from "@/components/ui";
+import { Avatar, Button, Card, DayRow, Loading, Section, Stat, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { C } from "@/lib/theme";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 export default function TripScreen() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const { data, error } = useApi<ApiTripDetail>(`/api/trips/${id}`);

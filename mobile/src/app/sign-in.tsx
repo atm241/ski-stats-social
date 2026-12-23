@@ -2,11 +2,11 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { Button, s } from "@/components/ui";
+import { Button, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { openPage } from "@/lib/safety";
-import { C } from "@/lib/theme";
+import { useTheme } from "@/lib/theme";
 
 const DEMO = ["dana", "priya", "alex", "kai"];
 
@@ -15,6 +15,8 @@ const DEMO = ["dana", "priya", "alex", "kai"];
  * which the auth route stores. In development (no email provider) the server hands the link back.
  */
 export default function SignInScreen() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState<{ to: string; devLink?: string } | null>(null);

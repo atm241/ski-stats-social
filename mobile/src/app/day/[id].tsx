@@ -8,14 +8,15 @@ import { Pressable, ScrollView, Share, Text, TextInput, View } from "react-nativ
 import type { ApiDayDetail } from "@shared/apiTypes";
 import { duration, feet, miles, mph, prettyDate } from "@shared/format";
 import { VISIBILITIES, VISIBILITY_LABEL } from "@shared/visibility";
-import { Avatar, Button, Card, Loading, s, Section, Stat } from "@/components/ui";
-import { C, DIFFICULTY_COLOR } from "@/lib/theme";
+import { Avatar, Button, Card, Loading, Section, Stat, useStyles } from "@/components/ui";
+import { difficultyColor, useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 const COLUMNS = 90;
 
 /** Altitude through the day as thin columns: the day's shape at a glance. */
 function AltitudeChart({ profile }: { profile: [number, number][] }) {
+  const { colors: C } = useTheme();
   if (profile.length < 2) return null;
   const step = Math.max(1, Math.floor(profile.length / COLUMNS));
   const cols = profile.filter((_, i) => i % step === 0).map((p) => p[1]);
@@ -31,6 +32,8 @@ function AltitudeChart({ profile }: { profile: [number, number][] }) {
 }
 
 export default function DayScreen() {
+  const { colors: C, isLight } = useTheme();
+  const s = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const { data, error, reload } = useApi<ApiDayDetail>(`/api/days/${id}`);
@@ -99,7 +102,7 @@ export default function DayScreen() {
               <View key={i} style={[s.row, { paddingVertical: 10 }]}>
                 {isRun ? (
                   <View style={{ width: 22, alignItems: "center" }}>
-                    <View style={{ width: 9, height: 9, borderRadius: t.difficulty === "intermediate" ? 1 : 5, backgroundColor: DIFFICULTY_COLOR[t.difficulty ?? ""] ?? C.inkFaint }} />
+                    <View style={{ width: 9, height: 9, borderRadius: t.difficulty === "intermediate" ? 1 : 5, backgroundColor: difficultyColor(t.difficulty, isLight) ?? C.inkFaint }} />
                   </View>
                 ) : (
                   <Ionicons name={t.kind === "lift" ? "swap-vertical" : "footsteps"} size={15} color={t.kind === "lift" ? C.lift : C.uphill} style={{ width: 22, textAlign: "center" }} />
@@ -138,6 +141,7 @@ type TimelineRun = NonNullable<ApiDayDetail["timeline"][number]["run"]>;
 
 /** Heart (optimistic) and a trophy that opens the trail's leaderboard. */
 function RunActions({ run, mountain }: { run: TimelineRun; mountain: string }) {
+  const { colors: C } = useTheme();
   const { token } = useAuth();
   const [state, setState] = useState({ liked: run.liked, likes: run.likes });
   const toggle = async () => {
@@ -164,6 +168,8 @@ function RunActions({ run, mountain }: { run: TimelineRun; mountain: string }) {
 }
 
 function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { token, me } = useAuth();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -232,6 +238,8 @@ function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }
 
 /** Owner: mint or revoke a zero-install /s/<code> interactive 3D replay link. */
 function ShareReplayRow({ dayId, initialCode }: { dayId: string; initialCode: string | null }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { token } = useAuth();
   const [code, setCode] = useState<string | null>(initialCode);
   const [busy, setBusy] = useState(false);
@@ -273,6 +281,8 @@ function ShareReplayRow({ dayId, initialCode }: { dayId: string; initialCode: st
 
 /** Owner: pick who sees the day. Everyone else: a note when it isn't public. */
 function VisibilityRow({ day, onChange }: { day: ApiDayDetail; onChange: () => void }) {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { token } = useAuth();
   const [busy, setBusy] = useState(false);
   if (!day.isMine)

@@ -4,12 +4,14 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { ApiTrailBoard, ApiUser } from "@shared/apiTypes";
 import { mph, prettyDate } from "@shared/format";
-import { Avatar, Card, Loading, s, Section } from "@/components/ui";
-import { C } from "@/lib/theme";
+import { Avatar, Card, Loading, Section, useStyles } from "@/components/ui";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 /** One trail's leaderboards: public Local Legends (most laps), most-liked runs, and private crew runs. */
 export default function TrailBoardScreen() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { mountain, trail } = useLocalSearchParams<{ mountain: string; trail: string }>();
   const { data, error } = useApi<ApiTrailBoard>(`/api/mountains/${mountain}/trails/${encodeURIComponent(trail)}`);
   if (!data) return <Loading error={error} />;

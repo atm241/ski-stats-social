@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { Card, Loading, s, Section } from "@/components/ui";
-import { C } from "@/lib/theme";
+import { Card, Loading, Section, useStyles } from "@/components/ui";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 import { SNOW_SORTS, snowInches, snowingNowText, type SnowReport, type SnowSort, sortBySnow } from "@shared/snowReportShared";
 
@@ -13,14 +13,9 @@ interface MountainEntry {
   resorts: string[];
 }
 
-const STUDIO_SHORTCUTS = [
-  { title: "Global 3D Atlas", sub: "4,900+ resorts & backcountry", path: "/explore", icon: "globe-outline" as const, color: C.accent },
-  { title: "3D Fit Studio", sub: "Custom hex skier & boarder", path: "/fit", icon: "sparkles-outline" as const, color: C.uphill },
-  { title: "Crew Trip Planner", sub: "Vote on 3D destinations", path: "/trips/plan", icon: "compass-outline" as const, color: C.good },
-  { title: "Crew Challenges", sub: "Season goals & club standings", path: "/challenges", icon: "trophy-outline" as const, color: C.vert },
-];
-
 export default function MountainsTab() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { data, error } = useApi<{ mountains: MountainEntry[] }>("/api/mountains");
   const snowApi = useApi<{ report: SnowReport | null }>("/api/mountains/snow");
   const [query, setQuery] = useState("");
@@ -44,28 +39,6 @@ export default function MountainsTab() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 32 }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {STUDIO_SHORTCUTS.map((item) => (
-            <Pressable
-              key={item.path}
-              onPress={() => open3D(item.path, item.title)}
-              style={{
-                width: "48.5%",
-                backgroundColor: C.surface,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: C.line,
-                padding: 12,
-                gap: 6,
-              }}
-            >
-              <Ionicons name={item.icon} size={18} color={item.color} />
-              <Text style={{ color: C.ink, fontSize: 14, fontWeight: "600" }}>{item.title}</Text>
-              <Text style={{ color: C.inkSoft, fontSize: 11 }}>{item.sub}</Text>
-            </Pressable>
-          ))}
-        </View>
-
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -91,6 +64,17 @@ export default function MountainsTab() {
         )}
         {snowingNow && <Text style={{ color: C.inkSoft, fontSize: 13 }}>{snowingNow}</Text>}
       </View>
+
+      <Card style={{ marginTop: 14 }}>
+        <Pressable onPress={() => open3D("/explore", "Explore anywhere")} accessibilityRole="button" style={({ pressed }) => [s.row, { borderBottomWidth: 0 }, pressed && { backgroundColor: C.raised }]}>
+          <Ionicons name="globe-outline" size={18} color={C.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.title}>Explore anywhere else</Text>
+            <Text style={s.sub}>4,900+ resorts and backcountry terrain in 3D</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={C.inkFaint} />
+        </Pressable>
+      </Card>
 
       <Section title={`3D Mountains (${shown.length})`}>
         <Card>
@@ -119,7 +103,7 @@ export default function MountainsTab() {
           ))}
           {shown.length === 0 && (
             <Text style={{ padding: 16, color: C.inkSoft, textAlign: "center" }}>
-              No prebuilt resort matches — open Global 3D Atlas above to build any peak on Earth!
+              No match here. Try Explore anywhere else, above.
             </Text>
           )}
         </Card>
