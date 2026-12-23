@@ -1,0 +1,40 @@
+# GitHub drops a job when none of its Macs is free for about 15 minutes. This puts it back in line.
+# A build that ran and failed is left alone: a dropped job is one that never got a machine.
+name: Retry without a Mac
+on:
+  workflow_run:
+    workflows: [TestFlight, Apple apps]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    # "failure" leaves out runs that a person or a newer push cancelled. At most 6 tries, about 90 minutes.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}/actions
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - run: |
+          set -euo pipefail
+          ran="$(gh api "$REPO/runs/$RUN/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or (.runner_name // "") != "")] | length')"
+          if [[ "$ran" != 0 ]]; then
+            echo "The build ran on a Mac and failed, so it needs a fix, not a retry."
+            exit 0
+          fi
+          newest="$(gh api -X GET "$REPO/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')"
+          if [[ "$newest" != "$RUN" ]]; then
+            echo "A newer build of $BRANCH replaces this one."
+            exit 0
+          fi
+          gh api -X POST "$REPO/runs/$RUN/rerun-failed-jobs" > /dev/null
+          echo "No Mac was free. Back in line, try $((ATTEMPT + 1)) of 6."
