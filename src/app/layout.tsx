@@ -9,6 +9,7 @@ import { LegalLinks } from "@/components/Legal";
 import { MainNav, TabBar } from "@/components/MainNav";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
+import { appUrl } from "@/lib/magicLink";
 import { isModerator, openReportCount } from "@/lib/moderation";
 import "./globals.css";
 
@@ -17,11 +18,16 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 const THEME_BOOTSTRAP = `try{var t=localStorage.getItem("gapr-theme");if(t==="obsidian"||t==="alpenglow"){document.documentElement.dataset.theme=t;}}catch{}`;
 
-export const metadata: Metadata = {
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: TAGLINE,
-  manifest: "/manifest.webmanifest",
-};
+/** Read per request, not at build time: the Docker image is built without APP_URL, and link previews need real addresses. */
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(appUrl()),
+    title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+    description: TAGLINE,
+    manifest: "/manifest.webmanifest",
+    openGraph: { siteName: APP_NAME, type: "website" },
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();

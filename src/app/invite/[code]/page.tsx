@@ -12,7 +12,11 @@ import { inviterFor } from "@/lib/people";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
 import { friendIds } from "@/lib/social";
 
-export const metadata = { title: "Ski with me" };
+/** What a friend sees when the link is texted to them. */
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
+  const inviter = await inviterFor((await params).code, await currentUser());
+  return { title: inviter ? `${inviter.displayName} invited you to ski` : "Not found" };
+}
 
 /** Landing page for someone's invite link. Accepting makes you friends (you follow each other). */
 export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {

@@ -26,12 +26,15 @@ struct GaprWatchApp: App {
                     sync.activate()
                     uploader.refreshPendingCount()
                     GaprWatchApp.shared = (workout, sync, uploader)
+                    workout.keepInterruptedDay = { uploader.enqueueAndUpload($0) }
                     if uploader.pendingCount > 0 {
                         Task { await uploader.uploadAllPending() }
                     }
                 }
                 .onOpenURL { url in
                     if url.host == "start", !workout.isRunning {
+                        // a complication can open the app straight into this, before onAppear
+                        workout.keepInterruptedDay = { uploader.enqueueAndUpload($0) }
                         Task { await workout.start() }
                     }
                 }
@@ -128,7 +131,13 @@ struct StartView: View {
                     .tint(.orange)
                     .buttonStyle(.borderedProminent)
                     .disabled(uploader.isUploading)
-                } else if let last = uploader.lastUploadedSummary {
+                } else {
+                    Label("Connected to Gapr", systemImage: "link")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let last = uploader.lastUploadedSummary, uploader.pendingCount == 0 {
                     Label(last, systemImage: "checkmark.circle.fill")
                         .font(.caption2)
                         .foregroundStyle(.green)
