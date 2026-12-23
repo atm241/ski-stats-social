@@ -1,5 +1,6 @@
 import { type Href, router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect } from "react";
+import { Alert } from "react-native";
 import { Loading } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
@@ -13,7 +14,12 @@ export default function AuthCallback() {
   useEffect(() => {
     let live = true;
     void (async () => {
-      if (token?.startsWith("pp_")) await signIn(token).catch(() => {});
+      if (token?.startsWith("pp_")) {
+        await signIn(token).catch((e) => {
+          console.warn("Couldn't save the sign-in", e);
+          Alert.alert("Couldn't sign you in", "This phone couldn't save your sign-in. Update Gapr, then ask for a new link.");
+        });
+      }
       if (!live) return;
       // Back to whatever asked them to sign in; from a cold start there's nothing behind this screen.
       const routes = navigation.getState()?.routes ?? [];

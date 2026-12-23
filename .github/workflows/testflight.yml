@@ -35,6 +35,8 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: scripts/archive-ios.sh "$RUNNER_TEMP/Gapr.xcarchive"
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # The key is only given to this last step, after every build script has run.
       - name: Sign and upload
         env:
@@ -53,10 +55,18 @@ jobs:
           OPTIONS="$RUNNER_TEMP/export.plist"
           plutil -create xml1 "$OPTIONS"
           plutil -insert method -string app-store-connect "$OPTIONS"
-          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert destination -string export "$OPTIONS"
           plutil -insert signingStyle -string automatic "$OPTIONS"
           plutil -insert teamID -string "$APPLE_TEAM_ID" "$OPTIONS"
           plutil -insert manageAppVersionAndBuildNumber -bool false "$OPTIONS"
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Gapr.xcarchive" -exportOptionsPlist "$OPTIONS" \
-            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          export_archive() {
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Gapr.xcarchive" -exportOptionsPlist "$OPTIONS" \
+              -exportPath "$1" -allowProvisioningUpdates \
+              -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          }
+          # Sign a copy first and check what the App Store signature really allows, then upload.
+          export_archive "$RUNNER_TEMP/signed"
+          unzip -q "$RUNNER_TEMP/signed/Gapr.ipa" -d "$RUNNER_TEMP/signed/app"
+          scripts/check-entitlements.sh "$RUNNER_TEMP/signed/app/Payload/Gapr.app"
+          plutil -replace destination -string upload "$OPTIONS"
+          export_archive "$RUNNER_TEMP/export"
