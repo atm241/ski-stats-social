@@ -1,0 +1,62 @@
+# Sends the iPhone app to TestFlight whenever main changes something the app contains.
+# Off until the repository variable TESTFLIGHT is "on". Setup: mobile/TESTFLIGHT.md.
+name: TestFlight
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "!mobile/watchos/**", "src/lib/**", ".github/workflows/testflight.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  upload:
+    if: vars.TESTFLIGHT == 'on' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: testflight # holds the Apple key; only main may use it
+    env:
+      APP_VARIANT: production
+      EXPO_PUBLIC_API_URL: https://gapr.tail365bd6.ts.net
+      IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: scripts/archive-ios.sh "$RUNNER_TEMP/Gapr.xcarchive"
+      # The key is only given to this last step, after every build script has run.
+      - name: Sign and upload
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [[ -n "${!name}" ]] || { echo "::error::The $name secret is missing. See mobile/TESTFLIGHT.md."; exit 1; }
+          done
+          KEY="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY" > "$KEY")
+          OPTIONS="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Gapr.xcarchive" -exportOptionsPlist "$OPTIONS" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"

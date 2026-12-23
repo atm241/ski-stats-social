@@ -42,8 +42,5 @@ jobs:
       - name: iPhone app
         if: ${{ !cancelled() }}
         run: |
-          set -o pipefail
           npm ci
-          npx expo prebuild -p ios
-          xcodebuild build -workspace ios/Gapr.xcworkspace -scheme Gapr -configuration Release \
-            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\* BUILD"
+          scripts/archive-ios.sh "$RUNNER_TEMP/Gapr.xcarchive"

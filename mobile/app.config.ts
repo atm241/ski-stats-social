@@ -12,6 +12,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name ?? "Gapr",
     slug: config.slug ?? "gapr",
+    // TestFlight needs a new number for every upload; CI passes one in
+    ios: { ...config.ios, buildNumber: process.env.IOS_BUILD_NUMBER ?? config.ios?.buildNumber },
     plugins: [
       ...(config.plugins ?? []),
       [
