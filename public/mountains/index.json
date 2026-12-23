@@ -4,35 +4,50 @@
   "name": "Arapahoe Basin",
   "resorts": [
    "Arapahoe Basin"
-  ]
+  ],
+  "lat": 39.62669,
+  "lon": -105.87462,
+  "summitM": 4022
  },
  {
   "slug": "alyeska",
   "name": "Alyeska",
   "resorts": [
    "Alyeska Resort"
-  ]
+  ],
+  "lat": 60.96228,
+  "lon": -149.08615,
+  "summitM": 1205
  },
  {
   "slug": "aspen-highlands",
   "name": "Aspen Highlands",
   "resorts": [
    "Aspen Highlands"
-  ]
+  ],
+  "lat": 39.16633,
+  "lon": -106.86269,
+  "summitM": 3773
  },
  {
   "slug": "aspen-mountain",
   "name": "Aspen Mountain",
   "resorts": [
    "Aspen Mountain"
-  ]
+  ],
+  "lat": 39.16534,
+  "lon": -106.81913,
+  "summitM": 3470
  },
  {
   "slug": "beaver-creek",
   "name": "Beaver Creek",
   "resorts": [
    "Beaver Creek"
-  ]
+  ],
+  "lat": 39.59984,
+  "lon": -106.52881,
+  "summitM": 3553
  },
  {
   "slug": "big-bear",
@@ -40,28 +55,40 @@
   "resorts": [
    "Bear Mountain",
    "Snow Summit"
-  ]
+  ],
+  "lat": 34.22285,
+  "lon": -116.8753,
+  "summitM": 2684
  },
  {
   "slug": "big-sky",
   "name": "Big Sky",
   "resorts": [
    "Big Sky Resort"
-  ]
+  ],
+  "lat": 45.28407,
+  "lon": -111.40883,
+  "summitM": 3401
  },
  {
   "slug": "blue-mountain",
   "name": "Blue Mountain",
   "resorts": [
    "Blue Mountain Ski Resort"
-  ]
+  ],
+  "lat": 44.4996,
+  "lon": -80.31776,
+  "summitM": 506
  },
  {
   "slug": "breckenridge",
   "name": "Breckenridge",
   "resorts": [
    "Breckenridge"
-  ]
+  ],
+  "lat": 39.47538,
+  "lon": -106.08068,
+  "summitM": 4014
  },
  {
   "slug": "brighton-solitude",
@@ -69,133 +96,190 @@
   "resorts": [
    "Brighton Resort",
    "Solitude Mountain Resort"
-  ]
+  ],
+  "lat": 40.60363,
+  "lon": -111.60007,
+  "summitM": 3370
  },
  {
   "slug": "copper",
   "name": "Copper Mountain",
   "resorts": [
    "Copper Mountain"
-  ]
+  ],
+  "lat": 39.47767,
+  "lon": -106.16027,
+  "summitM": 3805
  },
  {
   "slug": "crested-butte",
   "name": "Crested Butte",
   "resorts": [
    "Crested Butte Mountain Resort"
-  ]
+  ],
+  "lat": 38.89696,
+  "lon": -106.94365,
+  "summitM": 3706
  },
  {
   "slug": "crystal-mountain",
   "name": "Crystal Mountain",
   "resorts": [
    "Crystal Mountain"
-  ]
+  ],
+  "lat": 46.93102,
+  "lon": -121.49345,
+  "summitM": 2129
  },
  {
   "slug": "deer-valley",
   "name": "Deer Valley Resort",
   "resorts": [
    "Deer Valley Resort"
-  ]
+  ],
+  "lat": 40.61501,
+  "lon": -111.48317,
+  "summitM": 2967
  },
  {
   "slug": "fernie",
   "name": "Fernie",
   "resorts": [
    "Fernie Alpine Resort"
-  ]
+  ],
+  "lat": 49.45703,
+  "lon": -115.10618,
+  "summitM": 2093
  },
  {
   "slug": "heavenly",
   "name": "Heavenly",
   "resorts": [
    "Heavenly Mountain Resort"
-  ]
+  ],
+  "lat": 38.93972,
+  "lon": -119.91196,
+  "summitM": 3063
  },
  {
   "slug": "jackson-hole",
   "name": "Jackson Hole",
   "resorts": [
    "Jackson Hole Mountain Resort"
-  ]
+  ],
+  "lat": 43.59696,
+  "lon": -110.85417,
+  "summitM": 3267
  },
  {
   "slug": "keystone",
   "name": "Keystone",
   "resorts": [
    "Keystone"
-  ]
+  ],
+  "lat": 39.5718,
+  "lon": -105.93436,
+  "summitM": 3844
  },
  {
   "slug": "kicking-horse",
   "name": "Kicking Horse",
   "resorts": [
    "Kicking Horse Resort"
-  ]
+  ],
+  "lat": 51.28494,
+  "lon": -117.06903,
+  "summitM": 2485
  },
  {
   "slug": "killington",
   "name": "Killington",
   "resorts": [
    "Killington Resort"
-  ]
+  ],
+  "lat": 43.61129,
+  "lon": -72.78734,
+  "summitM": 1289
  },
  {
   "slug": "kirkwood",
   "name": "Kirkwood",
   "resorts": [
    "Kirkwood Mountain Resort"
-  ]
+  ],
+  "lat": 38.67385,
+  "lon": -120.06466,
+  "summitM": 2978
  },
  {
   "slug": "lake-louise",
   "name": "Lake Louise",
   "resorts": [
    "Lake Louise Ski Area"
-  ]
+  ],
+  "lat": 51.45554,
+  "lon": -116.13254,
+  "summitM": 2640
  },
  {
   "slug": "loon",
   "name": "Loon Mountain",
   "resorts": [
    "Loon Mountain Resort"
-  ]
+  ],
+  "lat": 44.04571,
+  "lon": -71.63965,
+  "summitM": 930
  },
  {
   "slug": "mammoth",
   "name": "Mammoth Mountain",
   "resorts": [
    "Mammoth Mountain"
-  ]
+  ],
+  "lat": 37.63912,
+  "lon": -119.02053,
+  "summitM": 3363
  },
  {
   "slug": "mount-snow",
   "name": "Mount Snow",
   "resorts": [
    "Mount Snow"
-  ]
+  ],
+  "lat": 42.95892,
+  "lon": -72.90706,
+  "summitM": 1095
  },
  {
   "slug": "mt-bachelor",
   "name": "Mt. Bachelor",
   "resorts": [
    "Mt. Bachelor"
-  ]
+  ],
+  "lat": 43.98421,
+  "lon": -121.68382,
+  "summitM": 2763
  },
  {
   "slug": "northstar",
   "name": "Northstar",
   "resorts": [
    "Northstar at Tahoe Resort"
-  ]
+  ],
+  "lat": 39.2588,
+  "lon": -120.13714,
+  "summitM": 2625
  },
  {
   "slug": "okemo",
   "name": "Okemo",
   "resorts": [
    "Okemo Mountain"
-  ]
+  ],
+  "lat": 43.40727,
+  "lon": -72.73328,
+  "summitM": 1015
  },
  {
   "slug": "palisades-tahoe",
@@ -203,49 +287,70 @@
   "resorts": [
    "Palisades Tahoe Olympic Valley",
    "Palisades Tahoe Alpine Meadows"
-  ]
+  ],
+  "lat": 39.16997,
+  "lon": -120.25006,
+  "summitM": 2749
  },
  {
   "slug": "panorama",
   "name": "Panorama",
   "resorts": [
    "Panorama Mountain Resort"
-  ]
+  ],
+  "lat": 50.44275,
+  "lon": -116.21322,
+  "summitM": 2551
  },
  {
   "slug": "park-city",
   "name": "Park City Mountain",
   "resorts": [
    "Park City Mountain Resort"
-  ]
+  ],
+  "lat": 40.65434,
+  "lon": -111.56057,
+  "summitM": 3220
  },
  {
   "slug": "red-mountain",
   "name": "RED Mountain",
   "resorts": [
    "Red Mountain Resort"
-  ]
+  ],
+  "lat": 49.10859,
+  "lon": -117.84193,
+  "summitM": 2065
  },
  {
   "slug": "revelstoke",
   "name": "Revelstoke",
   "resorts": [
    "Revelstoke Mountain Resort"
-  ]
+  ],
+  "lat": 50.96595,
+  "lon": -118.11715,
+  "summitM": 2438
  },
  {
   "slug": "schweitzer",
   "name": "Schweitzer",
   "resorts": [
    "Schweitzer Mountain Resort"
-  ]
+  ],
+  "lat": 48.378,
+  "lon": -116.62085,
+  "summitM": 2029
  },
  {
   "slug": "snowbasin",
   "name": "Snowbasin",
   "resorts": [
    "Snowbasin Resort"
-  ]
+  ],
+  "lat": 41.20106,
+  "lon": -111.86283,
+  "summitM": 2912
  },
  {
   "slug": "snowbird-alta",
@@ -253,70 +358,100 @@
   "resorts": [
    "Snowbird",
    "Alta Ski Area"
-  ]
+  ],
+  "lat": 40.57052,
+  "lon": -111.6383,
+  "summitM": 3498
  },
  {
   "slug": "snowmass",
   "name": "Snowmass",
   "resorts": [
    "Aspen Snowmass"
-  ]
+  ],
+  "lat": 39.18644,
+  "lon": -106.95029,
+  "summitM": 3870
  },
  {
   "slug": "snowshoe",
   "name": "Snowshoe",
   "resorts": [
    "Snowshoe Mountain"
-  ]
+  ],
+  "lat": 38.42447,
+  "lon": -80.00009,
+  "summitM": 1477
  },
  {
   "slug": "steamboat",
   "name": "Steamboat",
   "resorts": [
    "Steamboat Ski Resort"
-  ]
+  ],
+  "lat": 40.45544,
+  "lon": -106.77518,
+  "summitM": 3218
  },
  {
   "slug": "stevens-pass",
   "name": "Stevens Pass",
   "resorts": [
    "Stevens Pass"
-  ]
+  ],
+  "lat": 47.73535,
+  "lon": -121.0886,
+  "summitM": 1783
  },
  {
   "slug": "stowe",
   "name": "Stowe",
   "resorts": [
    "Stowe Mountain Resort"
-  ]
+  ],
+  "lat": 44.52965,
+  "lon": -72.79023,
+  "summitM": 1338
  },
  {
   "slug": "stratton",
   "name": "Stratton",
   "resorts": [
    "Stratton Mountain Resort"
-  ]
+  ],
+  "lat": 43.10125,
+  "lon": -72.90763,
+  "summitM": 1199
  },
  {
   "slug": "sugarbush",
   "name": "Sugarbush",
   "resorts": [
    "Sugarbush Resort"
-  ]
+  ],
+  "lat": 44.16136,
+  "lon": -72.91127,
+  "summitM": 1241
  },
  {
   "slug": "sugarloaf",
   "name": "Sugarloaf",
   "resorts": [
    "Sugarloaf"
-  ]
+  ],
+  "lat": 45.04664,
+  "lon": -70.30884,
+  "summitM": 1291
  },
  {
   "slug": "sun-peaks",
   "name": "Sun Peaks",
   "resorts": [
    "Sun Peaks Resort"
-  ]
+  ],
+  "lat": 50.89107,
+  "lon": -119.89394,
+  "summitM": 2148
  },
  {
   "slug": "sun-valley",
@@ -324,62 +459,89 @@
   "resorts": [
    "Sun Valley - Bald Mountain",
    "Sun Valley - Dollar Mountain"
-  ]
+  ],
+  "lat": 43.67442,
+  "lon": -114.37304,
+  "summitM": 2780
  },
  {
   "slug": "sunday-river",
   "name": "Sunday River",
   "resorts": [
    "Sunday River"
-  ]
+  ],
+  "lat": 44.47479,
+  "lon": -70.87787,
+  "summitM": 963
  },
  {
   "slug": "sunshine-village",
   "name": "Banff Sunshine",
   "resorts": [
    "Banff Sunshine Village"
-  ]
+  ],
+  "lat": 51.09199,
+  "lon": -115.76911,
+  "summitM": 2789
  },
  {
   "slug": "taos",
   "name": "Taos Ski Valley",
   "resorts": [
    "Taos Ski Valley"
-  ]
+  ],
+  "lat": 36.5789,
+  "lon": -105.45095,
+  "summitM": 3805
  },
  {
   "slug": "telluride",
   "name": "Telluride",
   "resorts": [
    "Telluride Ski Area"
-  ]
+  ],
+  "lat": 37.91175,
+  "lon": -107.83918,
+  "summitM": 4068
  },
  {
   "slug": "tremblant",
   "name": "Tremblant",
   "resorts": [
    "Mont Tremblant Resort"
-  ]
+  ],
+  "lat": 46.21647,
+  "lon": -74.55611,
+  "summitM": 874
  },
  {
   "slug": "vail",
   "name": "Vail",
   "resorts": [
    "Vail"
-  ]
+  ],
+  "lat": 39.60297,
+  "lon": -106.35074,
+  "summitM": 3603
  },
  {
   "slug": "whistler-blackcomb",
   "name": "Whistler Blackcomb",
   "resorts": [
    "Whistler Blackcomb"
-  ]
+  ],
+  "lat": 50.08953,
+  "lon": -122.94519,
+  "summitM": 2456
  },
  {
   "slug": "winter-park",
   "name": "Winter Park",
   "resorts": [
    "Winter Park Resort"
-  ]
+  ],
+  "lat": 39.88772,
+  "lon": -105.78599,
+  "summitM": 3674
  }
 ]

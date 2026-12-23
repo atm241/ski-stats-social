@@ -34,7 +34,7 @@ const OM_VARS = ["snowfall", "precipitation", "rain", "temperature_2m", "relativ
 // Regional members only cover their domain: NBM is CONUS-only, ICON's high-res core is Europe.
 const CONUS = (lat: number, lon: number) => lat >= 24.5 && lat <= 49.5 && lon >= -125 && lon <= -66.9;
 const EUROPE = (lat: number, lon: number) => lat >= 35 && lat <= 71 && lon >= -12 && lon <= 32;
-const SNOTEL_API = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data";
+export const SNOTEL_API = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data";
 
 export interface AlpineWeatherOpts {
   slug?: string;
@@ -122,12 +122,17 @@ interface OpenMeteoResult {
   base: ParsedLocation;
 }
 
-async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?: number): Promise<OpenMeteoResult | null> {
-  const models = POW_MODELS.filter((m) => {
+/** The forecast models that cover a place. */
+export function modelsFor(lat: number, lon: number) {
+  return POW_MODELS.filter((m) => {
     if (m.id === "ncep_nbm_conus") return CONUS(lat, lon);
     if (m.id === "icon_seamless") return EUROPE(lat, lon);
     return true;
   }).map((m) => m.id);
+}
+
+async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?: number): Promise<OpenMeteoResult | null> {
+  const models = modelsFor(lat, lon);
   const q = new URLSearchParams({
     latitude: `${lat},${lat}`,
     longitude: `${lon},${lon}`,
@@ -152,7 +157,7 @@ async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?
   return { utcOffsetSec: locs[0]?.utcOffsetSec ?? 0, summit: locs[0].parsed, base: (locs[1] ?? locs[0]).parsed };
 }
 
-function parseLocation(loc: Record<string, unknown>, elevM?: number): { parsed: ParsedLocation; utcOffsetSec: number } {
+export function parseLocation(loc: Record<string, unknown>, elevM?: number): { parsed: ParsedLocation; utcOffsetSec: number } {
   const h = (loc.hourly ?? {}) as Record<string, (number | null)[] | string[]>;
   const units = (loc.hourly_units ?? {}) as Record<string, string>;
   const cur = (loc.current ?? {}) as Record<string, number>;
