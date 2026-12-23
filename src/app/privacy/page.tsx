@@ -84,7 +84,7 @@ export default function PrivacyPage() {
       <Part title="Other companies involved">
         <ul>
           <li>
-            <strong>Email:</strong> an email provider (Google or Resend) sends sign-in links and receipts. If you email in a ski day, Postmark receives it for us.
+            <strong>Email:</strong> Google (Gmail) delivers sign-in links and other email from Gapr. If you email in a ski day, Postmark receives it for us.
           </li>
           <li>
             <strong>Payments:</strong> Stripe.
