@@ -92,7 +92,7 @@ GPS tracks are the big columns, and the Prisma client never loads them unless a 
 ## Before deploying
 
 - A hosted Postgres; set `DATABASE_URL` and run `npm run db:deploy` on each release.
-- Set `APP_URL`, `RESEND_API_KEY` + `EMAIL_FROM` (verified sending domain), and `INBOUND_WEBHOOK_SECRET`.
+- Set `APP_URL`, `INBOUND_WEBHOOK_SECRET`, and email: the `SMTP_*` settings with a Gmail app password (free, no domain). The privacy policy names Google as the sender, so update it if you switch to `RESEND_API_KEY`.
 - Upload `public/mountains` to a CDN or bucket and set `NEXT_PUBLIC_MOUNTAINS_URL`.
-- Set `ADMIN_EMAILS` so somebody sees reports, and fill in `src/lib/legal.ts`.
+- Set `ADMIN_EMAILS` so somebody sees reports, and keep `src/lib/legal.ts` current.
 - Inbound email: an MX record for `INBOUND_DOMAIN` pointing at Postmark inbound, and the Postmark webhook at `https://inbound:<secret>@yourdomain.com/api/inbound/postmark`.
