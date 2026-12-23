@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { apiDay, apiUser, caller, notFound } from "@/lib/api";
+import { apiDay, apiPhoto, apiUser, caller, notFound } from "@/lib/api";
 import type { ApiDayDetail } from "@/lib/apiTypes";
 import { languageError } from "@/lib/contentFilter";
 import { prisma } from "@/lib/db";
@@ -20,6 +20,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     ...(await apiDay(day)),
     visibility: day.visibility,
     isMine: view.isMine,
+    photos: view.photos.map(apiPhoto),
+    maxPhotos: view.maxPhotos,
+    kudos: view.kudos,
     shareCode: view.shareCode,
     gear: day.gear ? { id: day.gear.id, name: day.gear.name, kind: day.gear.kind } : null,
     timezone: day.timezone,

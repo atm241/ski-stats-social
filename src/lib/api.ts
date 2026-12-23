@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
-import type { ApiDaySummary, ApiUser } from "./apiTypes";
+import type { ApiDaySummary, ApiPhoto, ApiUser } from "./apiTypes";
 import { avatarUrlFor } from "./avatarUrl";
 import { userFromRequest } from "./auth";
 import type { Day } from "./dayRecord";
@@ -14,6 +14,13 @@ export const apiUser = (u: Pick<User, "username" | "displayName" | "color"> & { 
   displayName: u.displayName,
   color: u.color,
   avatarUrl: avatarUrlFor(u),
+});
+
+export const apiPhoto = (p: { id: string; width: number | null; height: number | null }): ApiPhoto => ({
+  id: p.id,
+  url: `/api/photos/${p.id}`,
+  width: p.width,
+  height: p.height,
 });
 
 export async function apiDay(d: Day & { user: User }): Promise<ApiDaySummary> {

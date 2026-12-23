@@ -4,11 +4,8 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "rea
 import type { ApiDaySummary, ApiUser } from "@shared/apiTypes";
 import { AVATAR_COLORS, initials } from "@shared/avatars";
 import { feet, mph } from "@shared/format";
-import { API_URL } from "@/lib/api";
+import { absUrl } from "@/lib/api";
 import { useTheme, type ThemeColors } from "@/lib/theme";
-
-/** Site-relative API paths (e.g. /api/avatars/…) → absolute URLs on the Gapr server. */
-const absUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`);
 
 /** Profile photo inside the circular frame when the user has one, otherwise the initials monogram. */
 export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" | "color" | "avatarUrl">; size?: number }) {

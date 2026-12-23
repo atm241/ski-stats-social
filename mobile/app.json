@@ -75,8 +75,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Gapr accesses your photo library so you can set a profile picture.",
-          "cameraPermission": "Gapr uses the camera so you can take a profile picture."
+          "photosPermission": "Gapr accesses your photo library so you can add photos to your ski days and set a profile picture.",
+          "cameraPermission": "Gapr uses the camera so you can take photos for your ski days and profile picture."
         }
       ],
       [

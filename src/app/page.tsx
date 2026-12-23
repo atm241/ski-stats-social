@@ -17,7 +17,7 @@ import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { trackFor } from "@/lib/privacy";
 import { buildRoutePreview } from "@/lib/routePreview";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
-import { feedDays } from "@/lib/views";
+import { daySocial, feedDays } from "@/lib/views";
 import { fetchAlpineWeather, type AlpineWeather } from "@/lib/weather";
 
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -85,14 +85,12 @@ export default async function Home() {
           id: true,
           track: true,
           segments: true,
-          photos: { take: 1, orderBy: { createdAt: "asc" }, select: { id: true } },
-          _count: { select: { comments: true, dayLikes: true } },
-          dayLikes: me ? { where: { userId: me.id }, select: { userId: true } } : false,
           runs: { select: { difficulty: true } },
         },
       })
     : [];
 
+  const socialByDay = await daySocial(feed, me);
   const metaByDay = new Map(feedMetaRows.map((r) => [r.id, r]));
 
   const resortToSlug = new Map<string, string>();
@@ -103,6 +101,7 @@ export default async function Home() {
 
   const feedItems: FeedDayItem[] = feed.map((d) => {
     const meta = metaByDay.get(d.id);
+    const social = socialByDay.get(d.id);
     const difficulties: Partial<Record<DifficultyKey, number>> = {};
     if (meta?.runs) {
       for (const r of meta.runs) {
@@ -131,10 +130,10 @@ export default async function Home() {
       peakEleM: d.peakEleM,
       flagged: d.flagged,
       caption: d.caption,
-      firstPhotoId: meta?.photos[0]?.id ?? null,
-      commentCount: meta?._count.comments ?? 0,
-      kudosCount: meta?._count.dayLikes ?? 0,
-      likedByMe: (meta?.dayLikes?.length ?? 0) > 0,
+      firstPhotoId: social?.photos[0]?.id ?? null,
+      commentCount: social?.commentCount ?? 0,
+      kudosCount: social?.kudos.count ?? 0,
+      likedByMe: social?.kudos.liked ?? false,
       mountainSlug: slug,
       profile: meta?.segments ? parseProfile(meta.segments) : [],
       map,

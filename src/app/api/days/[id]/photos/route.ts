@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { caller, notFound } from "@/lib/api";
+import { apiPhoto, caller, notFound } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { cleanPhoto } from "@/lib/photoClean";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
@@ -37,26 +38,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Image must be under 2.5 MB." }, { status: 413 });
   }
 
-  const widthRaw = Number(form?.get("width") ?? 0);
-  const heightRaw = Number(form?.get("height") ?? 0);
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const clean = await cleanPhoto(new Uint8Array(await file.arrayBuffer()));
+  if (!clean) return NextResponse.json({ error: "That file isn't a valid JPEG, PNG, or WebP image." }, { status: 400 });
 
   const photo = await prisma.dayPhoto.create({
-    data: {
-      dayId: day.id,
-      userId: me.id,
-      mimeType: file.type,
-      bytes,
-      width: Number.isFinite(widthRaw) && widthRaw > 0 && widthRaw <= 6000 ? Math.round(widthRaw) : null,
-      height: Number.isFinite(heightRaw) && heightRaw > 0 && heightRaw <= 6000 ? Math.round(heightRaw) : null,
-    },
-    select: { id: true, width: true, height: true, createdAt: true },
+    data: { dayId: day.id, userId: me.id, ...clean },
+    select: { id: true, width: true, height: true },
   });
 
-  return NextResponse.json({
-    id: photo.id,
-    url: `/api/photos/${photo.id}`,
-    width: photo.width,
-    height: photo.height,
-  });
+  return NextResponse.json(apiPhoto(photo));
 }
