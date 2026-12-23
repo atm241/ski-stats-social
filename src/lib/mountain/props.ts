@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { cliffIndex } from "./cliffs";
 import type { Terrain } from "./terrain";
 
 /**
- * Low-poly prop geometry for the mountain diorama (trees, cliff outcrops, park features, halfpipes)
+ * Prop geometry for the 3D mountain (trees, park features, halfpipes)
  * and the palette they share with the scene. Geometry only: buildScene.ts places and instances them.
  */
 
@@ -19,31 +18,18 @@ export function rng(seed: number) {
   };
 }
 
-export const SNOW = new THREE.Color("#fbfcfa");
-/** exposed cliff rock (lidar-detected), darker granitic slate contrasting against snow */
-export const CLIFF_ROCK = new THREE.Color("#5e6c80");
-export const CLIFF_ROCK_DARK = new THREE.Color("#3f4b5e");
-export const SNOW_SHADE = new THREE.Color("#c7dcf2");
-/** alpine periwinkle shadow pooled in concave gullies, chutes and bowls (curvature AO) */
-export const SNOW_AO = new THREE.Color("#9ab8de");
-/** warm sunlit snow on convex crests and ridgelines */
-export const SNOW_CREST = new THREE.Color("#fffcf7");
-export const ROCK = new THREE.Color("#8d9fb5");
-export const EARTH_TOP = new THREE.Color("#c9b094");
-export const EARTH_BOTTOM = new THREE.Color("#7f6a58");
-export const PINE_GREEN = new THREE.Color("#1d4f3b");
-export const PINE_SNOW = new THREE.Color("#f8fafc");
-export const TRUNK = new THREE.Color("#5e3f2d");
-export const ASPEN_BARK = new THREE.Color("#eeeae2");
-export const ASPEN_SCAR = new THREE.Color("#48423e");
-export const ASPEN_TWIGS = new THREE.Color("#cfc0ba");
-export const SCRUB = new THREE.Color("#9c6952");
-export const TREE_SNOW = new THREE.Color("#f8fafc");
-export const STATION_RED = new THREE.Color("#d8433b");
-export const STATION_ROOF = new THREE.Color("#273043");
+export const PINE_GREEN = new THREE.Color("#37452f");
+export const PINE_DEEP = new THREE.Color("#1b2419");
+export const PINE_FROST = new THREE.Color("#dde4e8");
+export const TRUNK = new THREE.Color("#4a3d33");
+export const ASPEN_BARK = new THREE.Color("#cfcabf");
+export const ASPEN_SCAR = new THREE.Color("#5a534c");
+export const ASPEN_TWIGS = new THREE.Color("#8b8078");
+export const SCRUB = new THREE.Color("#7b6a5c");
+export const STATION_WALL = new THREE.Color("#6d5f53");
+export const STATION_ROOF = new THREE.Color("#f3f6fa");
 
 export type TreeKind = "pine" | "aspen" | "scrub";
-export type RockCellPlacement = { cell: ReturnType<typeof cliffIndex>["cells"][number]; jitter: number };
 /** Park features and pipes are drawn larger than life so they read next to the oversized trees. */
 export const PARK_SCALE = 2.4;
 export const PARK_SNOW = new THREE.Color("#fbfcfd");
@@ -52,31 +38,66 @@ export const PARK_BLUE = new THREE.Color("#3d8bfd");
 export const PARK_ORANGE = new THREE.Color("#ff8a3d");
 export const PARK_STEEL = new THREE.Color("#aab2bd");
 export const PARK_DARK = new THREE.Color("#2b3445");
-/** Cliff outcrops are drawn a bit larger than life, like the trees, so bands read from across the resort. */
-export const CLIFF_SCALE = 1.5;
 
-/** Snow-laden low-poly pine: three tiers, each a white cone over a slightly wider green one so a green rim shows. */
-export function snowyPine(): THREE.BufferGeometry {
-  const tint = (g: THREE.BufferGeometry, color: THREE.Color) => {
-    g.deleteAttribute("uv");
-    const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) color.toArray(col, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    return g;
-  };
-  const parts = [tint(new THREE.CylinderGeometry(1.4, 1.8, 6, 5).translate(0, 3, 0), TRUNK)];
-  const tiers = [
-    { base: 4, r: 10, h: 13 },
-    { base: 11, r: 7.6, h: 11 },
-    { base: 17.5, r: 5.2, h: 9.5 },
+/** Height of the tree models, in units: scale by (real height / TREE_H) for a life-size tree. */
+export const TREE_H = 24;
+
+/** Three trees of different sizes standing together, so each one placed plants a small group. */
+export function clump(tree: (k: number) => THREE.BufferGeometry): THREE.BufferGeometry {
+  const spots = [
+    { x: 0, z: 0, s: 1.06 },
+    { x: 7.5, z: 3.5, s: 0.8 },
+    { x: -4.5, z: 7, s: 0.64 },
   ];
-  for (const t of tiers) {
-    parts.push(tint(new THREE.ConeGeometry(t.r, t.h, 7, 1, true).translate(0, t.base + t.h / 2, 0), PINE_GREEN));
-    parts.push(tint(new THREE.ConeGeometry(t.r * 0.94, t.h * 0.9, 7, 1, true).translate(0, t.base + t.h * 0.1 + (t.h * 0.9) / 2 + 0.15, 0), PINE_SNOW));
-  }
+  const parts = spots.map(({ x, z, s }, k) => tree(k).rotateY(k * 2.1).scale(s, s, s).translate(x, 0, z));
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
+  return merged;
+}
+
+/**
+ * Subalpine conifer: narrow, ragged tiers that go dark toward the trunk with frost on the branch tips.
+ * `far` is the few-triangle version for trees that are only a handful of pixels tall.
+ */
+export function conifer(far = false, seed = 0): THREE.BufferGeometry {
+  const rand = rng(4 + seed);
+  const tiers = far
+    ? [{ y: 2, r: 4, h: 15, n: 4 }, { y: 11, r: 2.7, h: 13, n: 3 }]
+    : [{ y: 1.8, r: 4.1, h: 8, n: 8 }, { y: 5.8, r: 3.5, h: 7.6, n: 8 }, { y: 10, r: 2.8, h: 7, n: 7 }, { y: 14, r: 2, h: 6, n: 6 }, { y: 17.8, r: 1.25, h: 6.2, n: 5 }];
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, color: THREE.Color) => {
+    pos.push(x, y, z);
+    nrm.push(nx, ny, nz);
+    col.push(color.r, color.g, color.b);
+  };
+  for (const t of tiers) {
+    const turn = rand() * Math.PI * 2;
+    const rim = Array.from({ length: t.n }, (_, i) => {
+      const a = turn + ((i + (rand() - 0.5) * 0.5) / t.n) * Math.PI * 2;
+      const r = t.r * (0.78 + rand() * 0.44);
+      return { x: Math.cos(a) * r, y: t.y - rand() * t.h * 0.14, z: Math.sin(a) * r, a, frost: 0.12 + rand() * 0.6 };
+    });
+    const light = 0.35 + (t.y / TREE_H) * 0.65; // lower branches sit in the shade of the ones above
+    for (let i = 0; i < t.n; i++) {
+      const p = rim[i];
+      const q = rim[(i + 1) % t.n];
+      const mid = p.a + ((q.a - p.a + Math.PI * 4) % (Math.PI * 2)) / 2;
+      for (const v of [q, p]) put(v.x, v.y, v.z, Math.cos(v.a) * 0.75, 0.66, Math.sin(v.a) * 0.75, c.copy(PINE_DEEP).lerp(PINE_GREEN, light).lerp(PINE_FROST, v.frost * light * (far ? 0.6 : 0.8)));
+      put(0, t.y + t.h, 0, Math.cos(mid) * 0.75, 0.66, Math.sin(mid) * 0.75, c.copy(PINE_DEEP).lerp(PINE_GREEN, light * 0.8));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  if (far) return g;
+  const trunk = paint(new THREE.CylinderGeometry(0.4, 0.6, 4, 4, 1, true), TRUNK).translate(0, 1, 0);
+  const merged = mergeGeometries([g, trunk]);
+  g.dispose();
+  trunk.dispose();
   return merged;
 }
 
@@ -103,60 +124,32 @@ export function capColors(g: THREE.BufferGeometry, base: THREE.Color, cap: THREE
   return g;
 }
 
-/** Winter aspen: slender white trunk with dark knots, a bare twiggy crown dusted with snow (mobile-trimmed tris). */
-export function winterAspen(): THREE.BufferGeometry {
+/** Winter aspen: slender pale trunk with dark scars and a bare, twiggy crown. */
+export function winterAspen(far = false): THREE.BufferGeometry {
+  const crown = (r: number, x: number, y: number, z: number) => capColors(new THREE.OctahedronGeometry(r, far ? 0 : 1).scale(1, 1.9, 1).translate(x, y, z), ASPEN_TWIGS, null);
+  if (far) return crown(2.6, 0, 14, 0);
   const parts = [
-    capColors(new THREE.CylinderGeometry(0.9, 1.3, 18, 5, 4).translate(0, 9, 0), ASPEN_BARK, null, (y) =>
-      Math.floor(y / 4.5) % 2 === 1 && y > 3 ? ASPEN_SCAR : ASPEN_BARK,
-    ),
+    capColors(new THREE.CylinderGeometry(0.22, 0.42, 17, 4, 4, true).translate(0, 8, 0), ASPEN_BARK, null, (y) => (Math.floor(y / 4.25) % 2 === 1 ? ASPEN_SCAR : ASPEN_BARK)),
+    crown(2.2, 0, 17.5, 0),
+    crown(1.5, 1.3, 13.6, 0.6),
+    crown(1.4, -1.2, 12.4, -0.7),
   ];
-  const blobs = [
-    { r: 3.7, at: [0, 18.2, 0] },
-    { r: 2.9, at: [1.8, 21.8, 0.7] },
-    { r: 2.6, at: [-1.7, 16, -0.9] },
-  ] as const;
-  for (const { r, at } of blobs) parts.push(capColors(new THREE.IcosahedronGeometry(r, 0).scale(1, 1.35, 1).translate(at[0], at[1], at[2]), ASPEN_TWIGS, TREE_SNOW));
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   return merged;
 }
 
-/** Scrub oak / maple thicket: compact clump of bare brush, snow on top (~70% fewer tris for mobile). */
-export function scrubThicket(): THREE.BufferGeometry {
+/** Scrub oak / maple thicket: compact clump of bare brush, dusted with snow. */
+export function scrubThicket(far = false): THREE.BufferGeometry {
   const blobs = [
-    { r: 3.1, at: [0, 2.2, 0] },
-    { r: 2.5, at: [2.4, 1.6, 0.9] },
-    { r: 2.3, at: [-2.1, 1.5, -1.1] },
-  ] as const;
-  const parts = blobs.map(({ r, at }) => capColors(new THREE.IcosahedronGeometry(r, 0).scale(1.05, 0.78, 1.05).translate(at[0], at[1], at[2]), SCRUB, TREE_SNOW));
+    { r: 2.6, at: [0, 1.6, 0] },
+    { r: 2, at: [2.2, 1.2, 0.9] },
+    { r: 1.8, at: [-1.9, 1.1, -1.1] },
+  ].slice(0, far ? 1 : 3);
+  const parts = blobs.map(({ r, at }) => capColors((far ? new THREE.OctahedronGeometry(r * 1.3, 0) : new THREE.IcosahedronGeometry(r, 0)).scale(1.1, 0.75, 1.1).translate(at[0], at[1], at[2]), SCRUB, null));
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   return merged;
-}
-
-/**
- * Blocky low-poly crag, unit size centred on the origin: a six-sided block, slightly tapered, with a
- * mostly flat top so snow sits on it like a ledge, and a flatter, steeper front (+z, downhill when
- * placed). Neighbouring crags overlap into a stepped cliff band. `seed` gives a few distinct shapes.
- */
-export function outcrop(seed: number): THREE.BufferGeometry {
-  const rand = rng(1000 + seed);
-  const g = new THREE.CylinderGeometry(0.48, 0.6, 1, 6, 2).toNonIndexed();
-  const p = g.attributes.position as THREE.BufferAttribute;
-  // Non-indexed: the same corner appears in several faces, so jitter by position to keep it watertight.
-  const moved = new Map<string, [number, number, number]>();
-  for (let i = 0; i < p.count; i++) {
-    const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
-    if (!moved.has(key)) {
-      const y = p.getY(i);
-      const k = 0.8 + rand() * 0.4;
-      const z = p.getZ(i) * k;
-      const dy = y > 0.45 ? (rand() - 0.5) * 0.12 : y > -0.45 ? (rand() - 0.5) * 0.25 : 0;
-      moved.set(key, [p.getX(i) * k, y + dy, z > 0 ? z * 0.6 : z]);
-    }
-    p.setXYZ(i, ...moved.get(key)!);
-  }
-  return capColors(g, CLIFF_ROCK, TREE_SNOW, () => (rand() < 0.45 ? CLIFF_ROCK_DARK : CLIFF_ROCK));
 }
 
 /** Paints every face one colour (non-indexed, uv-free) so pieces can be merged. */

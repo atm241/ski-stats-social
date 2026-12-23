@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { caller } from "@/lib/api";
+import { languageError } from "@/lib/contentFilter";
 import { listMountains } from "@/lib/mountain/registry";
 import { activeMountainSessions, createCrewSession } from "@/lib/radar";
 import { rateLimit } from "@/lib/rateLimit";
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   if (!mountain || !(await listMountains()).some((m) => m.slug === mountain)) {
     return NextResponse.json({ error: "Unknown 3D mountain." }, { status: 400 });
   }
+  const rude = languageError(body.title);
+  if (rude) return NextResponse.json({ error: rude }, { status: 400 });
   const session = await createCrewSession(me.id, mountain, typeof body.title === "string" ? body.title : undefined);
   return NextResponse.json({ session }, { status: 201 });
 }

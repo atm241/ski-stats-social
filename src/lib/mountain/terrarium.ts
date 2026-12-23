@@ -9,7 +9,7 @@ import type { MountainData } from "./types";
  */
 
 const TILE_SIZE = 256;
-const GRID_N = 56; // 56x56 (~6,000 tris) -> fast fetch, crisp low-poly Niehues look on mobile & desktop
+const GRID_N = 112; // ~57 m cells over the usual 6.4 km: still one small, fast fetch
 const CACHE = new Map<string, { data: MountainData; at: number }>();
 const CACHE_TTL_MS = 6 * 3600_000;
 

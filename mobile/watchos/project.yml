@@ -20,7 +20,7 @@ targets:
       - path: GaprWatch
         excludes:
           - "Complications/**"
-          - "WatchSecrets.example.swift"
+          - "WatchSecrets*.swift" # old builds kept a personal token here; never compile one in
           - "Info.plist"
           - "GaprWatch.entitlements"
     info:

@@ -15,6 +15,7 @@ import { mountainUrl } from "@/lib/mountain/source";
 import { buildMountainScene, DIFFICULTY, type TerrainLayer } from "@/lib/mountain/buildScene";
 import { formatSolarHour } from "@/lib/mountain/solar";
 import { createStage, isMobileGpu, MOOD_LIST, MOODS, type MountainMood } from "@/lib/mountain/stage";
+import { loadRelief } from "@/lib/mountain/surface";
 import type { MountainData } from "@/lib/mountain/types";
 import { STORY_PIN_META, type StoryPinCategory } from "@/lib/storyPinsShared";
 
@@ -316,27 +317,28 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
     let disposed = false;
     let cleanup = () => {};
 
-    fetch(mountainUrl(slug))
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        return r.json() as Promise<MountainData>;
-      })
-      .then((data) => {
-        if (disposed) return;
-        cleanup = mount(el, data);
+    const loaded = fetch(mountainUrl(slug)).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json() as Promise<MountainData>;
+    });
+    Promise.all([loaded, loadRelief(slug)])
+      .then(([data, relief]) => {
+        if (disposed) return relief?.dispose();
+        cleanup = mount(el, data, relief);
         setStatus("ready");
       })
       .catch(() => !disposed && setStatus("error"));
 
-    function mount(el: HTMLDivElement, data: MountainData) {
+    function mount(el: HTMLDivElement, data: MountainData, relief: THREE.Texture | null) {
       const mobile = isMobileGpu();
-      const built = buildMountainScene(data, { mobile, contours: true });
+      const built = buildMountainScene(data, { mobile, relief });
       const stage = createStage(el, built, {
         mobile,
         mood: initialMoodRef.current,
         continuous: false,
         onContextLost: () => setContextLost(true),
         onContextRestored: () => setContextLost(false),
+        onSpinEnd: () => setSpin(false),
       });
       const { renderer, camera, controls, peakLabels: labelGroup } = stage;
       // On mobile, render the hero frame and immediately settle to 0% idle GPU until the user orbits.
@@ -418,7 +420,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       };
       let pending: PointerEvent | null = null;
       const onPointerMove = (e: PointerEvent) => {
-        if (e.pointerType === "touch") return;
+        if (e.pointerType === "touch" || e.buttons) return; // dragging moves the map, it isn't pointing at a run
         pending = e;
         stage.requestRender();
       };

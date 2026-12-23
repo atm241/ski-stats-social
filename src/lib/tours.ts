@@ -1,24 +1,14 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
-import { friendIds } from "./social";
+import { visibleTo } from "./privacy";
 import type { TourPlanView, TourWaypoint } from "./tourPlanner";
 import { isVisibility } from "./visibility";
 
 export async function mountainTours(mountain: string, me: User | null): Promise<TourPlanView[]> {
-  const friends = me ? [...(await friendIds(me.id))] : [];
-  const vis = me
-    ? {
-        OR: [
-          { visibility: "public" },
-          { userId: me.id },
-          ...(friends.length ? [{ visibility: "friends", userId: { in: friends } }] : []),
-        ],
-      }
-    : { visibility: "public" };
-
   const rows = await prisma.tourPlan.findMany({
-    where: { mountain, ...vis },
+    where: { mountain, ...(await visibleTo(me)) },
     orderBy: { updatedAt: "desc" },
     take: 40,
     include: { user: { select: { username: true, displayName: true, color: true, avatarUpdatedAt: true } } },
@@ -67,6 +57,8 @@ export async function createTourPlan(userId: string, body: Record<string, unknow
   };
   const visibility = isVisibility(body.visibility) ? body.visibility : "private";
   const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 400) : null;
+  const rude = languageError(name, notes);
+  if (rude) return { error: rude };
   const aspect = typeof body.aspect === "string" && /^(N|NE|E|SE|S|SW|W|NW)$/.test(body.aspect) ? body.aspect : "N";
 
   const tour = await prisma.tourPlan.create({

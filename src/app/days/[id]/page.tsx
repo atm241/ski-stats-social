@@ -388,11 +388,14 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                       {c.user.displayName}
                     </Link>
                     <span className="text-xs text-ink-faint">{c.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-                    {c.canDelete && (
-                      <form action={deleteCommentAction.bind(null, c.id, day.id)} className="ml-auto">
-                        <button className="text-xs text-ink-faint hover:text-bad">Delete</button>
-                      </form>
-                    )}
+                    <span className="ml-auto flex items-baseline gap-3">
+                      {me && me.id !== c.userId && <SafetyActions username={c.user.username} targetType="comment" targetId={c.id} />}
+                      {c.canDelete && (
+                        <form action={deleteCommentAction.bind(null, c.id, day.id)}>
+                          <button className="text-xs text-ink-faint hover:text-bad">Delete</button>
+                        </form>
+                      )}
+                    </span>
                   </div>
                   <p className="mt-0.5 text-sm whitespace-pre-wrap text-ink-soft">{c.body}</p>
                 </div>
@@ -418,7 +421,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         </form>
       ) : me ? (
         <div className="flex justify-end">
-          <SafetyActions username={day.user.username} targetType="day" targetId={day.id} />
+          <SafetyActions username={day.user.username} targetType="day" targetId={day.id} block />
         </div>
       ) : null}
     </div>

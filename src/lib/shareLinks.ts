@@ -73,9 +73,9 @@ export async function resolveShareLink(code: string) {
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(code)) return null;
   const link = await prisma.shareLink.findUnique({
     where: { code },
-    include: { day: { include: { user: true }, omit: WITH_TRACK } },
+    include: { owner: { select: { suspendedAt: true } }, day: { include: { user: true }, omit: WITH_TRACK } },
   });
-  if (!link || link.revokedAt) return null;
+  if (!link || link.revokedAt || link.owner.suspendedAt) return null;
 
   if (link.day) {
     const day = link.day;

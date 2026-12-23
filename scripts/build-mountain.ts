@@ -1,5 +1,5 @@
 /**
- * Builds a low-poly 3D mountain dataset for one resort: a terrain height grid plus its runs,
+ * Builds a 3D mountain dataset for one resort: a terrain height grid plus its runs,
  * lifts and named peaks, written to public/mountains/<slug>.json for the three.js viewer.
  *
  *   npx tsx scripts/build-mountain.ts deer-valley          (resorts + landmarks from scripts/mountains.config.ts)

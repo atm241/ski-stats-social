@@ -1,30 +1,19 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
+import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { loadMountain } from "./mountain/registry";
 import { analyzePolylineTerrain } from "./mountain/solar";
 import { createTerrain, densify } from "./mountain/terrain";
-import { friendIds } from "./social";
+import { visibleTo } from "./privacy";
 import { isPulseTag, type LineCardView, type PulseTag, type PulseView } from "./pulsesShared";
 import { isVisibility } from "./visibility";
 
 const PULSE_TTL_MS = 48 * 3600_000;
 
-async function visibilityWhere(me: User | null) {
-  if (!me) return { visibility: "public" };
-  const friends = [...(await friendIds(me.id))];
-  return {
-    OR: [
-      { visibility: "public" },
-      { userId: me.id },
-      ...(friends.length ? [{ visibility: "friends", userId: { in: friends } }] : []),
-    ],
-  };
-}
-
 /** Active (non-expired 48h) snow condition pulses visible to `me` on a 3D mountain. */
 export async function mountainPulses(slug: string, me: User | null): Promise<PulseView[]> {
-  const vis = await visibilityWhere(me);
+  const vis = await visibleTo(me);
   const rows = await prisma.conditionPulse.findMany({
     where: { mountain: slug, expiresAt: { gt: new Date() }, ...vis },
     orderBy: [{ verifiedOnSnow: "desc" }, { createdAt: "desc" }],
@@ -87,6 +76,9 @@ export async function createConditionPulse(
   const snowDepthCm = depthRaw !== null && Number.isFinite(depthRaw) && depthRaw >= 0 && depthRaw <= 400 ? Math.round(depthRaw) : null;
   const notes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim().slice(0, 220) : null;
 
+  const rude = languageError(zone, notes);
+  if (rude) return { error: rude };
+
   const loc = await resolveZoneOnMountain(slug, zone);
   const lat = typeof input.lat === "number" && Number.isFinite(input.lat) ? input.lat : loc.lat;
   const lon = typeof input.lon === "number" && Number.isFinite(input.lon) ? input.lon : loc.lon;
@@ -123,7 +115,7 @@ export async function createConditionPulse(
 
 /** 3D Freeride Line Cards visible to `me` on a mountain (respecting private/friends secret stashes). */
 export async function mountainLineCards(slug: string, me: User | null): Promise<LineCardView[]> {
-  const vis = await visibilityWhere(me);
+  const vis = await visibleTo(me);
   const rows = await prisma.lineCard.findMany({
     where: { mountain: slug, ...vis },
     orderBy: [{ maxPitchDeg: "desc" }, { createdAt: "desc" }],
@@ -170,6 +162,9 @@ export async function createLineCard(
   const trailRef = typeof input.trailRef === "string" && input.trailRef.trim() ? input.trailRef.trim().slice(0, 80) : null;
   const visibility = isVisibility(input.visibility) ? input.visibility : "public";
   const notes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim().slice(0, 300) : null;
+
+  const rude = languageError(name, trailRef, notes);
+  if (rude) return { error: rude };
 
   const loc = await resolveZoneOnMountain(slug, trailRef ?? name);
   const lat = typeof input.lat === "number" && Number.isFinite(input.lat) ? input.lat : loc.lat;

@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma, User } from "@/generated/prisma/client";
 import type { StoredTrack } from "./analysis/process";
 import { prisma } from "./db";
-import { blockedUserIds } from "./safety";
+import { hiddenUserIds } from "./safety";
 import { friendIds } from "./social";
 import type { Visibility } from "./visibility";
 import { trimTrackEnds } from "./trackPrivacy";
@@ -11,41 +11,39 @@ import { trimTrackEnds } from "./trackPrivacy";
  * Who sees what. A day is public (anyone), friends (mutual follows) or private (only its owner);
  * private days still count toward totals and leaderboards, they just aren't shown. Other people
  * see tracks without their first and last stretch unless the owner turned that off.
- * Blocked users are mutually hidden immediately (App Store Guideline 1.2).
+ * People who blocked each other never see each other's anything, and nobody sees a suspended account.
  */
 
 type Viewer = Pick<User, "id"> | null;
 type DayAccess = { userId: string; visibility: string };
 
-/** A Prisma filter for the days `me` may see. */
-export async function visibleDays(me: Viewer): Promise<Prisma.SkiDayWhereInput> {
-  if (!me) return { visibility: "public" };
-  const [friends, blocked] = await Promise.all([friendIds(me.id), blockedUserIds(me.id)]);
-  const allowedFriends = friends.filter((id) => !blocked.has(id));
-  const base: Prisma.SkiDayWhereInput = {
-    OR: [{ visibility: "public" }, { userId: me.id }, { visibility: "friends", userId: { in: allowedFriends } }],
+/** A Prisma filter for anything with an owner and a visibility (days, snow reports, lines, pins, tours) that `me` may see. */
+export async function visibleTo(me: Viewer) {
+  const [friends, hidden] = await Promise.all([me ? friendIds(me.id) : [], hiddenUserIds(me?.id)]);
+  return {
+    AND: [
+      { OR: [{ visibility: "public" }, ...(me ? [{ userId: me.id }, { visibility: "friends", userId: { in: friends } }] : [])] },
+      ...(hidden.size ? [{ userId: { notIn: [...hidden] } }] : []),
+    ],
   };
-  if (blocked.size === 0) return base;
-  return { AND: [base, { userId: { notIn: [...blocked] } }] };
 }
+
+/** A Prisma filter for the days `me` may see. */
+export const visibleDays = (me: Viewer): Promise<Prisma.SkiDayWhereInput> => visibleTo(me);
 
 /** For filtering a list already loaded: one friends + blocks lookup, then a cheap check per day. */
 export async function dayFilter(me: Viewer): Promise<(day: DayAccess) => boolean> {
-  if (!me) return (d) => d.visibility === "public";
-  const [friendsList, blocked] = await Promise.all([friendIds(me.id), blockedUserIds(me.id)]);
+  const [friendsList, hidden] = await Promise.all([me ? friendIds(me.id) : [], hiddenUserIds(me?.id)]);
   const friends = new Set(friendsList);
   return (d) => {
-    if (d.userId === me.id) return true;
-    if (blocked.has(d.userId)) return false;
+    if (d.userId === me?.id) return true;
+    if (hidden.has(d.userId)) return false;
     return d.visibility === "public" || (d.visibility === "friends" && friends.has(d.userId));
   };
 }
 
 export async function canSeeDay(day: DayAccess, me: Viewer): Promise<boolean> {
-  if (day.userId === me?.id) return true;
-  if (me && (await blockedUserIds(me.id)).has(day.userId)) return false;
-  if (day.visibility === "public") return true;
-  return day.visibility === "friends" && !!me && (await dayFilter(me))(day);
+  return day.userId === me?.id || (await dayFilter(me))(day);
 }
 
 /** The track as `me` may see it: whole for its owner, otherwise without its ends if the owner asked. */

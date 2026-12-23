@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReplayViewer } from "@/components/ReplayViewer";
 import { ShareReplayButton } from "@/components/ShareReplayButton";
-import { pageViewer } from "@/lib/auth";
+import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { dayDetail, WITH_TRACK } from "@/lib/days";
 import { feet, prettyDate } from "@/lib/format";
@@ -18,7 +18,7 @@ import { skiedWith } from "@/lib/social";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const day = await prisma.skiDay.findUnique({ where: { id }, select: { userId: true, visibility: true, resortName: true, localDate: true, user: { select: { displayName: true } } } });
-  if (!day || !(await canSeeDay(day, await pageViewer()))) return { title: "Not found" };
+  if (!day || !(await canSeeDay(day, await currentUser()))) return { title: "Not found" };
   return { title: `Replay: ${day.user.displayName} · ${day.resortName ?? "Backcountry"}, ${prettyDate(day.localDate, { month: "short", day: "numeric" })}` };
 }
 
@@ -32,7 +32,7 @@ export default async function ReplayPage({
   const { id } = await params;
   const sp = await searchParams;
   const embed = sp.embed === "1";
-  const me = await pageViewer();
+  const me = await currentUser();
 
   // Friend-only Run-Start Ghost Race mode: ?ghost=<friendRunId>&seg=<mySegmentIndex>
   if (sp.ghost && sp.seg !== undefined) {

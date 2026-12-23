@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { caller } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { isModerator, isReportedDay } from "@/lib/moderation";
 import { canSeeDay } from "@/lib/privacy";
 
 /** Serves a stored ski-day photo after checking day visibility (or a valid share code). */
@@ -23,12 +24,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (shareCode) {
     const link = await prisma.shareLink.findUnique({
       where: { code: shareCode },
-      select: { dayId: true, revokedAt: true },
+      select: { dayId: true, revokedAt: true, owner: { select: { suspendedAt: true } } },
     });
-    if (link && !link.revokedAt && link.dayId === photo.dayId) allowed = true;
+    if (link && !link.revokedAt && !link.owner.suspendedAt && link.dayId === photo.dayId) allowed = true;
   }
   if (!allowed) {
-    allowed = await canSeeDay(photo.day, await caller(req));
+    const me = await caller(req);
+    allowed = (await canSeeDay(photo.day, me)) || (isModerator(me) && (await isReportedDay(photo.dayId)));
   }
   if (!allowed) return new NextResponse("Not found", { status: 404 });
 

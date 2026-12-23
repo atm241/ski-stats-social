@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { Button, s } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { openPage } from "@/lib/safety";
 import { C } from "@/lib/theme";
 
 const DEMO = ["dana", "priya", "alex", "kai"];
@@ -51,6 +52,21 @@ export default function SignInScreen() {
             <Text style={{ color: C.inkSoft }}>We&apos;ll email you a link. Open it on this phone and you&apos;re in, no password.</Text>
             <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={C.inkFaint} keyboardType="email-address" autoCapitalize="none" autoComplete="email" style={s.input} />
             <Button title={busy ? "Sending…" : "Email me a link"} onPress={send} disabled={busy || !email.includes("@")} />
+            <Text style={{ color: C.inkSoft, fontSize: 12, textAlign: "center" }}>
+              By signing in you accept the{" "}
+              <Text accessibilityRole="link" onPress={() => openPage("/terms")} style={{ textDecorationLine: "underline" }}>
+                terms
+              </Text>{" "}
+              and{" "}
+              <Text accessibilityRole="link" onPress={() => openPage("/guidelines")} style={{ textDecorationLine: "underline" }}>
+                community rules
+              </Text>
+              . The{" "}
+              <Text accessibilityRole="link" onPress={() => openPage("/privacy")} style={{ textDecorationLine: "underline" }}>
+                privacy policy
+              </Text>{" "}
+              says what we store.
+            </Text>
           </>
         ) : (
           <>

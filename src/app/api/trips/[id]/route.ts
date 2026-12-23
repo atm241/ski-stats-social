@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiDay, apiUser, caller, notFound } from "@/lib/api";
 import type { ApiTripDetail } from "@/lib/apiTypes";
+import { languageError } from "@/lib/contentFilter";
 import { loadTrip, updateTrip } from "@/lib/trips";
 import { isVisibility } from "@/lib/visibility";
 
@@ -57,6 +58,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!isVisibility(body.visibility)) return NextResponse.json({ error: "Invalid visibility." }, { status: 400 });
     patch.visibility = body.visibility;
   }
+  const rude = languageError(patch.title, patch.notes);
+  if (rude) return NextResponse.json({ error: rude }, { status: 400 });
   const updated = await updateTrip(me.id, id, patch);
   if (!updated) return notFound();
   return NextResponse.json({ id: updated.id, title: updated.title, notes: updated.notes, visibility: updated.visibility });

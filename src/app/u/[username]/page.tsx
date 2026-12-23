@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowDownRight, Box, CalendarDays, Compass, ExternalLink, Gauge, Globe2, Hash, MapPin, Route, Timer, TrendingUp, Armchair } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { unblockAction } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { DayCard } from "@/components/DayCard";
 import { FitBadge } from "@/components/FitBadge";
@@ -19,6 +20,7 @@ import { buildSkiPassport } from "@/lib/passport";
 import { effectiveTier } from "@/lib/plans";
 import { visibleDays } from "@/lib/privacy";
 import { userQuiver } from "@/lib/quiver";
+import { hasBlocked } from "@/lib/safety";
 import { seasonLabel } from "@/lib/season";
 import { parseSkierKit } from "@/lib/skierKit";
 import { trailStats } from "@/lib/stats";
@@ -36,7 +38,18 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   const me = await currentUser();
   const profile = await loadProfile(username, me, sp.season);
-  if (!profile) notFound();
+  if (!profile) {
+    if (!(await hasBlocked(me, username))) notFound();
+    return (
+      <div className="mx-auto max-w-sm space-y-4 pt-14 text-center">
+        <h1 className="text-xl font-semibold tracking-tight">You blocked @{username}</h1>
+        <p className="text-sm text-ink-soft">You don&apos;t see each other anywhere on Gapr. If you unblock them, you&apos;ll each have to follow the other again.</p>
+        <form action={unblockAction.bind(null, username)}>
+          <button className="btn-ghost">Unblock</button>
+        </form>
+      </div>
+    );
+  }
   const { user, isMe, seasons, season, days, allDays, counted, totals: t, lifetime: allTime, following, completions, trips } = profile;
   const counts = { followers: profile.followers, following: profile.followingCount };
   const runs = counted.reduce((a, d) => a + d.runCount, 0);
@@ -85,7 +98,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           {user.kit && <FitBadge kit={parseSkierKit(user.kit)} />}
           {!isMe && me && (
             <div className="mt-2">
-              <SafetyActions username={user.username} targetType="user" targetId={user.username} />
+              <SafetyActions username={user.username} targetType="user" targetId={user.id} block />
             </div>
           )}
         </div>

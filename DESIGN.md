@@ -9,7 +9,7 @@
 Gapr should feel like an elite backcountry GPS instrument (Suunto / Garmin / Slopes) fused with modern alpine editorial photography (Strava × Powder Magazine × *Lonely Mountains: Snow Riders*).
 
 * **What to move away from:** Flat, generic dark-mode SaaS dashboards where every card looks like an identical grey table row.
-* **What to lean into:** High-contrast nocturnal obsidian canvases punctuated by **luminous alpine sky accents**, bold oversized tabular telemetry (`+24,850 ft`, `52.4 mph`), tactile glassmorphic overlays floating above sunlit 3D terrain dioramas and crisp mountain photography, and unmistakable ski-trail color coding (green circle, blue square, black diamond, double-black orange).
+* **What to lean into:** High-contrast nocturnal obsidian canvases punctuated by **luminous alpine sky accents**, bold oversized tabular telemetry (`+24,850 ft`, `52.4 mph`), tactile glassmorphic overlays floating above sunlit 3D terrain and crisp mountain photography, and unmistakable ski-trail color coding (green circle, blue square, black diamond, double-black orange).
 * **Emotional Vibe:** Crisp high-altitude air at 8:30 AM first chair — sharp, athletic, playful with friends, and visually magnetic when screenshotted or shared in a group chat.
 
 ---
@@ -43,8 +43,11 @@ Gapr should feel like an elite backcountry GPS instrument (Suunto / Garmin / Slo
 - **Black Diamond (Advanced / Expert):** `#E5E7EB` (high-contrast silver-white on dark UI, or `#0B0E14` diamond badge on light snow surfaces)
 - **Extreme / Freeride / Park:** `#FB923C`
 
-### 3D Mountain Diorama Accent Moods (Viewport Only)
-When rendering the interactive 3D mountain canvas or hero visual banners, contrast the dark UI chrome against a vibrant **"Living Niehues Diorama"**: warm sunlit snow (`#FFF9F0`), rich cobalt/periwinkle shadow faces (`#6B8EC4`), deep alpine spruce pines, crimson chairlifts, and a vertical bluebird-to-cream sky gradient (`#3B73B9` → `#8EC1E8` → `#E8EFF7`) or Alpenglow sunset mode.
+### 3D Mountain (Viewport Only)
+An aerial photo you can fly around, not a toy model. Sunlit snow is white, shadows are soft blue (never navy), forest is near-black green, rock is weathered brown-grey, and the tile's edges dissolve into valley mist.
+- Detail lives in images (`src/lib/mountain/surface.ts`), not extra geometry. No faceted shading, no oversized props, no real-time shadow maps.
+- Trees and lifts are close to life size. Trail colours are the only saturated thing on the mountain: clear lines from afar, a light tint up close.
+- Budget: under 1 million triangles a frame on a computer and 400,000 on a phone, and nothing drawn while the view is still.
 
 ---
 

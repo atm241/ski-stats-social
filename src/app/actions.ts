@@ -10,11 +10,14 @@ import { deleteSkiDay } from "@/lib/days";
 import { normalizeEmail, redeemLoginLink, requestLoginLink } from "@/lib/magicLink";
 import { deleteUserAccount } from "@/lib/account";
 import { addComment, deleteComment } from "@/lib/comments";
-import { becomeFriends, inviterFor } from "@/lib/people";
+import { languageError } from "@/lib/contentFilter";
+import { becomeFriends, inviterFor, setFollowing } from "@/lib/people";
 import { setRunLike } from "@/lib/runs";
-import { isFollowing, syncFriendshipCompanions } from "@/lib/social";
 import { APP_SCHEME } from "@/lib/brand";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
+import { isModerator, resolveReport, restoreUser } from "@/lib/moderation";
+import { unblockUserByUsername } from "@/lib/safety";
+import { isModerationAction } from "@/lib/safetyShared";
 import { savePrivacy, setDayVisibility } from "@/lib/privacy";
 import { isVisibility } from "@/lib/visibility";
 import { safeNext } from "@/lib/nextPath";
@@ -35,6 +38,7 @@ export async function requestLink(_: LinkState, form: FormData): Promise<LinkSta
 export async function verifyLogin(form: FormData) {
   const result = await redeemLoginLink(String(form.get("token") ?? ""));
   if (!result) redirect("/login?expired=1");
+  if (result.user.suspendedAt) redirect("/login?suspended=1");
   // From the phone app: hand it a revocable API token through its deep link instead of a browser session.
   if (form.get("app")) redirect(`${APP_SCHEME}://auth?token=${encodeURIComponent(await createApiToken(result.user.id, "Gapr app"))}`);
   await createSession(result.user.id);
@@ -68,13 +72,17 @@ export async function updateProfile(_: ProfileState, form: FormData): Promise<Pr
   const taken = await prisma.user.findFirst({ where: { username, NOT: { id: me.id } } });
   if (taken) return { error: "That username is taken." };
 
+  const displayName = String(form.get("displayName") ?? "").trim().slice(0, 40) || username;
+  const rude = languageError(username, displayName);
+  if (rude) return { error: rude };
+
   const avatar = String(form.get("avatar") ?? "");
   const color = String(form.get("color") ?? "");
   await prisma.user.update({
     where: { id: me.id },
     data: {
       username,
-      displayName: String(form.get("displayName") ?? "").trim().slice(0, 40) || username,
+      displayName,
       avatar: AVATAR_EMOJI.includes(avatar) ? avatar : me.avatar,
       color: color in AVATAR_COLORS ? color : me.color,
     },
@@ -103,13 +111,7 @@ export async function deleteDay(dayId: string) {
 export async function setFollow(username: string, follow: boolean) {
   const me = await currentUser();
   if (!me) redirect("/login");
-  const them = await prisma.user.findUnique({ where: { username } });
-  if (!them || them.id === me.id) return;
-  const key = { followerId: me.id, followingId: them.id };
-  if (follow) {
-    await prisma.follow.upsert({ where: { followerId_followingId: key }, create: key, update: {} });
-    if (await isFollowing(them.id, me.id)) await syncFriendshipCompanions(me.id, them.id);
-  } else await prisma.follow.deleteMany({ where: key });
+  if (!(await setFollowing(me, username, follow))) return;
   revalidatePath(`/u/${username}`);
   revalidatePath("/");
   revalidatePath("/leaderboard");
@@ -189,7 +191,7 @@ export async function deleteCommentAction(commentId: string, dayId: string) {
 export async function acceptInvite(code: string) {
   const me = await currentUser();
   if (!me) redirect("/login");
-  const inviter = await inviterFor(code);
+  const inviter = await inviterFor(code, me);
   if (!inviter) redirect("/people");
   await becomeFriends(me.id, inviter.id);
   revalidatePath("/", "layout");
@@ -215,4 +217,26 @@ export async function savePrivacyAction(_: PrivacyState, form: FormData): Promis
   await savePrivacy(me.id, { defaultVisibility: visibility, hideTrackEnds: form.get("hideTrackEnds") === "on", applyToPast: form.get("applyToPast") === "on" });
   revalidatePath("/", "layout");
   return { saved: true };
+}
+
+/** Undo a block, from Settings or their profile. */
+export async function unblockAction(username: string) {
+  const me = await currentUser();
+  if (!me) redirect("/login");
+  await unblockUserByUsername(me.id, username);
+  revalidatePath("/", "layout");
+}
+
+/** Moderators only: act on a report. */
+export async function resolveReportAction(reportId: string, action: string) {
+  if (!isModerator(await currentUser()) || !isModerationAction(action)) return;
+  await resolveReport(reportId, action);
+  revalidatePath("/", "layout");
+}
+
+/** Moderators only: let a suspended account back in. */
+export async function restoreUserAction(userId: string) {
+  if (!isModerator(await currentUser())) return;
+  await restoreUser(userId);
+  revalidatePath("/", "layout");
 }
