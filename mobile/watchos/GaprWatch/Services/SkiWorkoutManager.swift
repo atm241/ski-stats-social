@@ -300,6 +300,13 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     // MARK: - Sensors
 
     private func startSensors() {
+        // The altimeter counts from zero every time it starts, so the height it counted from before a
+        // pause no longer applies: take a new one from the next GPS fix.
+        baselineBaroAltitude = nil
+        relativeBaroM = 0
+        lastBaroSampleAt = nil
+        verticalVelocity = 0
+        lastAltitudeM = nil
         locationManager.startUpdatingLocation()
         if CMAltimeter.isRelativeAltitudeAvailable() {
             altimeter.startRelativeAltitudeUpdates(to: motionQueue) { [weak self] data, _ in

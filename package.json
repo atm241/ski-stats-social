@@ -25,6 +25,7 @@
     "runs:reindex": "tsx --conditions=react-server scripts/reindex-runs.ts",
     "mountains:index": "tsx scripts/mountains-index.ts",
     "maps:build": "tsx scripts/build-maps.ts",
+    "days:relevel": "tsx --conditions=react-server scripts/relevel-days.ts",
     "totals:rebuild": "tsx --conditions=react-server scripts/rebuild-season-totals.ts"
   },
   "dependencies": {

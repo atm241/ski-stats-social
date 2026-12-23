@@ -4,6 +4,7 @@ import type { DayStats } from "./analysis/types";
 import { prisma } from "./db";
 import type { Day } from "./dayRecord";
 import type { MeasuredTrick } from "./imu/tricks";
+import { levelProcessedDay } from "./levelDay";
 import { containsRecording, packPoints } from "./recording";
 import { hiddenUserIds } from "./safety";
 import { prepareRunIndex, rewriteRunIndex, runsWithLikes, writeRunIndex } from "./runs";
@@ -45,7 +46,8 @@ export function analysisColumns(stats: DayStats, track: StoredTrack) {
  * Saves an uploaded day. A longer copy of a recording that's already saved (half a day uploaded at
  * lunch, then the whole file) updates that day in place, keeping its photos, kudos, comments and links.
  */
-export async function saveDay(userId: string, d: ProcessedDay, source: string, fileName?: string, tricks?: MeasuredTrick[]): Promise<SaveOutcome> {
+export async function saveDay(userId: string, uploaded: ProcessedDay, source: string, fileName?: string, tricks?: MeasuredTrick[]): Promise<SaveOutcome> {
+  const d = await levelProcessedDay(uploaded);
   const startedAt = new Date(d.stats.startedAt);
   const endedAt = new Date(d.stats.endedAt);
 
