@@ -1,5 +1,6 @@
 import "server-only";
 import { processGpx } from "./analysis/process";
+import { announceDay } from "./activity";
 import { prisma } from "./db";
 import { saveDay } from "./days";
 import { feet } from "./format";
@@ -36,7 +37,8 @@ export async function ingestFile(
         const outcome = await saveDay(userId, d, source === "web" ? "gpx" : source, fileName, days.length === 1 ? tricks : undefined);
         if (outcome.status === "duplicate") r.notes.push(`${d.localDate}: already uploaded`);
         else {
-          if (outcome.replaced) r.notes.push(`${d.localDate}: updated your earlier upload with this longer recording`);
+          if (!outcome.replaced) await announceDay(outcome.day.id);
+          else r.notes.push(`${d.localDate}: updated your earlier upload with this longer recording`);
           r.saved.push({ id: outcome.day.id, localDate: d.localDate, resortName: d.resort?.name ?? null, verticalM: outcome.day.verticalM, flagged: outcome.day.flagged });
         }
       }

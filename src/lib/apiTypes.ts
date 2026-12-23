@@ -3,6 +3,8 @@
  * the app can import this file directly. Units are metric like the database; format on display.
  */
 
+import type { ActivityKind } from "./activityShared";
+
 export interface ApiUser {
   username: string;
   displayName: string;
@@ -58,8 +60,38 @@ export interface ApiFeedDay extends ApiDaySummary {
   commentCount?: number;
 }
 
+/** GET /api/activity: what other people did that concerns you, latest first. */
+export interface ApiActivity {
+  items: ApiActivityItem[];
+}
+
+export interface ApiActivityItem {
+  id: string;
+  kind: ActivityKind;
+  /** the latest person, for the picture; `who` names everyone */
+  user: ApiUser;
+  who: string;
+  action: string;
+  detail: string | null;
+  /** what a tap opens: this day, or the person when there's none */
+  dayId: string | null;
+  at: number;
+  unread: boolean;
+}
+
+/** GET and PATCH /api/me/notifications */
+export interface ApiNotificationSettings {
+  off: string[];
+  /** the server can send to iPhones */
+  push: boolean;
+}
+
 export interface ApiFeed {
   me: ApiUser | null;
+  /** unread activity when signed in; missing on servers older than the app */
+  unread?: number;
+  /** you follow people, and the server can send to iPhones: worth offering notifications */
+  offerPush?: boolean;
   days: ApiFeedDay[];
 }
 

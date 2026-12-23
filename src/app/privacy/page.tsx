@@ -28,6 +28,9 @@ export default function PrivacyPage() {
             <strong>People:</strong> who you follow, who follows you, who you&apos;ve blocked, and which friends you skied with.
           </li>
           <li>
+            <strong>Notifications:</strong> what your friends did that we told you about, for about 90 days. If you turn on notifications in the iPhone app, we also keep the address Apple gives us for that phone until you sign out.
+          </li>
+          <li>
             <strong>Live location:</strong> only if you join a Crew Radar session. We store your latest position in that session, not a trail of where you&apos;ve been.
           </li>
           <li>
@@ -88,6 +91,9 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>Email:</strong> Google (Gmail) delivers sign-in links and other email from Gapr. If you email in a ski day, Postmark receives it for us.
+          </li>
+          <li>
+            <strong>iPhone notifications:</strong> Apple delivers them, so their text (such as who commented and what they wrote) passes through Apple.
           </li>
           <li>
             <strong>Payments:</strong> Stripe.

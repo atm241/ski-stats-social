@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { announceDay } from "@/lib/activity";
 import { apiDay, apiPhoto, apiUser, caller, notFound } from "@/lib/api";
 import type { ApiDayDetail } from "@/lib/apiTypes";
 import { languageError } from "@/lib/contentFilter";
@@ -72,6 +73,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (hasVisibility) {
     if (!isVisibility(body.visibility)) return NextResponse.json({ error: "visibility must be public, friends or private." }, { status: 400 });
     if (!(await setDayVisibility(me.id, id, body.visibility))) return notFound();
+    await announceDay(id);
     result.visibility = body.visibility;
   }
   if (hasGear) {

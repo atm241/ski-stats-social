@@ -1,5 +1,6 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
+import { announceFollow, retractFollow } from "./activity";
 import { prisma } from "./db";
 import { hiddenUserIds } from "./safety";
 import { friendIds, followingIds, isFollowing, syncFriendshipCompanions } from "./social";
@@ -84,20 +85,25 @@ export async function setFollowing(me: Pick<User, "id">, username: string, follo
   const key = { followerId: me.id, followingId: them.id };
   if (!follow) {
     await prisma.follow.deleteMany({ where: key });
+    await retractFollow(me.id, them.id);
     return true;
   }
   if ((await hiddenUserIds(me.id)).has(them.id)) return false;
+  const already = await isFollowing(me.id, them.id);
   await prisma.follow.upsert({ where: { followerId_followingId: key }, create: key, update: {} });
+  if (!already) await announceFollow(me.id, them.id);
   if (await isFollowing(them.id, me.id)) await syncFriendshipCompanions(me.id, them.id);
   return true;
 }
 
-/** Accepting an invite: both follow each other, which is what "friends" means here. */
+/** `a` accepts `b`'s invite: both follow each other, which is what "friends" means here. */
 export async function becomeFriends(a: string, b: string) {
   if (a === b || (await hiddenUserIds(a)).has(b)) return;
+  const already = await isFollowing(a, b);
   await prisma.$transaction([
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: a, followingId: b } }, create: { followerId: a, followingId: b }, update: {} }),
     prisma.follow.upsert({ where: { followerId_followingId: { followerId: b, followingId: a } }, create: { followerId: b, followingId: a }, update: {} }),
   ]);
+  if (!already) await announceFollow(a, b);
   await syncFriendshipCompanions(a, b);
 }

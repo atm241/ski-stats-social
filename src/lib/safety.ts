@@ -36,6 +36,15 @@ export async function blockUserByUsername(blockerId: string, username: string) {
         ],
       },
     }),
+    prisma.notification.deleteMany({
+      where: {
+        kind: "follow",
+        OR: [
+          { userId: blockerId, actorId: target.id },
+          { userId: target.id, actorId: blockerId },
+        ],
+      },
+    }),
   ]);
   return { ok: true as const, blockedId: target.id, username: target.username };
 }

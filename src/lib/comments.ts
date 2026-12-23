@@ -1,4 +1,5 @@
 import "server-only";
+import { announceComment } from "./activity";
 import { languageError } from "./contentFilter";
 import { prisma } from "./db";
 import { canSeeDay } from "./privacy";
@@ -23,9 +24,10 @@ export async function addComment(userId: string, dayId: string, raw: string): Pr
   const rude = languageError(body);
   if (rude) return { ok: false, error: rude };
   if (!(await rateLimit(`comment:${userId}`, 20, 10 * 60_000))) return { ok: false, error: "That's a lot of comments. Try again in a few minutes." };
-  const day = await prisma.skiDay.findUnique({ where: { id: dayId }, select: { userId: true, visibility: true } });
+  const day = await prisma.skiDay.findUnique({ where: { id: dayId }, select: { id: true, userId: true, visibility: true } });
   if (!day || !(await canSeeDay(day, { id: userId }))) return { ok: false, error: "That day is gone." };
-  await prisma.comment.create({ data: { dayId, userId, body } });
+  const comment = await prisma.comment.create({ data: { dayId, userId, body }, select: { id: true } });
+  await announceComment(userId, day, comment.id);
   return { ok: true };
 }
 

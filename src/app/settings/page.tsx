@@ -16,6 +16,7 @@ import { regenerateUploadAddress, setGlobalBoard, signOut, unblockAction } from 
 import { CopyButton } from "./CopyButton";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
+import { NotificationSettings } from "./NotificationSettings";
 import { PrivacyForm } from "./PrivacyForm";
 import { QuiverPanel } from "./QuiverPanel";
 import { isVisibility } from "@/lib/visibility";
@@ -33,6 +34,7 @@ const STATUS: Record<string, { label: string; className: string }> = {
 const SECTIONS = [
   { id: "profile", label: "Profile" },
   { id: "privacy", label: "Privacy" },
+  { id: "notifications", label: "Notifications" },
   { id: "import", label: "Adding days" },
   { id: "gear", label: "Gear" },
   { id: "display", label: "Look and maps" },
@@ -166,6 +168,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </div>
               </section>
             </>
+          )}
+          {section === "notifications" && (
+            <section id="notifications">
+              <SectionTitle>Notifications</SectionTitle>
+              <NotificationSettings off={me.notifyOff} />
+            </section>
           )}
           {section === "import" && (
             <>
