@@ -3,6 +3,7 @@
  * Client-only at call time (renderShareCardBlob touches `document`), but importing this module is
  * side-effect free so the pure geometry helpers can be unit tested in Node.
  */
+import { LOGO } from "@/lib/brand";
 import { feet, miles, mph, prettyDate } from "@/lib/format";
 
 export type ShareCardFormat = "feed" | "story" | "sticker";
@@ -487,21 +488,18 @@ function drawTopBar(ctx: Ctx, data: ShareCardData, f: Rect, pad: number, pal: Pa
   glassPill(ctx, f.x + pad, y, lw, h, pal);
   const mx = f.x + pad + 28;
   const my = y + (h - 34) / 2;
-  const s = 34 / 24;
   ctx.save();
-  ctx.translate(mx, my);
-  ctx.scale(s, s);
-  ctx.beginPath(); // M3 19L10.5 5L15 13L17.5 9.5L21 19H3Z
-  ctx.moveTo(3, 19);
-  ctx.lineTo(10.5, 5);
-  ctx.lineTo(15, 13);
-  ctx.lineTo(17.5, 9.5);
-  ctx.lineTo(21, 19);
-  ctx.closePath();
+  ctx.translate(mx - 3, my - 3);
+  ctx.scale(0.4, 0.4);
   ctx.lineJoin = "round";
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = pal.mark;
-  ctx.stroke();
+  ctx.lineWidth = LOGO.stroke;
+  for (const [shape, color] of [[LOGO.helmet, pal.mark], [LOGO.goggles, pal.ink]] as const) {
+    const path = new Path2D(shape);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.fill(path);
+    ctx.stroke(path);
+  }
   ctx.restore();
   ctx.fillStyle = pal.ink;
   ctx.textBaseline = "middle";
