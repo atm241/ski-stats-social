@@ -4,7 +4,7 @@
  */
 export const LEGAL: Record<"operator" | "contactEmail" | "jurisdiction" | "refunds" | "updated", string | null> = {
   /** The person or company that runs Gapr. */
-  operator: "Pierson John Gruild, an individual based in Utah, USA",
+  operator: "Pierson John Gruidl, an individual based in Utah, USA",
   /** Public address for support, privacy requests and complaints. Shown on the site. */
   contactEmail: "gruidlp@gmail.com",
   /** State and country whose law applies. */
