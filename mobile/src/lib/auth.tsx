@@ -41,6 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const verify = useCallback(async () => {
     const t = await tokenStore.get();
     if (!t) return;
+    // iOS can start the app in the background while the phone is locked, when the keychain can't be read: catch up now.
+    const known = await savedMe();
+    setToken(t);
+    setMe((current) => current ?? known);
     const stillCurrent = async () => (await tokenStore.get()) === t; // you may have signed out or switched while waiting
     try {
       const { username, displayName } = await api<Me>("/api/me", { token: t });

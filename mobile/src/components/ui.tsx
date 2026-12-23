@@ -5,7 +5,7 @@ import type { ApiDaySummary, ApiUser } from "@shared/apiTypes";
 import { AVATAR_COLORS, initials } from "@shared/avatars";
 import { feet, mph } from "@shared/format";
 import { API_URL } from "@/lib/api";
-import { C as OBSIDIAN, useTheme, type ThemeColors } from "@/lib/theme";
+import { useTheme, type ThemeColors } from "@/lib/theme";
 
 /** Site-relative API paths (e.g. /api/avatars/…) → absolute URLs on the Gapr server. */
 const absUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`);
@@ -113,7 +113,7 @@ export function Button({ title, onPress, kind = "primary", disabled }: { title: 
 }
 
 /** Shared styles for one palette. */
-export const makeStyles = (C: ThemeColors) =>
+const makeStyles = (C: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.bg },
     center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, padding: 24 },
@@ -151,6 +151,3 @@ export function useStyles(): Styles {
   }
   return styles;
 }
-
-/** Obsidian Night shared styles, for files that haven't moved to `useStyles()`. */
-export const s = makeStyles(OBSIDIAN);

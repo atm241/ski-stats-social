@@ -33,13 +33,16 @@ export async function requestLoginLink(email: string, opts: { app?: boolean; nex
     to: email,
     subject: `Your ${APP_NAME} sign-in link`,
     text: `Tap to sign in to ${APP_NAME}:\n\n${link}\n\nThe link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.`,
-    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:24px auto;padding:24px;background:#0d1117;color:#e8edf5;border-radius:14px;border:1px solid #222938">
-      <h2 style="margin:0 0 12px;font-size:20px;color:#ffffff">Sign in to ${APP_NAME}</h2>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#9aa4b8">Tap the button below to sign in. This one-time link expires in 15 minutes.</p>
-      <a href="${escapedLink}" style="display:inline-block;padding:12px 22px;background:#5cc8ff;color:#08101c;font-weight:600;font-size:14px;text-decoration:none;border-radius:10px">Sign in to ${APP_NAME}</a>
-      <p style="margin:20px 0 0;font-size:12px;color:#6e788c;word-break:break-all">Or paste this link: ${escapedLink}</p>
-    </div>`,
-  });
+    // Swiss Paper, the site's default theme (globals.css): mail apps can't read its CSS variables
+    html: `<div style="background:#f6f5f1;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+      <div style="max-width:440px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #dad6cb;border-radius:12px">
+        <h2 style="margin:0 0 12px;font-size:20px;color:#161c26">Sign in to ${APP_NAME}</h2>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#4e596b">Tap the button to sign in. The link works once and expires in 15 minutes.</p>
+        <a href="${escapedLink}" style="display:inline-block;padding:12px 22px;background:#cf3c1f;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;border-radius:8px">Sign in to ${APP_NAME}</a>
+        <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6b7688;word-break:break-all">Or paste this link: ${escapedLink}</p>
+        <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#6b7688">If you didn't ask for this, ignore this email.</p>
+      </div>
+    </div>`,  });
   // Without an email provider in dev, hand the link back so the page can show it.
   return { ok: true, devLink: !delivered && process.env.NODE_ENV !== "production" ? link : undefined };
 }

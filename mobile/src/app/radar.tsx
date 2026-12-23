@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { C } from "@/lib/theme";
+import { useTheme, type ThemeColors } from "@/lib/theme";
 
 const SHOUTS = ["Hold chair!", "Meet at base", "Drop in!", "Lunch break", "Pow stash!"] as const;
 
@@ -28,6 +28,8 @@ interface RadarSession {
 }
 
 export default function RadarScreen() {
+  const { colors: C } = useTheme();
+  const s = useMemo(() => makeStyles(C), [C]);
   const { token } = useAuth();
   const [session, setSession] = useState<RadarSession | null>(null);
   const [codeInput, setCodeInput] = useState("");
@@ -213,7 +215,7 @@ export default function RadarScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (C: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   body: { padding: 16, gap: 16 },
   card: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
@@ -227,7 +229,7 @@ const s = StyleSheet.create({
   btnPrimaryText: { color: C.bg, fontWeight: "700", fontSize: 14 },
   btnGhost: { borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   chip: { borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: C.raised },
-  chipActive: { borderColor: C.accent, backgroundColor: "rgba(92,200,255,0.12)" },
+  chipActive: { borderColor: C.accent, backgroundColor: `${C.accent}1f` },
   chipText: { color: C.inkSoft, fontSize: 12, fontWeight: "600" },
   shoutGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   shoutBtn: { backgroundColor: C.raised, borderColor: C.lineStrong, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
@@ -237,6 +239,6 @@ const s = StyleSheet.create({
   statusText: { color: C.inkSoft, fontSize: 14 },
   barTrack: { height: 7, borderRadius: 99, backgroundColor: C.raised, overflow: "hidden" },
   barFill: { height: "100%", backgroundColor: C.accent, borderRadius: 99 },
-  shoutBadge: { backgroundColor: "rgba(92,200,255,0.12)", borderColor: "rgba(92,200,255,0.3)", borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  error: { color: C.bad, backgroundColor: "rgba(248,113,113,0.12)", padding: 12, borderRadius: 12, fontSize: 13 },
+  shoutBadge: { backgroundColor: `${C.accent}1f`, borderColor: `${C.accent}4d`, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  error: { color: C.bad, backgroundColor: `${C.bad}1f`, padding: 12, borderRadius: 12, fontSize: 13 },
 });

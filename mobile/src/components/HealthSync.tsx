@@ -3,8 +3,8 @@ import { AppState, Text, View } from "react-native";
 import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { addSampleSkiDay, enableHealthSync, healthSupported, type HealthWorkout, loadState, recentSkiWorkouts, syncHealth, watchHealth } from "@/lib/health";
-import { C } from "@/lib/theme";
-import { Button, Card, s, Section } from "./ui";
+import { useTheme } from "@/lib/theme";
+import { Button, Card, Section, useStyles } from "./ui";
 
 const shortDate = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const ago = (iso: string) => {
@@ -29,6 +29,8 @@ export function HealthAutoSync() {
 
 /** The "Apple Health" card on your profile tab: turn sync on, see what's been sent, sync now. */
 export function HealthSection() {
+  const { colors: C } = useTheme();
+  const s = useStyles();
   const { token } = useAuth();
   const [enabled, setEnabled] = useState(() => healthSupported && loadState().enabled);
   const [workouts, setWorkouts] = useState<HealthWorkout[] | null>(null);

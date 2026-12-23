@@ -44,6 +44,9 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     @Published private(set) var gpsAccuracyM: Double?
     @Published private(set) var completedSession: CompletedSkiSession?
 
+    /// Keeps a day that was cut short, e.g. by a dead battery. Returns false if it couldn't be saved.
+    var keepInterruptedDay: (@MainActor (CompletedSkiSession) -> Bool)?
+
     // MARK: Tuning constants
 
     private enum Tuning {
@@ -144,6 +147,7 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
 
     func start() async {
         guard !isRunning else { return }
+        keepInterruptedBackup()
         await requestAuthorization()
         resetAccumulators()
 
@@ -200,6 +204,14 @@ final class SkiWorkoutManager: NSObject, ObservableObject {
     func togglePause() { isPaused ? resume() : pause() }
 
     func clearCompleted() { completedSession = nil }
+
+    /// A new recording overwrites the checkpoint, so an unfinished day has to be put away first.
+    private func keepInterruptedBackup() {
+        guard hasInterruptedBackup, let keepInterruptedDay,
+              let data = try? Data(contentsOf: backupFileURL),
+              let earlier = try? JSONDecoder().decode(CompletedSkiSession.self, from: data) else { return }
+        if keepInterruptedDay(earlier) { clearCheckpoint() }
+    }
 
     /// Recovers a session checkpoint left behind by an unexpected battery shutdown or crash.
     func recoverInterruptedBackup() -> CompletedSkiSession? {

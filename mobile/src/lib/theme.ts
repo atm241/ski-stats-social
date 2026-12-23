@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Appearance, AppState, Platform } from "react-native";
 
 /** Every color token a screen can use. Both palettes fill every key. */
 export interface ThemeColors {
@@ -91,19 +92,13 @@ export const THEME_META: Record<GaprThemeName, { label: string; blurb: string; s
   alpenglow: { label: "Alpenglow", blurb: "Warm dusk basalt with coral and amber accents.", swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"] },
 };
 
-/**
- * Static Swiss Paper tokens. Kept so any file that hasn't moved to `useTheme()` keeps working;
- * themed screens should read `useTheme().colors` instead.
- */
-export const C = PAPER;
-
 const STORE_KEY = "gapr.theme";
 const isThemeName = (v: unknown): v is GaprThemeName => v === "obsidian" || v === "alpenglow" || v === "paper";
 
 /** SecureStore on device; localStorage on web (where SecureStore isn't available). Never throws. */
-async function loadThemeName(): Promise<GaprThemeName | null> {
+function loadThemeName(): GaprThemeName | null {
   try {
-    const v = await SecureStore.getItemAsync(STORE_KEY);
+    const v = SecureStore.getItem(STORE_KEY);
     if (isThemeName(v)) return v;
   } catch {
     try {
@@ -134,17 +129,21 @@ interface ThemeValue {
 const ThemeContext = createContext<ThemeValue>({ name: "paper", colors: PAPER, isLight: true, setTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [name, setName] = useState<GaprThemeName>("paper");
+  const [name, setName] = useState<GaprThemeName>(() => loadThemeName() ?? "paper");
 
+  // iOS can start the app in the background while the phone is locked, when the saved theme can't be read yet.
   useEffect(() => {
-    let alive = true;
-    void loadThemeName().then((saved) => {
-      if (alive && saved) setName(saved);
+    const sub = AppState.addEventListener("change", (state) => {
+      const saved = state === "active" ? loadThemeName() : null;
+      if (saved) setName(saved);
     });
-    return () => {
-      alive = false;
-    };
+    return () => sub.remove();
   }, []);
+
+  // Alerts, menus and the keyboard follow the app's theme rather than the phone's setting.
+  useEffect(() => {
+    if (Platform.OS !== "web") Appearance.setColorScheme(name === "paper" ? "light" : "dark");
+  }, [name]);
 
   const setTheme = useCallback((next: GaprThemeName) => {
     setName(next);
@@ -158,15 +157,26 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 /** The active palette and a setter that re-themes the whole app and remembers the choice. */
 export const useTheme = () => useContext(ThemeContext);
 
-export const DIFFICULTY_COLOR: Record<string, string> = {
-  novice: "#34d399",
-  easy: "#34d399",
-  intermediate: "#3b82f6",
-  advanced: "#e5e7eb",
-  expert: "#9ca3af",
-  freeride: "#fb923c",
-  extreme: "#fb923c",
+/** Trail rating colors, matching the website: darker on Swiss Paper, and "black" turns near-white on the dark themes. */
+const RUN_COLORS = {
+  light: { green: "#15803d", blue: "#1d4ed8", black: "#161c26", doubleBlack: "#9ca3af", offPiste: "#c2410c" },
+  dark: { green: "#34d399", blue: "#3b82f6", black: "#e5e7eb", doubleBlack: "#9ca3af", offPiste: "#fb923c" },
 };
+const RATING: Record<string, keyof typeof RUN_COLORS.light> = {
+  novice: "green",
+  easy: "green",
+  intermediate: "blue",
+  advanced: "black",
+  expert: "doubleBlack",
+  freeride: "offPiste",
+  extreme: "offPiste",
+};
+
+/** Undefined for unrated runs. */
+export function difficultyColor(difficulty: string | null | undefined, isLight: boolean): string | undefined {
+  const rating = RATING[difficulty ?? ""];
+  return rating && RUN_COLORS[isLight ? "light" : "dark"][rating];
+}
 
 /** "2025-26" → "2025/26" */
 export const seasonLabel = (key: string) => key.replace("-", "/");
