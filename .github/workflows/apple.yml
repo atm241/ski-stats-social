@@ -15,8 +15,8 @@ concurrency:
 jobs:
   # one job, so it needs only one of GitHub's Macs: when they're busy, a second job may never get one
   build:
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: macos-26-intel # GitHub often has no free Apple silicon Mac, and drops the job after 15 minutes
+    timeout-minutes: 90
     env:
       APP_VARIANT: production
       EXPO_PUBLIC_API_URL: https://gapr.tail365bd6.ts.net

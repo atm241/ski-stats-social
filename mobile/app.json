@@ -78,6 +78,13 @@
           "photosPermission": "Gapr accesses your photo library so you can set a profile picture.",
           "cameraPermission": "Gapr uses the camera so you can take a profile picture."
         }
+      ],
+      [
+        "./plugins/withThemeIcons",
+        {
+          "AlpineSlate": "./assets/icon-alpine-slate.png",
+          "Alpenglow": "./assets/icon-alpenglow.png"
+        }
       ]
     ],
     "scheme": "gapr",
