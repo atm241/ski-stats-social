@@ -267,7 +267,7 @@ export function ReplayViewer2D({
             <div className="num mt-1 text-xs text-ink-soft">
               {hud.verticalFt.toLocaleString()} ft · run {hud.run} of {hud.runs}
             </div>
-            {!!ghost && <div className="mt-1.5 border-t border-line pt-1.5 text-[11px] text-ink-faint">Ghost race plays in 3D mode.</div>}
+            {!!ghost && <div className="mt-1.5 border-t border-line pt-1.5 text-xs text-ink-faint">Ghost race plays in 3D mode.</div>}
           </div>
         )}
       </div>

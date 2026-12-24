@@ -105,11 +105,11 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
   return (
     <div ref={box} className="relative">
       {width > 0 && (
-        <svg width={width} height={H + AXIS_B + 18} role="img" aria-label="Vertical feet per ski day this season" onMouseLeave={() => setHover(null)}>
+        <svg width={width} height={H + AXIS_B + 18} role="group" aria-label="Vertical feet per ski day this season" onMouseLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD_L} x2={width} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--color-line-strong)" : "var(--color-line)"} />
-              <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" className="num fill-ink-faint text-[11px]">
+              <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" className="num fill-ink-faint text-xs">
                 {v === 0 ? "0" : compact(v)}
               </text>
             </g>
@@ -117,7 +117,7 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
           {months.map((m, i) => (
             <g key={m.label + i}>
               {i > 0 && <line x1={m.x0} x2={m.x0} y1={PAD_T} y2={H} stroke="var(--color-line)" />}
-              <text x={m.x0 + 4} y={H + AXIS_B + 14} className="fill-ink-faint text-[11px] tracking-wide uppercase">
+              <text x={m.x0 + 4} y={H + AXIS_B + 14} className="fill-ink-faint text-xs">
                 {m.label}
               </text>
             </g>
@@ -125,7 +125,7 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
           {avgFt > 0 && (
             <g>
               <line x1={PAD_L} x2={width} y1={y(avgFt)} y2={y(avgFt)} stroke="var(--color-ink-faint)" />
-              <text x={width - 2} y={y(avgFt) - 5} textAnchor="end" className="num fill-ink-soft text-[11px]">
+              <text x={width - 2} y={y(avgFt) - 5} textAnchor="end" className="num fill-ink-soft text-xs">
                 avg {compact(avgFt)}
               </text>
             </g>
@@ -146,14 +146,14 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
                 y={H + (tilted ? 9 : 14)}
                 textAnchor={tilted ? "end" : "middle"}
                 transform={tilted ? `rotate(-65 ${lx} ${H + 9})` : undefined}
-                className={`num text-[10px] ${i === hover ? "fill-ink font-medium" : "fill-ink-faint"}`}
+                className={`num text-xs ${i === hover ? "fill-ink font-medium" : "fill-ink-faint"}`}
               >
                 {mmdd(sorted[i].localDate)}
               </text>
             );
           })}
           {best && hover === null && (
-            <text x={Math.min(width - 24, Math.max(PAD_L + 24, x(t(best.localDate) + DAY_MS / 2)))} y={y(best.verticalM * FT) - 6} textAnchor="middle" className="num fill-ink text-[11px] font-medium">
+            <text x={Math.min(width - 24, Math.max(PAD_L + 24, x(t(best.localDate) + DAY_MS / 2)))} y={y(best.verticalM * FT) - 6} textAnchor="middle" className="num fill-ink text-xs font-medium">
               {compact(best.verticalM * FT)}
             </text>
           )}
@@ -187,9 +187,9 @@ export function SeasonChart({ days }: { days: SeasonChartDay[] }) {
         <div className="mt-3 grid gap-px overflow-hidden rounded-lg border border-line bg-line" style={{ marginLeft: PAD_L, gridTemplateColumns: months.map((m) => `${m.days}fr`).join(" ") }}>
           {months.map((m, i) => (
             <div key={m.label + i} className="min-w-0 bg-raised px-2 py-1.5">
-              <div className="text-[10px] tracking-wider text-ink-faint uppercase">{m.label}</div>
+              <div className="text-xs text-ink-faint">{m.label}</div>
               <div className="num truncate text-sm">{m.ft ? `${compact(m.ft)} ft` : "–"}</div>
-              <div className="text-[10px] text-ink-faint">{m.skied ? `${m.skied} ${m.skied === 1 ? "day" : "days"}` : "no days"}</div>
+              <div className="text-xs text-ink-faint">{m.skied ? `${m.skied} ${m.skied === 1 ? "day" : "days"}` : "no days"}</div>
             </div>
           ))}
         </div>

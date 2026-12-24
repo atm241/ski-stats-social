@@ -25,6 +25,7 @@ import { canSeeDay } from "@/lib/privacy";
 import { VISIBILITIES, VISIBILITY_LABEL } from "@/lib/visibility";
 import { loadDay } from "@/lib/views";
 import { CommentForm } from "./CommentForm";
+import { DeleteDayButton } from "./DeleteDayButton";
 
 const KIND_LABEL: Record<string, string> = { resort: "Resort", backcountry: "Backcountry", mixed: "Resort + uphill" };
 
@@ -118,7 +119,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
       <header className="space-y-4">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="min-w-0 space-y-2">
-            <Link href="/" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-accent transition-colors hover:text-accent-strong">
+            <Link href="/" className="inline-flex w-fit items-center gap-1.5 text-xs tap font-medium text-accent transition-colors hover:text-accent-strong">
               <ArrowLeft size={14} aria-hidden />
               <span>Back to feed</span>
             </Link>
@@ -173,7 +174,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 <span className="ml-1.5 font-sans text-base font-medium text-ink-soft">ft</span>
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:whitespace-nowrap lg:flex-nowrap">
               <KudosButton dayId={day.id} initialCount={kudos.count} initialLiked={kudos.liked} canLike={kudos.canLike} signedIn={!!me} />
               <ShareCardStudio
                 skierName={day.user.displayName}
@@ -210,7 +211,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
               />
               {slug && isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
               {slug && (
-                <Link href={`/days/${day.id}/replay`} className="btn-primary">
+                <Link href={`/days/${day.id}/replay`} className="btn-primary order-first col-span-2 sm:order-none">
                   <Play size={15} fill="currentColor" aria-hidden /> 3D replay
                 </Link>
               )}
@@ -220,13 +221,13 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
 
         {isMine && (
           <div className="flex flex-wrap items-center gap-4 border-t border-line pt-3 text-xs text-ink-soft">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Lock size={12} aria-hidden />
               <span>Who sees this day</span>
               <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Who sees this day">
                 {VISIBILITIES.map((v) => (
                   <form key={v} action={setDayVisibilityAction.bind(null, day.id, v)}>
-                    <button aria-pressed={day.visibility === v} className={`rounded-md px-2.5 py-1 ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
+                    <button aria-pressed={day.visibility === v} className={`tap rounded-md px-2.5 py-1 whitespace-nowrap ${day.visibility === v ? "bg-hover text-ink" : "hover:text-ink"}`}>
                       {VISIBILITY_LABEL[v]}
                     </button>
                   </form>
@@ -276,11 +277,11 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
         <section className="card p-5">
           <SectionTitle>Where the day went</SectionTitle>
           <DayBreakdown day={day} />
-          <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
+          <div className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
             <Stat size="sm" label="Avg run speed" value={mph(avgRunSpeed)} unit="mph" />
             <Stat size="sm" label="Longest run" value={miles(day.longestRunM)} unit="mi" />
             <Stat size="sm" label="Tallest run" value={feet(day.tallestRunM)} unit="ft" />
-          </dl>
+          </div>
         </section>
 
         <section className="card p-5">
@@ -386,7 +387,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                       {me && me.id !== c.userId && <SafetyActions username={c.user.username} targetType="comment" targetId={c.id} />}
                       {c.canDelete && (
                         <form action={deleteCommentAction.bind(null, c.id, day.id)}>
-                          <button className="text-xs text-ink-faint hover:text-bad">Delete</button>
+                          <button className="tap text-xs text-ink-faint hover:text-bad">Delete</button>
                         </form>
                       )}
                     </span>
@@ -410,9 +411,7 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
       </section>
 
       {isMine ? (
-        <form action={deleteDay.bind(null, day.id)} className="text-right">
-          <button className="text-sm text-ink-faint hover:text-bad">Delete this day</button>
-        </form>
+        <DeleteDayButton action={deleteDay.bind(null, day.id)} />
       ) : me ? (
         <div className="flex justify-end">
           <SafetyActions username={day.user.username} targetType="day" targetId={day.id} block />

@@ -15,7 +15,7 @@ export default async function MountainsPage() {
   const [mountains, snow] = await Promise.all([listMountains(), snowReport(SNOW_WAIT_MS)]);
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Mountains</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Mountains</h1>
       <SectionTabs section="mountains" current="/mountains" />
       <MountainsDirectory mountains={mountains.map((m) => ({ slug: m.slug, name: m.name, resorts: m.resorts, map: smallMapUrl(m.slug) }))} snow={snow} />
     </div>

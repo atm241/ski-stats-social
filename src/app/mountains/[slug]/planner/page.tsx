@@ -30,7 +30,7 @@ export default async function MountainPlannerPage({ params }: { params: Promise<
         <Link href={`/mountains/${slug}`} className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> Back to {mt.name}
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">{mt.name} · Tour Planner</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{mt.name} · Tour Planner</h1>
         <p className="text-sm text-ink-soft">
           Plot skin tracks and descents directly on 3D terrain with slope angle, aspect, regional avalanche bulletins, winter sun exposure, and GPX export.
         </p>

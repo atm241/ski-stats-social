@@ -20,10 +20,10 @@ export function ActivityBell({ unread }: { unread: number }) {
       href="/activity"
       aria-label={shown ? `Activity, ${shown} new` : "Activity"}
       aria-current={here ? "page" : undefined}
-      className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${here ? "text-accent" : "text-ink-soft hover:text-ink"}`}
+      className={`relative flex h-9 w-9 items-center pointer-coarse:h-11 pointer-coarse:w-11 justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${here ? "text-accent" : "text-ink-soft hover:text-ink"}`}
     >
       <Bell size={20} aria-hidden />
-      {shown > 0 && <span className="num absolute top-0 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-bg">{badgeText(shown)}</span>}
+      {shown > 0 && <span className="num absolute top-0 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold text-bg">{badgeText(shown)}</span>}
     </Link>
   );
 }

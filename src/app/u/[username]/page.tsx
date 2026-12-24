@@ -42,7 +42,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
     if (!(await hasBlocked(me, username))) notFound();
     return (
       <div className="mx-auto max-w-sm space-y-4 pt-14 text-center">
-        <h1 className="text-xl font-semibold tracking-tight">You blocked @{username}</h1>
+        <h1 className="text-xl font-bold tracking-tight">You blocked @{username}</h1>
         <p className="text-sm text-ink-soft">You don&apos;t see each other anywhere on Gapr. If you unblock them, you&apos;ll each have to follow the other again.</p>
         <form action={unblockAction.bind(null, username)}>
           <button className="btn-ghost">Unblock</button>
@@ -82,7 +82,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         <Avatar user={user} size={64} />
         <div className="min-w-0 flex-1 basis-56">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-semibold tracking-tight">{user.displayName}</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{user.displayName}</h1>
             {tier === "founder" && (
               <span className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
                 Founder{user.founderNumber ? ` #${user.founderNumber}` : ""}
@@ -93,7 +93,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
             )}
           </div>
           <p className="num mt-1 text-sm text-ink-soft">
-            @{user.username} · {feet(allTime.verticalM)} ft lifetime · {allTime.days} days · {counts.followers} followers · {counts.following} following
+            @{user.username} · {feet(allTime.verticalM)} ft lifetime · {allTime.days} {allTime.days === 1 ? "day" : "days"} · {counts.followers} {counts.followers === 1 ? "follower" : "followers"} · {counts.following} following
           </p>
           {user.kit && <FitBadge kit={parseSkierKit(user.kit)} />}
           {!isMe && me && (
@@ -228,7 +228,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{g.name}</span>
-                    {g.isDefault && <span className="chip text-[10px]! text-accent">Daily driver</span>}
+                    {g.isDefault && <span className="chip text-xs! text-accent">Daily driver</span>}
                   </div>
                   <div className="mt-0.5 text-xs text-ink-soft capitalize">
                     {g.kind}
@@ -253,7 +253,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[11px] text-ink-faint">
+          <p className="mt-2 text-xs text-ink-faint">
             Gear links help keep Gapr free and ad-free. Some retailer links may earn Gapr a small commission at no extra cost to you.
           </p>
         </section>

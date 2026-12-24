@@ -367,7 +367,7 @@ export function QuiverPanel({ items }: { items: GearItemView[] }) {
         </button>
       )}
       {items.length > 0 && (
-        <p className="text-[11px] text-ink-faint">
+        <p className="text-xs text-ink-faint">
           Optional gear links help keep Gapr free and ad-free. Some retailer links may earn Gapr a small commission at no extra cost to you.
         </p>
       )}

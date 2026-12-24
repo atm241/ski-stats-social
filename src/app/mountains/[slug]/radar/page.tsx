@@ -50,7 +50,7 @@ export default async function MountainRadarPage({
         <Link href={`/mountains/${slug}`} className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> Back to {mt.name}
         </Link>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Radio size={22} className="text-good" aria-hidden /> {mt.name} Crew Radar
         </h1>
         <p className="text-sm text-ink-soft">Glanceable trail-% progress, lift ETAs, and 1-tap shouts on the 3D mountain.</p>

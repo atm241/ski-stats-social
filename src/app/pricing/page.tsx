@@ -56,7 +56,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-ink">Gapr Free</h2>
-              <span className="chip text-[10px]! uppercase">Forever</span>
+              <span className="chip text-xs!">Forever</span>
             </div>
             <div className="num flex items-baseline gap-1.5">
               <span className="text-4xl font-extrabold tracking-tight text-ink">$0</span>
@@ -84,7 +84,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-ink">Winter Pass</h2>
-              <span className="chip text-[10px]! text-accent uppercase">No auto-renew</span>
+              <span className="chip text-xs! text-accent">No auto-renew</span>
             </div>
             <div className="num flex items-baseline gap-1.5">
               <span className="text-4xl font-extrabold tracking-tight text-ink">${WINTER_PRICE_USD}</span>
@@ -119,7 +119,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               <h2 className="flex items-center gap-1.5 text-lg font-semibold text-ink">
                 <Sparkles size={16} className="text-accent" aria-hidden /> Founder Pass
               </h2>
-              <span className="rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase">
+              <span className="rounded-md border border-accent/40 bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">
                 Capped {FOUNDER_CAP}
               </span>
             </div>

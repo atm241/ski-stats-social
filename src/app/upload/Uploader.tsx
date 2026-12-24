@@ -75,21 +75,20 @@ export function Uploader() {
           setDragging(false);
           upload(e.dataTransfer.files);
         }}
-        className={`flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-16 text-center transition-colors ${
+        className={`flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center sm:py-14 transition-colors ${
           dragging ? "border-accent bg-accent-dim" : "border-line-strong bg-surface hover:border-accent/60 hover:bg-raised"
         }`}
       >
         {busy ? <Loader2 size={28} className="animate-spin text-accent" aria-hidden /> : <UploadCloud size={28} className="text-accent" aria-hidden />}
-        <span className="text-lg font-medium">{statusText ?? "Drop ski tracks or exports here"}</span>
+        <span className="text-lg font-medium" role="status">{statusText ?? "Choose your ski files, or drop them here"}</span>
         <span className="max-w-md text-sm text-ink-soft">
-          Supports <span className="text-ink">.gpx</span>, <span className="text-ink">.fit</span> (Garmin / Coros), <span className="text-ink">.slopes</span> (Slopes),{" "}
-          <span className="text-ink">.skiz / .kmz</span> (Ski Tracks), and <span className="text-ink">Strava bulk .zip</span> archives — unpacked in your browser.
+          GPX, FIT, Slopes, Ski Tracks (.skiz, .kmz) or a Strava .zip. Pick as many as you like.
         </span>
       </button>
       {/* Omit `accept` so iOS Safari doesn't grey out custom UTIs like .slopes, .fit, .skiz, and .gpx in Files / iCloud Drive. */}
       <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
 
-      {error && <p className="rounded-lg border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
 
       {results.length > 0 && (
         <ul className="card divide-y divide-line overflow-hidden">

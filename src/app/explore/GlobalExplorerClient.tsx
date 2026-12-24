@@ -162,7 +162,7 @@ export function GlobalExplorerClient({ signedIn, initialSpot }: { signedIn: bool
               key={s.name}
               type="button"
               onClick={() => selectSpot(s)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
+              className={`tap inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
                 spot.name === s.name ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-raised text-ink-soft hover:text-ink"
               }`}
             >

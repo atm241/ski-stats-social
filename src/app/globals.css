@@ -16,20 +16,20 @@
 
   --color-ink: #161c26;
   --color-ink-soft: #4e596b;
-  --color-ink-faint: #6b7688;
+  --color-ink-faint: #616b7b;
 
-  --color-accent: #cf3c1f;
-  --color-accent-strong: #b33218;
-  --color-accent-dim: rgb(207 60 31 / 0.10);
+  --color-accent: #b6351b;
+  --color-accent-strong: #962a14;
+  --color-accent-dim: rgb(182 53 27 / 0.10);
 
   /* data colours */
   --color-vert: #0369a1;
-  --color-speed: #cf3c1f;
+  --color-speed: #b6351b;
   --color-lift: #6d28d9;
-  --color-uphill: #b45309;
-  --color-good: #059669;
-  --color-warn: #b45309;
-  --color-bad: #dc2626;
+  --color-uphill: #a34b08;
+  --color-good: #047250;
+  --color-warn: #a34b08;
+  --color-bad: #c01f1f;
 
   /* trail difficulty (North American) */
   --color-green-run: #15803d;
@@ -60,7 +60,7 @@
 
   --color-ink: #edf0f5;
   --color-ink-soft: #98a2b3;
-  --color-ink-faint: #667085;
+  --color-ink-faint: #808a9e;
 
   --color-accent: #4ea8de;
   --color-accent-strong: #3894cc;
@@ -122,6 +122,43 @@ body {
   font-feature-settings: "ss01", "cv11";
 }
 
+/* Keyboard focus looks the same on every control. */
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Keep focused and linked-to content clear of the sticky header and the phone tab bar. */
+html {
+  scroll-padding: 4.5rem 0 5rem;
+}
+
+/* Safari on iPhone zooms the page when a field's text is under 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 1em) !important;
+  }
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 ::selection {
   background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
@@ -141,7 +178,7 @@ body {
   );
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors active:opacity-80 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11;
 }
 @utility btn-primary {
   @apply btn bg-accent text-bg hover:bg-accent-strong;
@@ -153,7 +190,11 @@ body {
   @apply inline-flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-0.5 text-xs font-medium text-ink-soft;
 }
 @utility input {
-  @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent/25;
+  @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent/25 pointer-coarse:min-h-11;
+}
+/* Small controls (filters, segments, text links) grow to a comfortable size on touch screens only. */
+@utility tap {
+  @apply pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center;
 }
 @utility label {
   @apply text-xs font-medium text-ink-soft;

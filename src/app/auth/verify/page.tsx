@@ -17,7 +17,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
         <Logo className="mx-auto h-10 w-10" />
         {token ? (
           <form action={verifyLogin} className="space-y-4">
-            <h1 className="text-xl font-semibold tracking-tight">{app ? `Sign in to the ${APP_NAME} app` : `Sign in to ${APP_NAME}`}</h1>
+            <h1 className="text-xl font-bold tracking-tight">{app ? `Sign in to the ${APP_NAME} app` : `Sign in to ${APP_NAME}`}</h1>
             <input type="hidden" name="token" value={token} />
             {app && <input type="hidden" name="app" value="1" />}
             {next && <input type="hidden" name="next" value={next} />}
@@ -27,7 +27,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
           </form>
         ) : (
           <>
-            <h1 className="text-xl font-semibold tracking-tight">This link is missing its token</h1>
+            <h1 className="text-xl font-bold tracking-tight">This link is missing its token</h1>
             <Link href="/login" className="btn-ghost">
               Get a new link
             </Link>

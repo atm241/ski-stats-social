@@ -76,7 +76,7 @@ export function HealthImport() {
           <li>Choose it below.</li>
         </ol>
         <p className="flex items-center gap-2 text-xs text-ink-faint">
-          <Lock size={12} aria-hidden /> The zip is read in your browser. Only ski &amp; snowboard GPS routes are uploaded; heart rate, steps and everything else stay here.
+          <Lock size={12} className="shrink-0" aria-hidden /> The zip is read in your browser. Only ski &amp; snowboard GPS routes are uploaded; heart rate, steps and everything else stay here.
         </p>
         <button type="button" className="btn-ghost" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : null}
@@ -90,7 +90,7 @@ export function HealthImport() {
         </button>
         <input ref={input} type="file" accept=".zip,application/zip" hidden onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
 
-        {phase.kind === "error" && <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-bad">{phase.message}</p>}
+        {phase.kind === "error" && <p role="alert" className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-bad">{phase.message}</p>}
         {phase.kind === "done" && (
           <p className="flex items-center gap-2 text-good">
             <Check size={15} aria-hidden /> {saved.length} new {saved.length === 1 ? "day" : "days"} imported{dupes ? `, ${dupes} already here` : ""}.

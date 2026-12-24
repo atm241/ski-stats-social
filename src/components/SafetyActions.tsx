@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MAX_REPORT_DETAILS, REPORT_REASON_LABEL, REPORT_REASONS, REPORT_TARGET_LABEL, type ReportTargetType } from "@/lib/safetyShared";
 
-const LINK = "text-xs text-ink-faint hover:text-ink";
+const LINK = "tap text-xs text-ink-faint hover:text-ink";
 
 /** Opens as soon as it's rendered; Escape and closing both go through onClose. */
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

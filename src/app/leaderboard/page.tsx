@@ -17,10 +17,10 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   const href = (o: { s?: string; m?: Metric; scope?: string }) => `/leaderboard?season=${o.s ?? season}&metric=${o.m ?? metric}${(o.scope ?? sp.scope) === "friends" ? "&scope=friends" : ""}`;
   const metricTab = (active: boolean) =>
-    `shrink-0 rounded-lg border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-      active ? "border-accent bg-accent-dim text-accent" : "border-line bg-raised text-ink-soft hover:border-line-strong hover:bg-hover hover:text-ink"
+    `-mb-px flex items-end border-b-2 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:text-[15px] pointer-coarse:min-h-11 ${
+      active ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"
     }`;
-  const pillTab = (active: boolean) => `shrink-0 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${active ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`;
+  const pillTab = (active: boolean) => `tap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${active ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`;
 
   return (
     <div className="space-y-6">
@@ -32,27 +32,28 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
+      <nav aria-label="Ranking" className="flex justify-between border-b border-line sm:justify-start sm:gap-6">
+        {METRICS.map((m) => (
+          <Link key={m} href={href({ m })} aria-current={m === metric ? "page" : undefined} className={metricTab(m === metric)}>
+            {METRIC_LABEL[m]}
+          </Link>
+        ))}
+      </nav>
+
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex max-w-full flex-wrap items-center gap-1.5" role="tablist" aria-label="Ranking">
-          {METRICS.map((m) => (
-            <Link key={m} href={href({ m })} role="tab" aria-selected={m === metric} className={metricTab(m === metric)}>
-              {METRIC_LABEL[m]}
-            </Link>
-          ))}
-        </div>
         {me && (
           <div className="flex rounded-lg border border-line bg-surface p-0.5">
-            <Link href={href({ scope: "all" })} className={pillTab(sp.scope !== "friends")}>
+            <Link href={href({ scope: "all" })} aria-current={sp.scope !== "friends" ? "true" : undefined} className={pillTab(sp.scope !== "friends")}>
               Public
             </Link>
-            <Link href={href({ scope: "friends" })} className={pillTab(sp.scope === "friends")}>
+            <Link href={href({ scope: "friends" })} aria-current={sp.scope === "friends" ? "true" : undefined} className={pillTab(sp.scope === "friends")}>
               Friends
             </Link>
           </div>
         )}
         <div className="ml-auto flex gap-1">
           {seasons.map((s) => (
-            <Link key={s} href={href({ s })} className={pillTab(s === season)}>
+            <Link key={s} href={href({ s })} aria-current={s === season ? "true" : undefined} className={pillTab(s === season)}>
               {seasonLabel(s)}
             </Link>
           ))}

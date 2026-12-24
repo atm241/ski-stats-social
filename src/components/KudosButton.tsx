@@ -4,7 +4,7 @@ import { Flame } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-const BASE = "num inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors";
+const BASE = "num tap inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors";
 const IDLE = "border-line bg-raised text-ink-soft";
 
 /**

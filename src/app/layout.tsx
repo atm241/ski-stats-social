@@ -6,6 +6,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { ActivityBell } from "@/components/ActivityBell";
 import { Logo } from "@/components/Art";
 import { Avatar } from "@/components/Avatar";
+import { KeepTheme } from "@/components/KeepTheme";
 import { LegalLinks } from "@/components/Legal";
 import { MainNav, TabBar } from "@/components/MainNav";
 import { unreadCount } from "@/lib/activity";
@@ -40,6 +41,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body className={`${geist.variable} ${geistMono.variable} relative min-h-screen antialiased`}>
+        <KeepTheme />
+        <a href="#content" className="btn-primary sr-only focus:not-sr-only focus:fixed! focus:top-2 focus:left-2 focus:z-50">
+          Skip to content
+        </a>
         <header className="sticky top-0 z-30 border-b border-line bg-bg">
           <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
             <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" title={APP_NAME}>
@@ -50,7 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <div className="ml-auto flex items-center gap-3">
               {user ? (
                 <>
-                  <Link href="/upload" className="btn-primary px-3! py-1.5! font-semibold">
+                  <Link href="/upload" className="btn-primary relative px-3! py-1.5! font-semibold after:absolute after:-inset-1 pointer-coarse:min-h-9!">
                     <Upload size={14} aria-hidden />
                     Upload
                   </Link>
@@ -60,17 +65,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   </AccountMenu>
                 </>
               ) : (
-                <Link href="/login" className="btn-primary px-3.5! py-1.5! font-semibold">
+                <Link href="/login" className="btn-primary relative px-3.5! py-1.5! font-semibold after:absolute after:-inset-1 pointer-coarse:min-h-9!">
                   Sign in
                 </Link>
               )}
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pt-6 pb-16">{children}</main>
+        <main id="content" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-16 outline-none">{children}</main>
         <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line px-4 pt-6 pb-24 text-xs text-ink-faint md:pb-6">
           <span>
-            Resort boundaries © <a className="underline hover:text-ink-soft" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
+            Resort boundaries © <a className="underline hover:text-ink" href="https://openskimap.org">OpenSkiMap</a> / OpenStreetMap contributors (ODbL).
           </span>
           <nav aria-label="About" className="flex flex-wrap gap-x-4 gap-y-1">
             <LegalLinks />

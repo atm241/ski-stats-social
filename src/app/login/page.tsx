@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-sm space-y-6 pt-10">
       <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in to {APP_NAME}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Sign in to {APP_NAME}</h1>
         <p className="mt-2 text-sm text-ink-soft">We&apos;ll email you a link. No password needed; new accounts are created automatically.</p>
       </div>
       {deleted && <p className="rounded-lg border border-line bg-raised px-4 py-3 text-sm text-ink-soft">Your account and all your days were deleted.</p>}

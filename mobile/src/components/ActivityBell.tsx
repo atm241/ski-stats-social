@@ -18,7 +18,7 @@ export function ActivityBell({ unread }: { unread: number }) {
       <Ionicons name="notifications-outline" size={23} color={C.ink} />
       {unread > 0 && (
         <View style={{ position: "absolute", top: -2, right: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", backgroundColor: C.accent }}>
-          <Text style={{ color: C.bg, fontSize: 11, fontWeight: "700" }}>{badgeText(unread)}</Text>
+          <Text style={{ color: C.bg, fontSize: 12, fontWeight: "700" }}>{badgeText(unread)}</Text>
         </View>
       )}
     </Pressable>

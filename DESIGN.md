@@ -60,7 +60,8 @@ An aerial photo you can fly around, not a toy model. Sunlit snow is white, shado
   - **Page / Resort Title:** `28px–36px`, Bold (`700–800`), tracking `-0.025em`.
   - **Card Title / Skier Name:** `16px–18px`, SemiBold (`600`).
   - **Body & 1-Line Captions:** `14px–15px`, Regular (`400`), relaxed contrast.
-  - **Micro-Labels (Stat Headers):** `11px`, Medium/SemiBold (`500–600`), `UPPERCASE`, wide tracking (`+0.08em`), `#8B95A8`.
+  - **Micro-Labels (Stat Headers):** `12px`, Medium (`500`), sentence case, `--color-ink-soft`. Nothing people read is smaller than `12px`.
+- **Contrast:** every text colour in `globals.css` (and `mobile/src/lib/theme.ts`, which must match) reaches 4.5:1 on the page, card and raised surfaces of its theme. Check all three themes before changing one.
 
 ---
 
@@ -80,6 +81,12 @@ An aerial photo you can fly around, not a toy model. Sunlit snow is white, shado
   - High-legibility 5-day multi-model snow bar strip (`ECMWF / GFS / NBM / SNOTEL`), pairing crisp white/cyan snow totals (`+14"`) with subtle frost-blue vertical bars and collapsible detail view.
 - **Mobile Live Recording HUD (Glove-Friendly):**
   - Extra-large touch targets (minimum `56px–72px` height), giant centered live vertical & speed readouts legible in bright alpine glare, and high-contrast Pause/Finish controls.
+- **Touch and Keyboard:**
+  - On touch screens, buttons and inputs are at least `44px` tall (`btn`, `input`). Small filters and text links use the `tap` utility, which grows them on touch screens only.
+  - Every control shows the same accent focus ring. Don't remove it with `outline-none`.
+  - One filled (accent) button per screen section; everything next to it is a ghost button.
+  - Pages inside a tab, and ways to rank a list, use underlined tabs. Filters use the bordered segment.
+  - Ask before deleting anything that can't be restored.
 
 ---
 

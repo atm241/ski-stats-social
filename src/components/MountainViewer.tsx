@@ -82,7 +82,7 @@ export function SunTimeSlider({ hour, onChange }: { hour: number | null; onChang
         className={`h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full ${SUN_THUMB}`}
         style={{ background: SUN_GRADIENT }}
       />
-      <button type="button" onClick={() => onChange(null)} title="Back to auto / live lighting" className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-soft hover:text-ink">
+      <button type="button" onClick={() => onChange(null)} title="Back to auto / live lighting" className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-xs text-ink-soft hover:text-ink">
         Auto
       </button>
     </div>
@@ -505,7 +505,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       const waitBadges: { lift: string; div: HTMLDivElement; obj: CSS2DObject }[] = [];
       for (const b of built.liftBases) {
         const div = document.createElement("div");
-        div.className = "rounded-full border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-lg";
+        div.className = "rounded-full border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-xs font-semibold whitespace-nowrap shadow-lg";
         const obj = new CSS2DObject(div);
         obj.position.copy(b.position).add(new THREE.Vector3(0, 48, 0));
         waitGroup.add(obj);
@@ -554,8 +554,8 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           const div = document.createElement("div");
           div.className =
             p.kind === "crew"
-              ? "flex items-center gap-1.5 rounded-full border border-white/30 bg-[#090b10]/90 px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap shadow-xl"
-              : "rounded-lg border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-[10px] font-medium text-[#e8edf5] whitespace-nowrap shadow-lg";
+              ? "flex items-center gap-1.5 rounded-full border border-white/30 bg-[#090b10]/90 px-2.5 py-0.5 text-xs font-semibold text-white whitespace-nowrap shadow-xl"
+              : "rounded-lg border border-white/15 bg-[#090b10]/90 px-2 py-0.5 text-xs font-medium text-[#e8edf5] whitespace-nowrap shadow-lg";
           const dot = document.createElement("span");
           dot.style.cssText = `display:inline-block;width:7px;height:7px;border-radius:9999px;background:${p.color};margin-right:4px;`;
           div.appendChild(dot);
@@ -769,7 +769,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           <button
             type="button"
             onClick={() => setDropPinMode(false)}
-            className="shrink-0 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-ink hover:bg-ink/10"
+            className="shrink-0 rounded-full border border-line-strong px-2 py-0.5 text-xs text-ink hover:bg-ink/10"
           >
             Cancel
           </button>
@@ -795,7 +795,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                 key={cat}
                 type="button"
                 onClick={() => setPinCat(cat)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
                   pinCat === cat ? "border-accent/60 bg-accent/15 text-ink" : "border-line bg-ink/5 text-ink-soft hover:text-ink"
                 }`}
               >
@@ -876,7 +876,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           </span>
         </div>
         {terrainLayer === "slope" && (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-xs text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Slope °</span>
             {SLOPE_KEY.map((b) => (
               <span key={b.label} className="num flex items-center gap-1">
@@ -886,7 +886,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
           </div>
         )}
         {terrainLayer === "aspect" && (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-bg/80 px-3 py-1 text-xs text-ink-soft backdrop-blur">
             <span className="font-semibold text-ink">Aspect</span>
             {ASPECT_KEY.map((b) => (
               <span key={b.label} className="flex items-center gap-1">
@@ -899,7 +899,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
 
       {/* Mobile active-layer legend pill (hidden on default snow layer) */}
       {terrainLayer !== "snow" && (
-        <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+        <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-xs text-ink-soft shadow-lg md:hidden">
           <span className="font-semibold text-ink">{terrainLayer === "slope" ? "Slope °" : "Aspect"}</span>
           {(terrainLayer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
             <span key={b.label} className="num flex items-center gap-1">
@@ -975,9 +975,9 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                   }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-ink/5 ${picked === l.i ? "text-accent" : ""}`}
                 >
-                  <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
+                  <span className="w-5 shrink-0 text-center text-xs text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                  <span className="num shrink-0 text-[11px] text-ink-faint">
+                  <span className="num shrink-0 text-xs text-ink-faint">
                     {l.pitchDeg ? `${l.pitchDeg}° ${l.aspect}` : DIFFICULTY[l.difficulty]?.label}
                   </span>
                 </button>
@@ -985,7 +985,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
             ))}
             {!shownLines.length && <li className="px-3 py-2 text-ink-faint">No line by that name on this map.</li>}
           </ul>
-          <p className="border-t border-line px-3 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
+          <p className="border-t border-line px-3 py-2 text-xs text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
         </div>
       )}
 
@@ -1326,9 +1326,9 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
                     }}
                     className={`flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-ink/5 ${picked === l.i ? "text-accent" : ""}`}
                   >
-                    <span className="w-5 shrink-0 text-center text-[11px] text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
+                    <span className="w-5 shrink-0 text-center text-xs text-ink-faint">{DIFFICULTY[l.difficulty]?.symbol}</span>
                     <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                    <span className="num shrink-0 text-[11px] text-ink-faint">
+                    <span className="num shrink-0 text-xs text-ink-faint">
                       {l.pitchDeg ? `${l.pitchDeg}° ${l.aspect}` : DIFFICULTY[l.difficulty]?.label}
                     </span>
                   </button>
@@ -1336,7 +1336,7 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
               ))}
               {!shownLines.length && <li className="px-4 py-3 text-ink-faint">No line by that name on this map.</li>}
             </ul>
-            <p className="border-t border-line px-4 py-2 text-[11px] text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
+            <p className="border-t border-line px-4 py-2 text-xs text-ink-faint">Names and lines from OpenStreetMap mappers, usually locals.</p>
           </div>
         </div>
       )}

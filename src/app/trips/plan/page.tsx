@@ -15,7 +15,7 @@ export default async function TripPlannerHubPage() {
 
   return (
     <div className="max-w-4xl space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Crew</h1>
       <SectionTabs section="crew" current="/trips/plan" />
       <p className="text-sm text-ink-soft">Pick two to six mountains, send the poll to your crew, and let everyone vote.</p>
 

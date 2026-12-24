@@ -20,18 +20,18 @@ export function Avatar({ user, size = 32 }: { user: Pick<ApiUser, "displayName" 
   const showPhoto = Boolean(user.avatarUrl) && !failed;
   return (
     <View
-      style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: `${color}26`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}40` }}
+      style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: `${color}40`, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: `${color}80` }}
     >
       {showPhoto && user.avatarUrl ? (
         <Image source={{ uri: absUrl(user.avatarUrl) }} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={user.displayName} onError={() => setFailed(true)} />
       ) : (
-        <Text style={{ color, fontSize: size * 0.36, fontWeight: "600" }}>{initials(user.displayName)}</Text>
+        <Text style={{ color: C.ink, fontSize: size * 0.36, fontWeight: "600" }}>{initials(user.displayName)}</Text>
       )}
     </View>
   );
 }
 
-const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** One ski day in a list: date, who, where, runs, top speed, vertical. Tapping opens the day. */
 export function DayRow({ day, showUser = true }: { day: ApiDaySummary; showUser?: boolean }) {
@@ -103,7 +103,7 @@ export function Button({ title, onPress, kind = "primary", disabled }: { title: 
   const { colors: C } = useTheme();
   const s = useStyles();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.btn, kind === "primary" ? s.btnPrimary : s.btnGhost, (pressed || disabled) && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => [s.btn, kind === "primary" ? s.btnPrimary : s.btnGhost, (pressed || disabled) && { opacity: 0.6 }]}>
       <Text style={[s.btnText, { color: kind === "primary" ? C.bg : C.ink }]}>{title}</Text>
     </Pressable>
   );
@@ -115,24 +115,24 @@ const makeStyles = (C: ThemeColors) =>
     screen: { flex: 1, backgroundColor: C.bg },
     center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg, padding: 24 },
     row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-    month: { color: C.inkFaint, fontSize: 10, letterSpacing: 1 },
+    month: { color: C.inkFaint, fontSize: 12 },
     date: { color: C.ink, fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] },
     title: { color: C.ink, fontSize: 15, fontWeight: "500" },
     sub: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
     vert: { color: C.vert, fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
-    unit: { color: C.inkFaint, fontSize: 10 },
+    unit: { color: C.inkFaint, fontSize: 12 },
     stat: { flexBasis: "30%", flexGrow: 1, paddingVertical: 10 },
-    statLabel: { color: C.inkFaint, fontSize: 10, letterSpacing: 1, textTransform: "uppercase" },
+    statLabel: { color: C.inkSoft, fontSize: 12 },
     statValue: { color: C.ink, fontSize: 20, fontWeight: "600", marginTop: 4, fontVariant: ["tabular-nums"] },
     statUnit: { color: C.inkSoft, fontSize: 12, fontWeight: "400" },
     sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "600" },
     card: { backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, marginHorizontal: 16, overflow: "hidden" },
-    btn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
+    btn: { minHeight: 46, justifyContent: "center", borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
     btnPrimary: { backgroundColor: C.accent },
     btnGhost: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong },
     btnText: { fontSize: 15, fontWeight: "600" },
     input: { backgroundColor: C.raised, borderWidth: 1, borderColor: C.lineStrong, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: C.ink, fontSize: 16 },
-    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 },
+    chip: { minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderRadius: 8 },
   });
 
 type Styles = ReturnType<typeof makeStyles>;

@@ -95,7 +95,7 @@ export function TripPollVoter({ initialPoll, signedIn }: { initialPoll: TripPoll
                 </div>
 
                 {opt.voters.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap gap-1.5 text-xs">
                     {opt.voters.map((v) => (
                       <span
                         key={v.username}

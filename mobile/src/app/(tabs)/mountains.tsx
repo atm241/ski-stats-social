@@ -42,7 +42,7 @@ export default function MountainsTab() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={`Search ${data.mountains.length} prebuilt 3D mountains…`}
+          placeholder={`Search ${data.mountains.length} mountains`}
           placeholderTextColor={C.inkFaint}
           style={s.input}
         />
@@ -55,9 +55,9 @@ export default function MountainsTab() {
                 onPress={() => setSort(o.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: sort === o.id }}
-                style={[s.chip, { backgroundColor: sort === o.id ? C.ink : C.surface }]}
+                style={[s.chip, { backgroundColor: sort === o.id ? C.hover : "transparent" }]}
               >
-                <Text style={{ color: sort === o.id ? C.bg : C.inkSoft, fontSize: 13, fontWeight: "600" }}>{o.label}</Text>
+                <Text style={{ color: sort === o.id ? C.ink : C.inkSoft, fontSize: 13, fontWeight: "600" }}>{o.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -76,30 +76,27 @@ export default function MountainsTab() {
         </Pressable>
       </Card>
 
-      <Section title={`3D Mountains (${shown.length})`}>
+      <Section title={`Mountains (${shown.length})`}>
         <Card>
           {shown.map((m) => (
-            <View key={m.slug} style={[s.row, { justifyContent: "space-between" }]}>
-              <Pressable onPress={() => open3D(`/mountains/${m.slug}`, m.name)} style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-                <Ionicons name="cube-outline" size={18} color={C.accent} />
-                <View style={{ flex: 1 }}>
-                  <Text style={s.title} numberOfLines={1}>
-                    {m.name}
+            <Pressable
+              key={m.slug}
+              onPress={() => open3D(`/mountains/${m.slug}`, m.name)}
+              accessibilityRole="button"
+              style={({ pressed }) => [s.row, { minHeight: 48 }, pressed && { backgroundColor: C.raised }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.title} numberOfLines={1}>
+                  {m.name}
+                </Text>
+                {snow.has(m.slug) && (
+                  <Text style={s.sub} numberOfLines={1}>
+                    <Text style={{ color: C.vert, fontWeight: "600" }}>{snowInches(snow.get(m.slug)!.next72In)}″</Text> next 3 days · {snowInches(snow.get(m.slug)!.past24In)}″ past 24h
                   </Text>
-                  {snow.has(m.slug) && (
-                    <Text style={s.sub} numberOfLines={1}>
-                      <Text style={{ color: C.vert, fontWeight: "600" }}>{snowInches(snow.get(m.slug)!.next72In)}″</Text> next 3 days · {snowInches(snow.get(m.slug)!.past24In)}″ past 24h
-                    </Text>
-                  )}
-                </View>
-              </Pressable>
-              <Pressable
-                onPress={() => open3D(`/mountains/${m.slug}/planner`, `${m.name} Planner`)}
-                style={[s.chip, { paddingVertical: 4, paddingHorizontal: 8 }]}
-              >
-                <Text style={{ color: C.accent, fontSize: 11, fontWeight: "600" }}>Tour 3D</Text>
-              </Pressable>
-            </View>
+                )}
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={C.inkFaint} />
+            </Pressable>
           ))}
           {shown.length === 0 && (
             <Text style={{ padding: 16, color: C.inkSoft, textAlign: "center" }}>

@@ -13,7 +13,7 @@ export function DayCard({ day, user }: { day: Day; user?: User }) {
   return (
     <Link href={`/days/${day.id}`} className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised">
       <div className="w-11 shrink-0 text-center">
-        <div className="text-[10px] font-medium tracking-widest text-ink-faint uppercase">{d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</div>
+        <div className="text-xs font-medium text-ink-faint">{d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</div>
         <div className="num text-xl leading-tight font-semibold">{d.getUTCDate()}</div>
       </div>
       {user && <Avatar user={user} size={32} />}
@@ -28,15 +28,15 @@ export function DayCard({ day, user }: { day: Day; user?: User }) {
       </div>
       <div className="hidden text-right sm:block">
         <div className="num text-sm">{day.runCount}</div>
-        <div className="text-[11px] text-ink-faint">runs</div>
+        <div className="text-xs text-ink-faint">runs</div>
       </div>
       <div className="hidden w-14 text-right sm:block">
         <div className="num text-sm">{mph(day.maxSpeedMps)}</div>
-        <div className="text-[11px] text-ink-faint">mph</div>
+        <div className="text-xs text-ink-faint">mph</div>
       </div>
       <div className="w-20 text-right">
         <div className="num font-semibold text-vert">{feet(day.verticalM)}</div>
-        <div className="text-[11px] text-ink-faint">ft</div>
+        <div className="text-xs text-ink-faint">ft</div>
       </div>
       <ChevronRight size={16} className="shrink-0 text-ink-faint transition-colors group-hover:text-ink-soft" aria-hidden />
     </Link>

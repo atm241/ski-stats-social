@@ -76,7 +76,7 @@ function PowcastStrip({ weather }: { weather: AlpineWeather }) {
           <div className="flex flex-col gap-0.5 bg-raised p-3">
             <span className="label flex items-center justify-between gap-1">
               <span>24h snow</span>
-              {weather.snow24FromSnotel && <span className="text-[10px] font-semibold tracking-normal text-good normal-case">SNOTEL</span>}
+              {weather.snow24FromSnotel && <span className="text-xs font-semibold tracking-normal text-good normal-case">SNOTEL</span>}
             </span>
             <span className={`num text-xl font-semibold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
               {weather.snowfall24hIn > 0 ? `+${weather.snowfall24hIn}` : weather.snowfall24hIn}&Prime;
@@ -168,7 +168,7 @@ function PowcastDrawer({
         {pow.modelsUsed.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {pow.modelsUsed.map((model) => (
-              <span key={model} className="num rounded-md border border-line bg-raised px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+              <span key={model} className="num rounded-md border border-line bg-raised px-2 py-0.5 text-xs font-medium text-ink-soft">
                 {model}
               </span>
             ))}
@@ -196,7 +196,7 @@ function PowcastDrawer({
                 <div key={d.key} className="flex h-full flex-col items-center justify-end gap-1.5">
                   <span className={`num text-sm font-semibold sm:text-base ${valTone}`}>{valLabel}</span>
                   <div className={`w-full max-w-[48px] rounded-sm transition-all ${barOpacity}`} style={{ height: `${barPx}px` }} aria-hidden />
-                  <span className={`text-[11px] font-semibold tracking-[0.08em] uppercase ${isPeak ? "text-ink" : "text-ink-soft"}`}>{dayWeekday(d.key)}</span>
+                  <span className={`text-xs font-semibold ${isPeak ? "text-ink" : "text-ink-soft"}`}>{dayWeekday(d.key)}</span>
                 </div>
               );
             })}
@@ -212,7 +212,7 @@ function PowcastDrawer({
       )}
 
       {pow.snotel && <SnotelReadout snotel={pow.snotel} />}
-      <p className="num text-[10px] text-ink-faint">
+      <p className="num text-xs text-ink-faint">
         6am–6am ski days · {method === "slr" ? "temperature snow-to-liquid ratio" : "raw model snowfall"} · ensemble median with min–max spread
       </p>
     </div>
@@ -513,21 +513,21 @@ export function MountainIntelPanel({
                           </span>
                           <span className="font-medium">{p.zone}</span>
                           {p.verifiedOnSnow && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-good/30 bg-good/10 px-1.5 py-0.5 text-[11px] font-medium text-good">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-good/30 bg-good/10 px-1.5 py-0.5 text-xs font-medium text-good">
                               <CheckCircle2 size={11} aria-hidden /> Verified on snow
                             </span>
                           )}
                           {p.visibility !== "public" && (
-                            <span className="chip text-[11px]">
+                            <span className="chip text-xs">
                               <Lock size={10} aria-hidden /> {p.visibility === "friends" ? "Crew" : "Private"}
                             </span>
                           )}
-                          <span className="num ml-auto text-[11px] text-ink-faint" suppressHydrationWarning>
+                          <span className="num ml-auto text-xs text-ink-faint" suppressHydrationWarning>
                             {hoursLeft(p.expiresAt)}
                           </span>
                         </div>
                         {p.notes && <p className="text-xs text-ink-soft">{p.notes}</p>}
-                        <div className="flex items-baseline justify-between gap-2 text-[11px] text-ink-faint">
+                        <div className="flex items-baseline justify-between gap-2 text-xs text-ink-faint">
                           <span>Posted by {p.user.displayName}</span>
                           {canPost && !p.isMine && <SafetyActions username={p.user.username} targetType="pulse" targetId={p.id} />}
                         </div>
@@ -620,7 +620,7 @@ export function MountainIntelPanel({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{c.name}</span>
                         {c.visibility !== "public" && (
-                          <span className="chip text-[11px]">
+                          <span className="chip text-xs">
                             <Lock size={10} aria-hidden /> {c.visibility === "friends" ? "Crew" : "Private"}
                           </span>
                         )}
@@ -635,7 +635,7 @@ export function MountainIntelPanel({
                         {c.trailRef && <span className="text-ink-faint">via {c.trailRef}</span>}
                       </div>
                       {c.notes && <p className="text-xs text-ink-soft">{c.notes}</p>}
-                      <div className="flex items-baseline justify-between gap-2 text-[11px] text-ink-faint">
+                      <div className="flex items-baseline justify-between gap-2 text-xs text-ink-faint">
                         <span>Added by {c.user.displayName}</span>
                         {canPost && !c.isMine && <SafetyActions username={c.user.username} targetType="line" targetId={c.id} />}
                       </div>
@@ -661,12 +661,12 @@ export function MountainIntelPanel({
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: meta.color }} />
                       <span className="truncate font-semibold">{p.title}</span>
                       {p.visibility !== "public" && (
-                        <span className="chip text-[10px]!">
+                        <span className="chip text-xs!">
                           <Lock size={9} aria-hidden /> {p.visibility}
                         </span>
                       )}
                     </div>
-                    <div className="num text-[11px] text-ink-soft">
+                    <div className="num text-xs text-ink-soft">
                       {meta.label}
                       {p.eleM ? ` · ${feet(p.eleM)} ft` : ""}
                       {" · "}by {p.author.displayName}

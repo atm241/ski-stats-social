@@ -56,7 +56,7 @@ export default async function SharedPage({ params }: Params) {
           <div className="flex items-center gap-3">
             <Avatar user={user} size={42} />
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{trip.title}</h1>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{trip.title}</h1>
               <p className="num mt-0.5 text-sm text-ink-soft">
                 {user.displayName} · {formatDateRange(trip.startDate, trip.endDate)} · <span className="font-medium text-vert">+{feet(t.verticalM)} ft</span> over {t.days}{" "}
                 {t.days === 1 ? "day" : "days"}
@@ -120,7 +120,7 @@ export default async function SharedPage({ params }: Params) {
         <div className="flex items-center gap-3">
           <Avatar user={day.user} size={40} />
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{day.resortName ?? "Backcountry"}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{day.resortName ?? "Backcountry"}</h1>
             <p className="num mt-0.5 text-sm text-ink-soft">
               {day.user.displayName} · {prettyDate(day.localDate, { month: "short", day: "numeric", year: "numeric" })} ·{" "}
               <span className="font-medium text-vert">+{feet(day.verticalM)} ft</span> over {day.runCount} runs

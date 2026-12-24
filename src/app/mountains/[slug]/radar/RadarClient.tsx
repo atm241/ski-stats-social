@@ -195,7 +195,8 @@ export function RadarClient({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={60}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-raised px-3 py-2 text-sm"
+                  aria-label="Name this radar"
+                  className="input min-w-0 flex-1"
                 />
                 <button type="submit" disabled={busy} className="btn-primary">
                   <Radio size={14} aria-hidden /> Start radar
@@ -220,7 +221,8 @@ export function RadarClient({
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 placeholder="6-char crew code (e.g. K7M2P9)"
                 maxLength={10}
-                className="num min-w-0 flex-1 rounded-lg border border-line bg-raised px-3 py-2 text-sm uppercase"
+                aria-label="Crew code"
+                className="input num min-w-0 flex-1 uppercase"
               />
               <button type="submit" disabled={busy || !joinCode.trim()} className="btn-primary">
                 Join
@@ -328,9 +330,9 @@ export function RadarClient({
                       <div className="flex items-center gap-2">
                         <span className="h-3 w-3 rounded-full" style={{ background: COLOR_HEX[m.user.color] ?? "#38bdf8" }} />
                         <span className="font-semibold">{m.user.displayName}</span>
-                        {m.isMe && <span className="chip text-[10px]">You</span>}
+                        {m.isMe && <span className="chip text-xs">You</span>}
                       </div>
-                      <span className="num text-[11px] text-ink-faint">
+                      <span className="num text-xs text-ink-faint">
                         {new Date(m.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                       </span>
                     </div>
@@ -340,7 +342,7 @@ export function RadarClient({
                         <div className="h-2 overflow-hidden rounded-full bg-raised">
                           <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${m.progressPct}%` }} />
                         </div>
-                        <div className="num flex justify-between text-[11px] text-ink-faint">
+                        <div className="num flex justify-between text-xs text-ink-faint">
                           <span>{m.trailName}</span>
                           <span>{m.progressPct}%</span>
                         </div>

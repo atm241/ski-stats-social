@@ -96,7 +96,7 @@ function AppearanceSection() {
                   </Text>
                   {isActive && (
                     <View style={{ borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: `${C.accent}22`, borderWidth: 1, borderColor: `${C.accent}66` }}>
-                      <Text style={{ color: C.accent, fontSize: 9, fontWeight: "800", letterSpacing: 1 }}>ACTIVE</Text>
+                      <Text style={{ color: C.accent, fontSize: 12, fontWeight: "600" }}>Active</Text>
                     </View>
                   )}
                 </View>

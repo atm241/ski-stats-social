@@ -263,7 +263,7 @@ export function ShareCardStudio({ photoIds, ...data }: ShareCardStudioProps) {
                       {notice === "Saved!" ? "Saved!" : "Save PNG"}
                     </button>
                   </div>
-                  <p className="text-center text-[11px] text-ink-faint">
+                  <p className="text-center text-xs text-ink-faint">
                     {format === "sticker" ? "Transparent PNG — paste it over a Story photo." : `${filename}`}
                   </p>
                 </div>

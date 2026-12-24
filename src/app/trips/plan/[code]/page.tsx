@@ -24,7 +24,7 @@ export default async function TripPollPage({ params }: { params: Promise<{ code:
         <Link href="/trips/plan" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> All trip polls
         </Link>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Compass size={24} className="text-accent" aria-hidden /> {poll.title}
         </h1>
       </header>

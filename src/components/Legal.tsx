@@ -22,7 +22,7 @@ export function LegalPage({ title, intro, dated = true, children }: { title: str
   return (
     <article className="max-w-2xl space-y-8 text-[15px] leading-relaxed text-ink-soft">
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">{title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink">{title}</h1>
         {dated && LEGAL.updated && <p className="text-sm">Last updated {LEGAL.updated}</p>}
         <p>{intro}</p>
       </header>

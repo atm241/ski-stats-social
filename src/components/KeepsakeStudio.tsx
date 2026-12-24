@@ -345,7 +345,7 @@ export function KeepsakeStudio(props: KeepsakeStudioProps) {
                     </div>
                     <div className="mt-auto space-y-2 border-t border-line pt-4">
                       <div className="text-xs font-medium text-ink">Framed Museum Print · $45</div>
-                      <p className="text-[11px] text-ink-soft">18×24&quot; archival matte stock shipped globally via print-on-demand (0% app-store tax).</p>
+                      <p className="text-xs text-ink-soft">18×24&quot; archival matte stock shipped globally via print-on-demand (0% app-store tax).</p>
                       {reserveDone ? (
                         <p className="flex items-center gap-1.5 rounded-lg border border-good/30 bg-good/10 px-2.5 py-2 text-xs text-good">
                           <Check size={13} aria-hidden /> {reserveDone}
@@ -399,7 +399,7 @@ export function KeepsakeStudio(props: KeepsakeStudioProps) {
                     </button>
                     <div className="mt-auto space-y-2 border-t border-line pt-4">
                       <div className="text-xs font-medium text-ink">Multi-Color Printed Plaque · $89–$189</div>
-                      <p className="text-[11px] text-ink-soft">Don&apos;t own a 3D printer? Reserve a finished snow-white &amp; slate plaque with your runs highlighted in color.</p>
+                      <p className="text-xs text-ink-soft">Don&apos;t own a 3D printer? Reserve a finished snow-white &amp; slate plaque with your runs highlighted in color.</p>
                       {reserveDone ? (
                         <p className="flex items-center gap-1.5 rounded-lg border border-good/30 bg-good/10 px-2.5 py-2 text-xs text-good">
                           <Check size={13} aria-hidden /> {reserveDone}

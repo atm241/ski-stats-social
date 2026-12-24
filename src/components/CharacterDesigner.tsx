@@ -339,7 +339,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
         {/* 3D Live Preview Stage */}
         <div className="relative flex flex-col justify-between border-b border-line bg-gradient-to-b from-[#1a3a6d] via-[#274c7d] to-[#111722] lg:border-r lg:border-b-0">
           <div ref={host} className={compact ? "h-[320px] w-full" : "h-[400px] w-full lg:h-full lg:min-h-[440px]"} />
-          <div className="pointer-events-none absolute top-3 left-3 rounded-lg border border-line bg-bg/70 px-2.5 py-1 text-[11px] font-medium text-ink-soft backdrop-blur">
+          <div className="pointer-events-none absolute top-3 left-3 rounded-lg border border-line bg-bg/70 px-2.5 py-1 text-xs font-medium text-ink-soft backdrop-blur">
             Drag to spin 360°
           </div>
           <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2">
@@ -355,7 +355,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
                   key={p.id}
                   type="button"
                   onClick={() => setPoseMode(p.id)}
-                  className={`rounded-md px-2.5 py-1 transition-colors ${poseMode === p.id ? "bg-ink/12 text-ink" : "text-ink-soft hover:text-ink"}`}
+                  className={`tap rounded-md px-2.5 py-1 transition-colors ${poseMode === p.id ? "bg-ink/12 text-ink" : "text-ink-soft hover:text-ink"}`}
                 >
                   {p.label}
                 </button>
@@ -368,7 +368,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
                 setKit(DEFAULT_SKIER_KIT);
               }}
               title="Reset to default"
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg/75 px-2.5 py-1 text-xs text-ink-soft backdrop-blur hover:text-ink"
+              className="tap inline-flex items-center gap-1 rounded-lg border border-line bg-bg/75 px-2.5 py-1 text-xs text-ink-soft backdrop-blur hover:text-ink"
             >
               <RotateCcw size={12} aria-hidden /> Reset
             </button>
@@ -390,7 +390,7 @@ export function CharacterDesigner({ initialKit, compact = false }: { initialKit:
                     setSaved(false);
                     setKit(p.kit);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+                  className="tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
                 >
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.kit.jacket }} />
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.kit.pants }} />

@@ -76,6 +76,6 @@ export function KudosButton({ dayId, kudos }: { dayId: string; kudos: ApiKudos }
 }
 
 const st = StyleSheet.create({
-  pill: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 7 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 99, minHeight: 40, paddingHorizontal: 14 },
   text: { fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
 });

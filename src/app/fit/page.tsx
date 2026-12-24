@@ -16,7 +16,7 @@ export default async function FitStudioPage() {
         <Link href="/settings?section=gear" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> Back to settings
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">3D replay figure</h1>
+        <h1 className="text-3xl font-bold tracking-tight">3D replay figure</h1>
         <p className="text-sm text-ink-soft">Set your skier or snowboarder style and colors for 3D day replays.</p>
       </header>
 

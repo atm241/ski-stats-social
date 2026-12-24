@@ -42,11 +42,13 @@ export function FeedView({
     { id: "backcountry", label: "Backcountry", count: counts.backcountry },
   ];
 
+  const Title = signedIn ? "h1" : "h2"; // signed out, the page opens with its own headline
+
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="flex items-baseline gap-2.5">
-          <h2 className="text-xl font-semibold tracking-tight text-ink">{everyone ? "Recent days" : "Crew feed"}</h2>
+          <Title className={`tracking-tight text-ink ${signedIn ? "text-3xl font-bold" : "text-xl font-semibold"}`}>{everyone ? "Recent days" : "Crew feed"}</Title>
           <span className="num text-xs text-ink-soft">
             {days.length} {days.length === 1 ? "day" : "days"}
           </span>
@@ -61,12 +63,12 @@ export function FeedView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(f.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                className={`tap inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   active ? "bg-raised text-ink" : "text-ink-soft hover:text-ink"
                 }`}
               >
                 <span>{f.label}</span>
-                {f.id !== "all" && f.count > 0 && <span className="num text-[11px] text-ink-faint">{f.count}</span>}
+                {f.id !== "all" && f.count > 0 && <span className="num text-xs text-ink-faint">{f.count}</span>}
               </button>
             );
           })}

@@ -163,7 +163,7 @@ export function ProfileView({ username, editable = false, links, footer }: { use
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.ink, fontSize: 24, fontWeight: "600" }}>{data.user.displayName}</Text>
           <Text style={{ color: C.inkSoft, fontSize: 13, marginTop: 2 }}>
-            @{data.user.username} · {data.followers} followers · {data.followingCount} following
+            @{data.user.username} · {data.followers} {data.followers === 1 ? "follower" : "followers"} · {data.followingCount} following
           </Text>
           {editable && (
             <Pressable onPress={openAvatarMenu} disabled={avatarBusy} style={{ alignSelf: "flex-start", marginTop: 6 }}>
@@ -172,7 +172,7 @@ export function ProfileView({ username, editable = false, links, footer }: { use
           )}
           {data.kit && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
-              <Text style={{ color: C.inkSoft, fontSize: 11, fontWeight: "600" }}>
+              <Text style={{ color: C.inkSoft, fontSize: 12, fontWeight: "600" }}>
                 {data.kit.style === "snowboard" ? `Board (${data.kit.stance})` : "Skier"} · {data.kit.headgear}
               </Text>
               {[data.kit.jacket, data.kit.pants, data.kit.headgearColor, data.kit.goggles, data.kit.boardBase].map((hex, idx) => (
@@ -184,7 +184,7 @@ export function ProfileView({ username, editable = false, links, footer }: { use
       </View>
 
       <Card style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
-        <Text style={{ color: C.inkFaint, fontSize: 10, letterSpacing: 1, marginTop: 8 }}>{seasonLabel(data.season.key)} SEASON</Text>
+        <Text style={{ color: C.inkSoft, fontSize: 13, fontWeight: "600", marginTop: 8 }}>{seasonLabel(data.season.key)} season</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
           <Stat label="Vertical" value={feet(data.season.verticalM)} unit="ft" />
           <Stat label="Days" value={String(data.season.days)} />

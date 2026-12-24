@@ -24,7 +24,7 @@ export default async function ChallengeDetailPage({ params }: { params: Promise<
         <Link href="/challenges" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
           <ArrowLeft size={12} aria-hidden /> All crew challenges
         </Link>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Trophy size={26} className="text-warn" aria-hidden /> {ch.title}
         </h1>
       </header>
