@@ -43,7 +43,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="max-w-2xl space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Crew</h1>
       <SectionTabs section="crew" current="/people" />
       <p className="text-sm text-ink-soft">Friends are people you follow who follow you back. They show up in your feed, on your friends leaderboard and in &ldquo;skied with.&rdquo;</p>
 

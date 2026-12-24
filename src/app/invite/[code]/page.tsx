@@ -55,15 +55,15 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
               <div className="grid grid-cols-3 divide-x divide-line text-center">
                 <div className="px-2">
                   <div className="num text-base font-bold text-vert">{feet(stats.verticalM)}</div>
-                  <div className="text-[11px] text-ink-soft">ft vert</div>
+                  <div className="text-xs text-ink-soft">ft vert</div>
                 </div>
                 <div className="px-2">
                   <div className="num text-base font-bold text-ink">{stats.days}</div>
-                  <div className="text-[11px] text-ink-soft">{stats.days === 1 ? "day" : "days"}</div>
+                  <div className="text-xs text-ink-soft">{stats.days === 1 ? "day" : "days"}</div>
                 </div>
                 <div className="px-2">
                   <div className="num text-base font-bold text-ink">{stats.resorts}</div>
-                  <div className="text-[11px] text-ink-soft">{stats.resorts === 1 ? "resort" : "resorts"}</div>
+                  <div className="text-xs text-ink-soft">{stats.resorts === 1 ? "resort" : "resorts"}</div>
                 </div>
               </div>
             </div>

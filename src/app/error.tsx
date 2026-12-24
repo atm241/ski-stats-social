@@ -12,7 +12,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   return (
     <div className="mx-auto max-w-md py-24 text-center">
       <div className="label">Something broke</div>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Yard sale</h1>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight">Yard sale</h1>
       <p className="mt-2 text-ink-soft">This page hit an error. Your days are safe; try again, or head back home.</p>
       <div className="mt-6 flex justify-center gap-2">
         <button type="button" onClick={() => retry()} className="btn-primary">

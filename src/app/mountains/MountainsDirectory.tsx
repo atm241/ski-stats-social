@@ -34,9 +34,9 @@ export function MountainsDirectory({ mountains, snow: initialSnow }: { mountains
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${mountains.length} mountains (Alta, Jackson Hole, Whistler…)`}
+            placeholder={`Search ${mountains.length} mountains`}
             aria-label="Search mountains"
-            className="w-full rounded-xl border border-line bg-surface py-2.5 pr-4 pl-10 text-sm focus:border-accent focus:outline-none"
+            className="w-full rounded-xl border border-line bg-surface py-2.5 pr-4 pl-10 text-sm focus:border-accent"
           />
         </div>
         {report && (
@@ -47,7 +47,7 @@ export function MountainsDirectory({ mountains, snow: initialSnow }: { mountains
                 type="button"
                 onClick={() => setSort(o.id)}
                 aria-pressed={sort === o.id}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${sort === o.id ? "bg-ink text-bg" : "text-ink-soft hover:text-ink"}`}
+                className={`tap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${sort === o.id ? "bg-raised text-ink" : "text-ink-soft hover:text-ink"}`}
               >
                 {o.label}
               </button>

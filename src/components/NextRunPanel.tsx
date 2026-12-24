@@ -106,7 +106,7 @@ export function NextRunPanel({ slug, candidates, hasSkied }: { slug: string; can
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {r.reasons.map((reason) => (
-                  <span key={reason} className="rounded-md border border-line bg-bg/60 px-2 py-0.5 text-[11px] text-ink-soft">
+                  <span key={reason} className="rounded-md border border-line bg-bg/60 px-2 py-0.5 text-xs text-ink-soft">
                     {reason}
                   </span>
                 ))}

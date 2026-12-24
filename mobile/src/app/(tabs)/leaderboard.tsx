@@ -35,7 +35,7 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
   const { colors: C } = useTheme();
   const s = useStyles();
   return (
-    <Pressable onPress={onPress} style={[s.chip, { backgroundColor: active ? C.hover : "transparent" }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={[s.chip, { backgroundColor: active ? C.hover : "transparent" }]}>
       <Text style={{ color: active ? C.ink : C.inkSoft, fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
@@ -96,7 +96,7 @@ export default function LeaderboardScreen() {
   );
 }
 
-/** Stitch podium: a featured #01 card, then #02 and #03 side by side. Handles 1–3 skiers. */
+/** A featured #1 card, then #2 and #3 side by side. Handles 1–3 skiers. */
 function Podium({ rows, metric, meUsername }: { rows: Row[]; metric: string; meUsername?: string }) {
   const [first, ...others] = rows;
   return (
@@ -114,7 +114,7 @@ function Podium({ rows, metric, meUsername }: { rows: Row[]; metric: string; meU
   );
 }
 
-const rankLabel = (rank: number) => `#${String(rank).padStart(2, "0")}`;
+const rankLabel = (rank: number) => `#${rank}`;
 
 function FeaturedCard({ row, metric, isMe }: { row: Row; metric: string; isMe: boolean }) {
   const { colors: C } = useTheme();

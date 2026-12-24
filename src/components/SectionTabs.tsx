@@ -22,7 +22,7 @@ export function SectionTabs({ section, current }: { section: keyof typeof SECTIO
           key={t.href}
           href={t.href}
           aria-current={t.href === current ? "page" : undefined}
-          className={`-mb-px border-b-2 pb-2.5 text-[15px] font-medium transition-colors ${
+          className={`-mb-px flex items-end border-b-2 pb-2.5 text-[15px] pointer-coarse:min-h-11 font-medium transition-colors ${
             t.href === current ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"
           }`}
         >

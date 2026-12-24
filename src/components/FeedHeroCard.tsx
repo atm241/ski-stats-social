@@ -170,7 +170,7 @@ function RouteTopoStage({ day, heroIsUphillOnly, heroVertM }: { day: FeedDayItem
 
       {/* Top coordinate & elevation readout + crisp north tick */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3">
-        <span className="num text-[11px] text-ink-soft">
+        <span className="num text-xs text-ink-soft">
           {route
             ? `${route.coordLabel} · ${route.minEleFt.toLocaleString("en-US")}–${route.maxEleFt.toLocaleString("en-US")} ft`
             : day.peakEleM > 0
@@ -178,7 +178,7 @@ function RouteTopoStage({ day, heroIsUphillOnly, heroVertM }: { day: FeedDayItem
               : "Elevation profile"}
         </span>
         {route && (
-          <div className="flex flex-col items-center text-[10px] leading-none font-semibold text-ink-soft" aria-hidden="true">
+          <div className="flex flex-col items-center text-xs leading-none font-semibold text-ink-soft" aria-hidden="true">
             <span>N</span>
             <span className="mt-0.5 block h-2.5 w-px bg-ink-soft" />
           </div>
@@ -204,7 +204,7 @@ function RouteTopoStage({ day, heroIsUphillOnly, heroVertM }: { day: FeedDayItem
               {miniProfile.runPath && <path d={miniProfile.runPath} stroke="var(--color-vert)" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />}
             </svg>
           )}
-          <div className="num flex items-center gap-2.5 text-[11px] text-ink-soft">
+          <div className="num flex items-center gap-2.5 text-xs text-ink-soft">
             {day.skiTimeS > 0 && <span>Ski {duration(day.skiTimeS * 1000)}</span>}
             {day.skinTimeS > 0 && <span>Skin {duration(day.skinTimeS * 1000)}</span>}
             {day.liftTimeS > 0 && day.skinTimeS === 0 && <span>Lift {duration(day.liftTimeS * 1000)}</span>}
@@ -250,7 +250,7 @@ export function FeedHeroCard({ day, viewerId }: { day: FeedDayItem; viewerId: st
             </div>
             <p className="mt-0.5 text-xs text-ink-soft">
               {prettyDate(day.localDate)} · {kindLabel}
-              {day.peakEleM > 0 && <span className="num text-ink-faint"> · {feet(day.peakEleM)} ft peak</span>}
+              {day.peakEleM > 0 && <span className="num"> · {feet(day.peakEleM)} ft peak</span>}
             </p>
           </div>
         </div>
@@ -361,16 +361,17 @@ export function FeedHeroCard({ day, viewerId }: { day: FeedDayItem; viewerId: st
             />
             <Link
               href={`/days/${day.id}#comments`}
-              className="num inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+              aria-label={`${day.commentCount} ${day.commentCount === 1 ? "comment" : "comments"}`}
+              className="num tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
             >
               <MessageSquare size={14} aria-hidden />
               <span>{day.commentCount}</span>
-              <span className="font-sans">{day.commentCount === 1 ? "comment" : "comments"}</span>
+              <span className="hidden font-sans sm:inline">{day.commentCount === 1 ? "comment" : "comments"}</span>
             </Link>
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href={`/days/${day.id}`} className="btn-ghost px-3! py-1.5! text-xs!">
+            <Link href={`/days/${day.id}`} className="btn-ghost hidden! px-3! py-1.5! text-xs! sm:inline-flex!">
               Details
             </Link>
             <Link href={`/days/${day.id}/replay`} className="btn-ghost px-3! py-1.5! text-xs! font-semibold!">

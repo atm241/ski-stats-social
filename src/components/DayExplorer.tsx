@@ -100,7 +100,7 @@ export function DayExplorer({ track, segments, labels, timeZone, runs }: { track
                   Whole day
                 </button>
               )}
-              <div className="inline-flex rounded-lg border border-line bg-raised p-0.5 text-[11px] font-medium" role="group" aria-label="2D map basemap">
+              <div className="inline-flex rounded-lg border border-line bg-raised p-0.5 text-xs font-medium" role="group" aria-label="2D map basemap">
                 {(
                   [
                     { id: "satellite", label: "Satellite" },
@@ -113,7 +113,7 @@ export function DayExplorer({ track, segments, labels, timeZone, runs }: { track
                     type="button"
                     onClick={() => setMapStyle(m.id)}
                     aria-pressed={mapStyle === m.id}
-                    className={`rounded-md px-2 py-0.5 transition-colors ${mapStyle === m.id ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
+                    className={`tap rounded-md px-2 py-0.5 transition-colors ${mapStyle === m.id ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
                   >
                     {m.label}
                   </button>
@@ -173,7 +173,7 @@ function SegRow({ item, seg, label, active, onClick, fmtTime, social }: { item: 
           </div>
           <div className="text-right">
             <div className="num text-[15px] font-semibold text-vert">{ft(seg.verticalM)}</div>
-            <div className="text-[11px] text-ink-faint">ft</div>
+            <div className="text-xs text-ink-faint">ft</div>
           </div>
         </button>
         {social ? <RunActions social={social} /> : <span className="w-4 shrink-0" />}
@@ -293,7 +293,7 @@ function Profile({
       <figcaption className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex rounded-lg border border-line bg-raised p-0.5 text-xs font-medium">
           {(["ele", "speed"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMetric(m)} className={`rounded-md px-3 py-1 ${metric === m ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}>
+            <button key={m} type="button" onClick={() => setMetric(m)} aria-pressed={metric === m} className={`tap rounded-md px-3 py-1 ${metric === m ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}>
               {m === "ele" ? "Altitude" : "Speed"}
             </button>
           ))}
@@ -334,13 +334,13 @@ function Profile({
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--color-line)" />
-              <text x={PAD.l - 8} y={y(v)} textAnchor="end" dominantBaseline="middle" className="num fill-ink-faint text-[11px]">
+              <text x={PAD.l - 8} y={y(v)} textAnchor="end" dominantBaseline="middle" className="num fill-ink-faint text-xs">
                 {Math.round(v).toLocaleString()}
               </text>
             </g>
           ))}
           {hours.map((t) => (
-            <text key={t} x={x(t)} y={H - 6} textAnchor="middle" className="num fill-ink-faint text-[11px]">
+            <text key={t} x={x(t)} y={H - 6} textAnchor="middle" className="num fill-ink-faint text-xs">
               {fmtTime(t)}
             </text>
           ))}
@@ -564,7 +564,7 @@ function TrackMap({
         {hp && <circle cx={view.px(hp)} cy={view.py(hp)} r="6" fill="var(--color-speed)" stroke="var(--color-bg)" strokeWidth="2" />}
       </svg>
       {hasBasemap && (
-        <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-bg/75 px-1.5 py-0.5 text-[9px] text-ink-soft backdrop-blur">
+        <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-bg/75 px-1.5 py-0.5 text-xs text-ink-soft backdrop-blur">
           © Esri {mapStyle === "satellite" ? "World Imagery" : "World Topo"}
         </span>
       )}
@@ -610,12 +610,12 @@ function RunActions({ social }: { social: RunSocial[number] }) {
     });
   };
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center gap-1 px-3">
+    <div className="flex shrink-0 flex-col items-center justify-center gap-1 px-3 pointer-coarse:px-0">
       {social.signedIn === false ? (
         <Link
           href="/login"
           title="Sign in to like this run"
-          className="num flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-[#f472b6]"
+          className="num flex items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-xs pointer-coarse:min-h-8 pointer-coarse:min-w-11 text-ink-faint transition-colors hover:text-[#f472b6]"
         >
           <Heart size={13} fill="none" aria-hidden />
           {state.likes > 0 && state.likes}
@@ -627,13 +627,13 @@ function RunActions({ social }: { social: RunSocial[number] }) {
           disabled={!social.canLike || pending}
           title={social.canLike ? (state.liked ? "Unlike this run" : "Like this run") : "Likes"}
           aria-pressed={state.liked}
-          className={`num flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs transition-colors ${state.liked ? "text-[#f472b6]" : "text-ink-faint"} ${social.canLike ? "hover:text-[#f472b6]" : "cursor-default"}`}
+          className={`num flex items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-xs pointer-coarse:min-h-8 pointer-coarse:min-w-11 transition-colors ${state.liked ? "text-[#f472b6]" : "text-ink-faint"} ${social.canLike ? "hover:text-[#f472b6]" : "cursor-default"}`}
         >
           <Heart size={13} fill={state.liked ? "currentColor" : "none"} aria-hidden />
           {state.likes > 0 && state.likes}
         </button>
       )}
-      <Link href={social.board} title="This trail's leaderboard" className="text-ink-faint hover:text-accent">
+      <Link href={social.board} title="This trail's leaderboard" aria-label="This trail's leaderboard" className="flex items-center justify-center text-ink-faint hover:text-accent pointer-coarse:min-h-8 pointer-coarse:min-w-11">
         <Trophy size={13} aria-hidden />
       </Link>
     </div>

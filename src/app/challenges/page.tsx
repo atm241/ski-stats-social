@@ -23,7 +23,7 @@ export default async function ChallengesHubPage() {
 
   return (
     <div className="max-w-4xl space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Crew</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Crew</h1>
       <SectionTabs section="crew" current="/challenges" />
       <p className="text-sm text-ink-soft">Set a season goal with friends, such as 100,000 ft or five resorts. Progress updates on its own as you upload days.</p>
 
@@ -37,12 +37,12 @@ export default async function ChallengesHubPage() {
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold group-hover:text-accent">{c.title}</span>
                     {c.joined && (
-                      <span className="chip border-good/40! bg-good/10! text-[10px]! text-good">
+                      <span className="chip border-good/40! bg-good/10! text-xs! text-good">
                         <CheckCircle2 size={10} aria-hidden /> Joined
                       </span>
                     )}
                     {c.visibility === "friends" && (
-                      <span className="chip text-[10px]!">
+                      <span className="chip text-xs!">
                         <Lock size={9} aria-hidden /> Crew
                       </span>
                     )}
@@ -64,7 +64,7 @@ export default async function ChallengesHubPage() {
                     <Users size={11} aria-hidden /> {c.memberCount} <ArrowRight size={12} aria-hidden />
                   </span>
                 </div>
-                <div className="text-[11px] text-ink-faint">
+                <div className="text-xs text-ink-faint">
                   {CHALLENGE_METRICS[c.metric].label} · hosted by {c.creatorName}
                 </div>
               </Link>

@@ -234,7 +234,7 @@ export function TourPlanner3D({
           m.position.set(x, y, z);
           routeGroup.add(m);
           const badge = document.createElement("div");
-          badge.className = "rounded-full border border-white/70 px-1.5 text-[10px] leading-4 font-bold text-[#090b10]";
+          badge.className = "rounded-full border border-white/70 px-1.5 text-xs leading-4 font-bold text-[#090b10]";
           badge.style.background = waypointColor(idx, wps.length);
           badge.textContent = waypointLetter(idx);
           const label = new CSS2DObject(badge);
@@ -490,7 +490,7 @@ export function TourPlanner3D({
             {drawMode ? "Click anywhere on the snow to drop waypoints · drag to orbit" : "Orbit mode · switch to Draw Route to click waypoints"}
           </div>
           {layer === "slope" && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-xs text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Slope °</span>
               {SLOPE_KEY.map((b) => (
                 <span key={b.label} className="num flex items-center gap-1">
@@ -500,7 +500,7 @@ export function TourPlanner3D({
             </div>
           )}
           {layer === "aspect" && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-[11px] text-ink-soft backdrop-blur">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg/80 px-3 py-1 text-xs text-ink-soft backdrop-blur">
               <span className="font-semibold text-ink">Aspect</span>
               {ASPECT_KEY.map((b) => (
                 <span key={b.label} className="flex items-center gap-1">
@@ -513,7 +513,7 @@ export function TourPlanner3D({
 
         {/* Mobile active-layer legend pill (hidden on snow layer) */}
         {layer !== "snow" && (
-          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-[11px] text-ink-soft shadow-lg md:hidden">
+          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-bg/92 py-1 pr-1.5 pl-2.5 text-xs text-ink-soft shadow-lg md:hidden">
             <span className="font-semibold text-ink">{layer === "slope" ? "Slope °" : "Aspect"}</span>
             {(layer === "slope" ? SLOPE_KEY : ASPECT_KEY).map((b) => (
               <span key={b.label} className="num flex items-center gap-1">
@@ -686,7 +686,7 @@ export function TourPlanner3D({
                 </p>
 
                 <section className="space-y-2">
-                  <h3 className="label text-[10px]">Terrain Layer</h3>
+                  <h3 className="label text-xs">Terrain Layer</h3>
                   <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line bg-raised p-1" role="group" aria-label="Terrain layer">
                     {(
                       [
@@ -709,7 +709,7 @@ export function TourPlanner3D({
                 </section>
 
                 <section className="space-y-2">
-                  <h3 className="label text-[10px]">Lighting &amp; Tools</h3>
+                  <h3 className="label text-xs">Lighting &amp; Tools</h3>
                   <button
                     type="button"
                     onClick={() => {
@@ -751,7 +751,7 @@ export function TourPlanner3D({
                   </div>
                 </section>
 
-                <section className="space-y-2 border-t border-line pt-3 text-[11px] text-ink-soft">
+                <section className="space-y-2 border-t border-line pt-3 text-xs text-ink-soft">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">Slope °</span>
                     {SLOPE_KEY.map((b) => (
@@ -870,7 +870,7 @@ export function TourPlanner3D({
                     );
                   })}
                 </svg>
-                <div className="num mt-1 flex justify-between text-[11px] text-ink-faint">
+                <div className="num mt-1 flex justify-between text-xs text-ink-faint">
                   <span>Min {feet(svgProfile.minEle)} ft</span>
                   <span>Colored by real LiDAR pitch (green &lt;27°, yellow 27°, amber 30°, red 35°, purple 40°+)</span>
                   <span>Max {feet(svgProfile.maxEle)} ft</span>
@@ -890,7 +890,7 @@ export function TourPlanner3D({
                     className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors outline-none ${on ? "border-accent/60 bg-accent/10" : "border-line bg-raised"}`}
                   >
                     <span
-                      className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-[#090b10] transition-shadow ${on ? "ring-2 ring-white" : ""}`}
+                      className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-xs font-bold text-[#090b10] transition-shadow ${on ? "ring-2 ring-white" : ""}`}
                       style={{ background: waypointColor(idx, stops.length) }}
                       aria-hidden
                     >
@@ -958,7 +958,7 @@ export function TourPlanner3D({
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{t.name}</span>
                     {t.visibility !== "public" && (
-                      <span className="chip text-[10px]">
+                      <span className="chip text-xs">
                         <Lock size={9} aria-hidden /> {t.visibility}
                       </span>
                     )}

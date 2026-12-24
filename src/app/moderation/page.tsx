@@ -18,7 +18,7 @@ export default async function ModerationPage() {
   return (
     <div className="max-w-3xl space-y-8">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Reports</h1>
         <p className="mt-1 text-sm text-ink-soft">Oldest first. The community rules say you aim to review these within 24 hours.</p>
       </header>
 

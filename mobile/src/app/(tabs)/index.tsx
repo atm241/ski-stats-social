@@ -60,17 +60,19 @@ export default function FeedScreen() {
       ListHeaderComponent={
         <View>
           <Tabs.Screen options={{ headerRight: unread === undefined ? undefined : () => <ActivityBell unread={unread} /> }} />
-          <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }}>
-            {data.me ? `Signed in as ${data.me.displayName}` : "Recent days from everyone. Sign in on the You tab to see your crew."}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
+          {!data.me && (
+            <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingBottom: 10 }}>Recent days from everyone. Sign in on the You tab to see your crew.</Text>
+          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 }}>
             {FILTERS.map((f) => {
               const active = f === filter;
               return (
                 <Pressable
                   key={f}
                   onPress={() => setFilter(f)}
-                  style={{ borderRadius: 99, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7, borderColor: active ? C.accent : C.line, backgroundColor: active ? `${C.accent}22` : C.surface }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={{ minHeight: 40, justifyContent: "center", borderRadius: 99, borderWidth: 1, paddingHorizontal: 16, borderColor: active ? C.accent : C.line, backgroundColor: active ? `${C.accent}22` : C.surface }}
                 >
                   <Text style={{ color: active ? C.accent : C.inkSoft, fontSize: 13, fontWeight: "600" }}>{f}</Text>
                 </Pressable>
@@ -85,16 +87,10 @@ export default function FeedScreen() {
   );
 }
 
-function badgeFor(day: ApiDaySummary, C: ThemeColors) {
-  if (isBackcountry(day)) return { label: "Backcountry", color: C.uphill };
-  return { label: "Resort", color: C.accent };
-}
-
-/** Stitch "Alpine Hero Card": who/where/when, a big vert callout, top speed, and a 3-stat strip. */
+/** Who, where and when, a big vert callout and a 3-stat strip. Only backcountry days get a badge; resort days are the norm. */
 function HeroCard({ day }: { day: ApiFeedDay }) {
   const { colors: C } = useTheme();
   const st = useMemo(() => cardStyles(C), [C]);
-  const badge = badgeFor(day, C);
   const topMph = (day.maxSpeedMps * MPH_PER_MPS).toFixed(1);
   const showUphill = isBackcountry(day) && day.uphillM > 0;
   const caption = day.caption?.trim();
@@ -119,9 +115,11 @@ function HeroCard({ day }: { day: ApiFeedDay }) {
               {day.resortName ?? "Backcountry"} · {prettyDate(day.localDate, { weekday: "short", month: "short", day: "numeric" })}
             </Text>
           </View>
-          <View style={[st.badge, { borderColor: `${badge.color}66`, backgroundColor: `${badge.color}1f` }]}>
-            <Text style={[st.badgeText, { color: badge.color }]}>{badge.label.toUpperCase()}</Text>
-          </View>
+          {isBackcountry(day) && (
+            <View style={st.badge}>
+              <Text style={st.badgeText}>Backcountry</Text>
+            </View>
+          )}
         </View>
 
         {photos.length > 0 && (
@@ -137,25 +135,18 @@ function HeroCard({ day }: { day: ApiFeedDay }) {
         )}
 
         <View style={st.band}>
-          <View style={{ flex: 1 }}>
-            <Text style={st.bandLabel}>VERTICAL</Text>
-            <Text style={st.vert} numberOfLines={1} adjustsFontSizeToFit>
-              +{feet(day.verticalM)}
-              <Text style={st.vertUnit}> ft</Text>
-            </Text>
-          </View>
-          <View style={[st.speedPill, { borderColor: `${C.speed}66`, backgroundColor: `${C.speed}1a` }]}>
-            <Ionicons name="speedometer" size={12} color={C.speed} />
-            <Text style={[st.speedText, { color: C.speed }]}>{topMph} mph</Text>
-          </View>
+          <Text style={st.vert} numberOfLines={1} adjustsFontSizeToFit>
+            {feet(day.verticalM)}
+            <Text style={st.vertUnit}> ft vert</Text>
+          </Text>
         </View>
 
         <View style={st.strip}>
           <StripStat label="Runs" value={String(day.runCount)} st={st} />
           <View style={st.divider} />
-          <StripStat label="Max mph" value={topMph} st={st} />
+          <StripStat label="Top mph" value={topMph} st={st} />
           <View style={st.divider} />
-          {showUphill ? <StripStat label="Uphill" value={`${feet(day.uphillM)} ft`} st={st} /> : <StripStat label="Dist" value={`${miles(day.distanceM)} mi`} st={st} />}
+          {showUphill ? <StripStat label="Uphill" value={`${feet(day.uphillM)} ft`} st={st} /> : <StripStat label="Distance" value={`${miles(day.distanceM)} mi`} st={st} />}
         </View>
 
         {caption ? (
@@ -186,7 +177,7 @@ function StripStat({ label, value, st }: { label: string; value: string; st: Ret
       <Text style={st.stripValue} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={st.stripLabel}>{label.toUpperCase()}</Text>
+      <Text style={st.stripLabel}>{label}</Text>
     </View>
   );
 }
@@ -203,17 +194,14 @@ const cardStyles = (C: ThemeColors) =>
     header: { flexDirection: "row", alignItems: "center", gap: 10 },
     name: { color: C.ink, fontSize: 15, fontWeight: "600" },
     meta: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
-    badge: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 4 },
-    badgeText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
-    band: { flexDirection: "row", alignItems: "flex-end", gap: 10, marginTop: 16 },
-    bandLabel: { color: C.inkFaint, fontSize: 10, fontWeight: "700", letterSpacing: 1.2, marginBottom: 2 },
+    badge: { borderWidth: 1, borderColor: `${C.uphill}66`, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 4 },
+    badgeText: { color: C.uphill, fontSize: 12, fontWeight: "600" },
+    band: { marginTop: 12 },
     vert: { color: C.vert, fontSize: 40, fontWeight: "800", letterSpacing: -1, fontVariant: ["tabular-nums"] },
     vertUnit: { color: C.inkSoft, fontSize: 16, fontWeight: "700", letterSpacing: 0 },
-    speedPill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 8 },
-    speedText: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
     strip: { flexDirection: "row", alignItems: "center", marginTop: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: C.raised, borderWidth: 1, borderColor: C.line },
     divider: { width: 1, alignSelf: "stretch", backgroundColor: C.line },
     stripValue: { color: C.ink, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
-    stripLabel: { color: C.inkFaint, fontSize: 9, fontWeight: "700", letterSpacing: 1, marginTop: 2 },
+    stripLabel: { color: C.inkSoft, fontSize: 12, marginTop: 2 },
     caption: { color: C.ink, fontSize: 15, lineHeight: 20, marginTop: 12 },
   });

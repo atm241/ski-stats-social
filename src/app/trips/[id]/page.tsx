@@ -39,7 +39,7 @@ export default async function TripPage({ params }: Params) {
               <Avatar user={user} size={22} />
               {user.displayName} · Trip chapter
             </Link>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{trip.title}</h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{trip.title}</h1>
             <p className="num mt-1 text-sm text-ink-soft">
               {formatDateRange(trip.startDate, trip.endDate)} · {t.days} ski {t.days === 1 ? "day" : "days"}
               {trip.primaryResort ? ` · ${trip.primaryResort}` : ""}

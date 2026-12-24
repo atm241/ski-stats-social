@@ -228,7 +228,7 @@ function StandingsRow({ row, metric, max, highlight }: { row: LeaderboardRow; me
             </span>
             <span className="num shrink-0 text-base font-semibold text-ink">
               {v.value}
-              <span className="ml-1 font-sans text-[11px] font-normal text-ink-soft">{v.unit}</span>
+              <span className="ml-1 font-sans text-xs font-normal text-ink-soft">{v.unit}</span>
             </span>
           </div>
           <div className="mt-1.5 flex items-center gap-3">
@@ -259,7 +259,7 @@ function CompactRow({ row, metric, highlight }: { row: LeaderboardRow; metric: M
             </span>
             <span className="num shrink-0 text-sm font-semibold">
               {v.value}
-              <span className="ml-1 font-sans text-[11px] font-normal text-ink-soft">{v.unit}</span>
+              <span className="ml-1 font-sans text-xs font-normal text-ink-soft">{v.unit}</span>
             </span>
           </div>
         </div>

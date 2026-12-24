@@ -136,7 +136,7 @@ export function PassButton({
         </button>
       )}
       {!signedIn && stripeLive && (
-        <p className="text-center text-[11px] text-ink-faint">
+        <p className="text-center text-xs text-ink-faint">
           <Link href="/login?next=/pricing" className="underline hover:text-ink-soft">
             Sign in
           </Link>{" "}

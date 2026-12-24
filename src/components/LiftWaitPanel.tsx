@@ -43,17 +43,17 @@ export function LiftWaitPanel({ lifts }: { lifts: LiftWaitSummary[] }) {
                 key={dt.key}
                 type="button"
                 onClick={() => setDayType(dt.key)}
-                className={`rounded-md px-2 py-1 transition-colors ${dayType === dt.key ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
+                className={`tap rounded-md px-2 py-1 transition-colors ${dayType === dt.key ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
               >
                 {dt.label}
               </button>
             ))}
           </div>
-          <div className="inline-flex rounded-lg border border-line bg-raised p-0.5">
+          <div className="inline-flex flex-wrap rounded-lg border border-line bg-raised p-0.5">
             <button
               type="button"
               onClick={() => setHour(null)}
-              className={`rounded-md px-2 py-1 transition-colors ${hour === null ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
+              className={`tap rounded-md px-2 py-1 transition-colors ${hour === null ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
             >
               All day
             </button>
@@ -62,7 +62,7 @@ export function LiftWaitPanel({ lifts }: { lifts: LiftWaitSummary[] }) {
                 key={h}
                 type="button"
                 onClick={() => setHour(h)}
-                className={`num rounded-md px-2 py-1 transition-colors ${hour === h ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
+                className={`tap num rounded-md px-2 py-1 transition-colors ${hour === h ? "bg-hover text-ink" : "text-ink-soft hover:text-ink"}`}
               >
                 {fmtHour(h)}
               </button>
@@ -80,7 +80,7 @@ export function LiftWaitPanel({ lifts }: { lifts: LiftWaitSummary[] }) {
               <Armchair size={14} className="shrink-0 text-lift" aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{r.lift}</div>
-                <div className="num text-[11px] text-ink-faint">
+                <div className="num text-xs text-ink-faint">
                   peak {fmtWait(r.p80S)} · {r.samples} {r.samples === 1 ? "ride" : "rides"}
                 </div>
               </div>

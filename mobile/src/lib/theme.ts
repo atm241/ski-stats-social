@@ -34,7 +34,7 @@ const OBSIDIAN: ThemeColors = {
   lineStrong: "#363e4d",
   ink: "#edf0f5",
   inkSoft: "#98a2b3",
-  inkFaint: "#667085",
+  inkFaint: "#808a9e",
   accent: "#4ea8de",
   vert: "#56b4e9",
   speed: "#e86a4a",
@@ -54,7 +54,7 @@ const ALPENGLOW: ThemeColors = {
   lineStrong: "#58423c",
   ink: "#e7dff5",
   inkSoft: "#bba8b4",
-  inkFaint: "#7e6f80",
+  inkFaint: "#918293",
   accent: "#ff7a59",
   vert: "#ff7a59",
   speed: "#ffc640",
@@ -74,20 +74,20 @@ const PAPER: ThemeColors = {
   lineStrong: "#c2bdb0",
   ink: "#161c26",
   inkSoft: "#4e596b",
-  inkFaint: "#6b7688",
-  accent: "#cf3c1f",
+  inkFaint: "#616b7b",
+  accent: "#b6351b",
   vert: "#0369a1",
-  speed: "#cf3c1f",
+  speed: "#b6351b",
   lift: "#6d28d9",
-  uphill: "#b45309",
-  good: "#059669",
-  bad: "#dc2626",
+  uphill: "#a34b08",
+  good: "#047250",
+  bad: "#c01f1f",
 };
 
 export const PALETTES: Record<GaprThemeName, ThemeColors> = { obsidian: OBSIDIAN, alpenglow: ALPENGLOW, paper: PAPER };
 
 export const THEME_META: Record<GaprThemeName, { label: string; blurb: string; swatches: string[] }> = {
-  paper: { label: "Swiss Paper", blurb: "Warm paper canvas with high contrast for bright daylight.", swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"] },
+  paper: { label: "Swiss Paper", blurb: "Warm paper canvas with high contrast for bright daylight.", swatches: ["#f6f5f1", "#b6351b", "#0369a1", "#161c26"] },
   obsidian: { label: "Alpine Slate", blurb: "Flat matte charcoal slate for low-light viewing.", swatches: ["#111317", "#4ea8de", "#e86a4a", "#34d399"] },
   alpenglow: { label: "Alpenglow", blurb: "Warm dusk basalt with coral and amber accents.", swatches: ["#151120", "#ff7a59", "#ffc640", "#7bd0ff"] },
 };

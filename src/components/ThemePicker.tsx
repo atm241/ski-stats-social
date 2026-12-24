@@ -22,7 +22,7 @@ const THEMES: {
     id: "paper",
     name: "Swiss Paper",
     description: "Warm paper canvas with high contrast for bright daylight.",
-    swatches: ["#f6f5f1", "#cf3c1f", "#0369a1", "#161c26"],
+    swatches: ["#f6f5f1", "#b6351b", "#0369a1", "#161c26"],
   },
   {
     id: "obsidian",

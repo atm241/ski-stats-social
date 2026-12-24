@@ -125,7 +125,7 @@ export default async function SeasonWrappedPage({ params }: { params: Promise<{ 
             <Link href={`/u/${user.username}?season=${season}`} className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
               <ArrowLeft size={12} aria-hidden /> Back to @{user.username}
             </Link>
-            <h1 className="mt-0.5 flex items-center gap-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-0.5 flex items-center gap-2 text-3xl font-bold tracking-tight sm:text-4xl">
               <Sparkles size={24} className="text-accent" aria-hidden />
               {seasonLabel(season)} Wrapped
             </h1>

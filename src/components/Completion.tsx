@@ -8,7 +8,7 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 /** Thin meter: fill carries the colour, the track is a faint step of the same surface. */
 function Meter({ value, total, color = "var(--color-accent)" }: { value: number; total: number; color?: string }) {
   return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-hover" role="meter" aria-valuemin={0} aria-valuemax={total} aria-valuenow={value}>
+    <div className="h-1.5 overflow-hidden rounded-full bg-hover" role="meter" aria-label={`${value} of ${total} runs skied`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={value}>
       <div className="h-full rounded-full" style={{ width: `${pct(value, total)}%`, background: color }} />
     </div>
   );

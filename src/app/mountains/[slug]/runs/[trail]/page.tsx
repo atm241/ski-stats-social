@@ -32,7 +32,7 @@ export default async function TrailBoardPage({ params }: Params) {
         <Link href={`/mountains/${slug}`} className="inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
           <ArrowLeft size={14} aria-hidden /> {mountain.name}
         </Link>
-        <h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold tracking-tight">
+        <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold tracking-tight">
           <Difficulty level={difficulty} size={14} />
           {trail}
         </h1>

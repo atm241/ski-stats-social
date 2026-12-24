@@ -134,7 +134,8 @@ export function DayMediaBar({
               onChange={(e) => setCaption(e.target.value)}
               maxLength={240}
               placeholder="One-line note about today (e.g. Knee-deep in Jupiter Bowl all morning)…"
-              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint focus:border-accent pointer-coarse:min-h-11"
+              aria-label="Note about this day"
             />
             <button type="submit" disabled={savingCaption} className="btn-primary py-1.5 text-xs">
               {savingCaption ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save
@@ -148,12 +149,12 @@ export function DayMediaBar({
             {caption ? (
               <p className="text-sm text-ink">{caption}</p>
             ) : isMine ? (
-              <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 text-xs text-ink-faint hover:text-ink">
+              <button type="button" onClick={() => setEditing(true)} className="tap inline-flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink">
                 <Pencil size={12} aria-hidden /> Add a 1-line note…
               </button>
             ) : null}
             {isMine && caption && (
-              <button type="button" onClick={() => setEditing(true)} className="text-ink-faint hover:text-ink" aria-label="Edit note">
+              <button type="button" onClick={() => setEditing(true)} className="tap text-ink-faint hover:text-ink" aria-label="Edit note">
                 <Pencil size={12} />
               </button>
             )}

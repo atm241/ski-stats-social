@@ -53,7 +53,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Mountains</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Mountains</h1>
       <SectionTabs section="mountains" current="/mountains/compare" />
 
       <form method="GET" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto]">

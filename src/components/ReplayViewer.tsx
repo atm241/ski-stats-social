@@ -1180,12 +1180,12 @@ function ReplayViewer3D(props: ReplayViewerProps) {
               <div className="flex items-center gap-2">
                 <span className="num text-lg font-semibold sm:text-2xl">{hud.clock}</span>
                 {ghost && (
-                  <span className="chip px-2! py-0.5! text-[10px]! text-accent">
+                  <span className="chip px-2! py-0.5! text-xs! text-accent">
                     <Swords size={10} aria-hidden /> Ghost race
                   </span>
                 )}
                 {director && !ghost && (
-                  <span className="chip px-2! py-0.5! text-[10px]! text-accent">
+                  <span className="chip px-2! py-0.5! text-xs! text-accent">
                     <Film size={10} aria-hidden /> Director Cut
                   </span>
                 )}
@@ -1209,11 +1209,11 @@ function ReplayViewer3D(props: ReplayViewerProps) {
                 <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
                   <span className="text-sm font-semibold text-accent">{hud.trick.label}</span>
                   {hud.trick.source === "measured" ? (
-                    <span className="rounded-md border border-good/40 bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good">
+                    <span className="rounded-md border border-good/40 bg-good/15 px-1.5 py-0.5 text-xs font-semibold text-good">
                       measured IMU
                     </span>
                   ) : (
-                    <span className="chip px-1.5! py-0! text-[10px]!" title="GPS shows you skied the park, not which features or spins. Tricks are illustrative until we can measure them.">
+                    <span className="chip px-1.5! py-0! text-xs!" title="GPS shows you skied the park, not which features or spins. Tricks are illustrative until we can measure them.">
                       simulated
                     </span>
                   )}
@@ -1276,7 +1276,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
               <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" aria-hidden />
               {hud && (
                 <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-8.5rem)] items-center gap-2.5 rounded-full border border-white/10 bg-bg/70 py-1.5 pr-3 pl-1.5 text-xs shadow-xl backdrop-blur">
-                  <span className="shrink-0 rounded-full bg-accent-dim px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent">
+                  <span className="shrink-0 rounded-full bg-accent-dim px-2 py-0.5 text-xs font-semibold tracking-wide text-accent">
                     CLIP · {spotlight.clip.matchedBy === "timestamp" ? "Time synced" : "Run snap"}
                   </span>
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hud.icon }} aria-hidden />
@@ -1473,7 +1473,7 @@ function ReplayViewer3D(props: ReplayViewerProps) {
                   <span className="max-w-40 truncate font-medium text-ink" title={c.name}>
                     {c.name}
                   </span>
-                  <span className="shrink-0 rounded-md bg-accent-dim px-1.5 py-0.5 text-[10px] font-semibold text-accent">{c.matchedBy === "timestamp" ? "Time synced" : "Run snap"}</span>
+                  <span className="shrink-0 rounded-md bg-accent-dim px-1.5 py-0.5 text-xs font-semibold text-accent">{c.matchedBy === "timestamp" ? "Time synced" : "Run snap"}</span>
                   <span className="num shrink-0 text-ink-soft">
                     {clipClockFmt.format(effectiveClipStartMs(c))}
                     {c.nudgeS !== 0 && <span className="ml-1 text-speed">{c.nudgeS > 0 ? `+${c.nudgeS}` : c.nudgeS}s</span>}

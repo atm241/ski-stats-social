@@ -119,7 +119,7 @@ export default function DayScreen() {
                     {isRun ? `${runNo}. ` : ""}
                     {t.name ?? (isRun ? "Run" : t.kind === "lift" ? "Lift" : "Climb")}
                   </Text>
-                  <Text style={{ color: C.inkFaint, fontSize: 11, marginTop: 2 }}>
+                  <Text style={{ color: C.inkFaint, fontSize: 12, marginTop: 2 }}>
                     {clock.format(t.startT)} · {duration(t.endT - t.startT)}
                     {isRun ? ` · top ${mph(t.maxSpeedMps)} mph` : ""}
                   </Text>
@@ -165,7 +165,7 @@ function RunActions({ run, mountain }: { run: TimelineRun; mountain: string }) {
     <View style={{ alignItems: "center", gap: 6, marginLeft: 4 }}>
       <Pressable onPress={toggle} disabled={!run.canLike} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
         <Ionicons name={state.liked ? "heart" : "heart-outline"} size={16} color={state.liked ? "#f472b6" : C.inkFaint} />
-        {state.likes > 0 && <Text style={{ color: state.liked ? "#f472b6" : C.inkFaint, fontSize: 11 }}>{state.likes}</Text>}
+        {state.likes > 0 && <Text style={{ color: state.liked ? "#f472b6" : C.inkFaint, fontSize: 12 }}>{state.likes}</Text>}
       </Pressable>
       <Pressable onPress={() => router.push({ pathname: "/trail/[mountain]/[trail]", params: { mountain, trail: run.trail } })} hitSlop={8}>
         <Ionicons name="trophy-outline" size={14} color={C.inkFaint} />
@@ -209,15 +209,15 @@ function Comments({ day, onChange }: { day: ApiDayDetail; onChange: () => void }
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
                 <Text style={{ color: C.ink, fontWeight: "500" }}>{c.user.displayName}</Text>
-                <Text style={{ color: C.inkFaint, fontSize: 11 }}>{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</Text>
+                <Text style={{ color: C.inkFaint, fontSize: 12 }}>{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</Text>
                 <View style={{ flexDirection: "row", gap: 14, marginLeft: "auto" }}>
                   {me && me.username !== c.user.username && (
-                    <Text accessibilityRole="button" onPress={() => reportContent(token, "comment", c.id)} style={{ color: C.inkFaint, fontSize: 11 }}>
+                    <Text accessibilityRole="button" onPress={() => reportContent(token, "comment", c.id)} style={{ color: C.inkFaint, fontSize: 12 }}>
                       Report
                     </Text>
                   )}
                   {c.canDelete && (
-                    <Text accessibilityRole="button" onPress={() => remove(c.id)} style={{ color: C.inkFaint, fontSize: 11 }}>
+                    <Text accessibilityRole="button" onPress={() => remove(c.id)} style={{ color: C.inkFaint, fontSize: 12 }}>
                       Delete
                     </Text>
                   )}
@@ -275,7 +275,7 @@ function ShareReplayRow({ dayId, initialCode }: { dayId: string; initialCode: st
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <View style={{ flex: 1 }}>
-        <Button title={busy ? "Preparing link…" : code ? "Share 3D replay link" : "Create shareable 3D link"} onPress={share} disabled={busy} />
+        <Button title={busy ? "Preparing link…" : code ? "Share 3D replay link" : "Create shareable 3D link"} kind="ghost" onPress={share} disabled={busy} />
       </View>
       {code && (
         <Pressable onPress={revoke} disabled={busy} style={[s.chip, { paddingHorizontal: 12, paddingVertical: 10 }]}>
@@ -309,7 +309,7 @@ function VisibilityRow({ day, onChange }: { day: ApiDayDetail; onChange: () => v
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingTop: 10 }}>
       <Text style={{ color: C.inkSoft, fontSize: 12, marginRight: 2 }}>Who sees this</Text>
       {VISIBILITIES.map((v) => (
-        <Pressable key={v} disabled={busy} onPress={() => set(v)} style={[s.chip, { backgroundColor: day.visibility === v ? C.hover : "transparent", paddingVertical: 4 }]}>
+        <Pressable key={v} disabled={busy} onPress={() => set(v)} accessibilityRole="button" accessibilityState={{ selected: day.visibility === v }} style={[s.chip, { backgroundColor: day.visibility === v ? C.hover : "transparent" }]}>
           <Text style={{ color: day.visibility === v ? C.ink : C.inkSoft, fontSize: 12 }}>{VISIBILITY_LABEL[v]}</Text>
         </Pressable>
       ))}

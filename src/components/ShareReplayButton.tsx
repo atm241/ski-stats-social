@@ -52,8 +52,8 @@ export function ShareReplayButton({ dayId, initialCode }: { dayId: string; initi
   }
 
   return (
-    <div className="inline-flex items-center gap-1.5">
-      <button type="button" onClick={share} disabled={busy} className="btn-ghost" title="Copy or share a zero-install interactive 3D replay link">
+    <div className="flex items-center gap-1.5">
+      <button type="button" onClick={share} disabled={busy} className="btn-ghost flex-1 whitespace-nowrap" title="Copy or share a zero-install interactive 3D replay link">
         {copied ? <Check size={14} className="text-good" aria-hidden /> : code ? <Link2 size={14} aria-hidden /> : <Share2 size={14} aria-hidden />}
         {copied ? "Link copied" : code ? "Copy share link" : "Share 3D link"}
       </button>

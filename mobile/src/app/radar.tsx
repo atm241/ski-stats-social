@@ -221,7 +221,7 @@ const makeStyles = (C: ThemeColors) => StyleSheet.create({
   card: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   title: { color: C.ink, fontSize: 18, fontWeight: "700" },
   sub: { color: C.inkSoft, fontSize: 13 },
-  label: { color: C.inkFaint, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
+  label: { color: C.inkFaint, fontSize: 12, fontWeight: "600" },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   input: { backgroundColor: C.raised, borderColor: C.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: C.ink, fontSize: 15 },

@@ -14,7 +14,7 @@ export default async function ActivityPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Activity</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Activity</h1>
         <Link href="/settings?section=notifications" className="text-sm text-ink-soft hover:text-ink">
           Notification settings
         </Link>

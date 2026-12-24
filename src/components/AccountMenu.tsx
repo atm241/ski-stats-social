@@ -46,11 +46,11 @@ export function AccountMenu({ name, username, reports, children }: { name: strin
       <button
         ref={button}
         type="button"
-        aria-label="Your account"
+        aria-label={`Your account, ${name}`}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        className="tap rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
       >
         {children}
       </button>

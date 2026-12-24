@@ -12,8 +12,8 @@ export function MilestoneBar({ verticalM }: { verticalM: number }) {
         <span className="text-ink-soft">{done ? "Every milestone cleared" : `Next: ${fmt.format(next)} ft club`}</span>
         <span className="num text-ink-faint">{done ? "" : `${Math.round(next - ft).toLocaleString()} ft to go`}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-raised" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-gradient-to-r from-accent-strong to-accent" style={{ width: `${Math.max(pct * 100, 2)}%` }} />
+      <div className="h-1.5 overflow-hidden rounded-full bg-raised" role="progressbar" aria-label={done ? "Every milestone cleared" : `Progress to the ${fmt.format(next)} ft club`} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(pct * 100, 2)}%` }} />
       </div>
     </div>
   );

@@ -46,7 +46,7 @@ export default async function ReplayPage({
             <Link href={`/mountains/${race.slug}/runs/${encodeURIComponent(race.trail)}`} className="inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
               <ArrowLeft size={14} aria-hidden /> Back to {race.trail}
             </Link>
-            <h1 className="mt-2 flex items-center gap-2.5 text-3xl font-semibold tracking-tight">
+            <h1 className="mt-2 flex items-center gap-2.5 text-3xl font-bold tracking-tight">
               <Swords size={24} className="text-accent" aria-hidden /> Ghost Race
             </h1>
             <p className="num mt-1 text-sm text-ink-soft">
@@ -88,7 +88,7 @@ export default async function ReplayPage({
           <Link href={`/days/${day.id}`} className="inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
             <ArrowLeft size={14} aria-hidden /> Back to the day
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Replay</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">Replay</h1>
           <p className="num mt-1 text-sm text-ink-soft">
             {title} · {feet(day.verticalM)} ft over {day.runCount} runs
           </p>

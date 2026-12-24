@@ -108,7 +108,7 @@ export function ChallengeBoard({ initialChallenge, signedIn }: { initialChalleng
                       <span className="truncate">{s.displayName}</span>
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ background: s.kit.jacket }} title="3D Fit jacket color" />
                       {s.completed && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-good/40 bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-good/40 bg-good/15 px-1.5 py-0.5 text-xs font-semibold text-good">
                           <CheckCircle2 size={10} aria-hidden /> Complete
                         </span>
                       )}

@@ -93,7 +93,7 @@ export function CreateTripPollForm({ mountains }: { mountains: { slug: string; n
                 key={m.slug}
                 type="button"
                 onClick={() => toggle(m.slug)}
-                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs pointer-coarse:min-h-11 transition-colors ${
                   on ? "border-accent/60 bg-accent/15 text-accent" : "border-line bg-surface text-ink-soft hover:text-ink"
                 }`}
               >

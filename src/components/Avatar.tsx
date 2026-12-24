@@ -9,7 +9,7 @@ export interface AvatarUser {
   avatarUrl?: string | null;
 }
 
-/** Profile photo when the user has one, otherwise a monogram: initials on a tinted disc in the user's colour. */
+/** Profile photo when the user has one, otherwise a monogram: initials on a disc tinted with the user's colour. */
 export function Avatar({ user, size = 40 }: { user: AvatarUser; size?: number }) {
   const c = AVATAR_COLORS[user.color] ?? AVATAR_COLORS.sky;
   const src = avatarUrlFor(user);
@@ -32,8 +32,8 @@ export function Avatar({ user, size = 40 }: { user: AvatarUser; size?: number })
     <span
       role="img"
       aria-label={user.displayName}
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold tracking-tight"
-      style={{ width: size, height: size, fontSize: size * 0.38, color: c, background: `${c}1f`, boxShadow: `inset 0 0 0 1px ${c}55` }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold tracking-tight text-ink"
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `${c}40`, boxShadow: `inset 0 0 0 1px ${c}80` }}
     >
       {initials(user.displayName)}
     </span>

@@ -255,7 +255,7 @@ export default async function Home() {
               <div className="space-y-2.5 border-t border-line pt-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase"
+                    className="inline-flex items-center rounded px-2 py-0.5 text-xs font-bold"
                     style={{ background: dangerMeta.color, color: dangerMeta.textColor }}
                   >
                     {avalanche.dangerLevel >= 1 ? `${avalanche.dangerLevel} · ${dangerMeta.label}` : dangerMeta.label}
@@ -285,7 +285,7 @@ export default async function Home() {
                     href={avalanche.link}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                   >
                     {avalanche.centerName} bulletin <ExternalLink size={10} aria-hidden />
                   </a>
@@ -297,28 +297,28 @@ export default async function Home() {
               <div className="space-y-2 border-t border-line pt-3.5">
                 <div className="grid grid-cols-4 divide-x divide-line rounded-lg border border-line bg-raised py-2.5 text-center">
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">Temp</div>
+                    <div className="text-xs font-medium text-ink-soft">Temp</div>
                     <div className="num mt-0.5 text-sm font-semibold text-ink">{weather.tempF}°</div>
                   </div>
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">Wind</div>
+                    <div className="text-xs font-medium text-ink-soft">Wind</div>
                     <div className="num mt-0.5 text-sm font-semibold text-ink">{weather.windMph}</div>
                   </div>
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">Past 24h</div>
+                    <div className="text-xs font-medium text-ink-soft">Past 24h</div>
                     <div className={`num mt-0.5 text-sm font-semibold ${weather.snowfall24hIn > 0 ? "text-good" : "text-ink"}`}>
                       {weather.snowfall24hIn > 0 ? `+${weather.snowfall24hIn}` : weather.snowfall24hIn}&Prime;
                     </div>
                   </div>
                   <div className="px-1">
-                    <div className="text-[10px] font-medium text-ink-soft uppercase">Next 72h</div>
+                    <div className="text-xs font-medium text-ink-soft">Next 72h</div>
                     <div className={`num mt-0.5 text-sm font-semibold ${weather.snowfall72hIn > 0 ? "text-vert" : "text-ink"}`}>
                       {weather.snowfall72hIn > 0 ? `+${weather.snowfall72hIn}` : weather.snowfall72hIn}&Prime;
                     </div>
                   </div>
                 </div>
                 {weather.snow24FromSnotel && (
-                  <p className="text-[11px] text-ink-faint">24h total verified by nearby SNOTEL station.</p>
+                  <p className="text-xs text-ink-faint">24h total verified by nearby SNOTEL station.</p>
                 )}
               </div>
             )}
@@ -374,13 +374,14 @@ export default async function Home() {
                 <div
                   className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
                   role="progressbar"
+                  aria-label="Progress to your next vertical milestone"
                   aria-valuenow={milestonePct}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
                   <div className="h-full rounded-full bg-vert" style={{ width: `${Math.max(milestonePct, t.verticalM > 0 ? 3 : 0)}%` }} />
                 </div>
-                <span className="num block text-[11px] text-ink-faint">
+                <span className="num block text-xs text-ink-faint">
                   {milestone.ft >= milestone.next
                     ? "Milestone cleared"
                     : `${Math.round(milestone.next - milestone.ft).toLocaleString("en-US")} ft to ${compactFmt.format(milestone.next)}`}
@@ -389,22 +390,22 @@ export default async function Home() {
 
               <div className="grid grid-cols-2 border-t border-line">
                 <div className="border-r border-b border-line py-2.5 pr-3">
-                  <div className="text-[11px] text-ink-soft">Days</div>
+                  <div className="text-xs text-ink-soft">Days</div>
                   <div className="num mt-0.5 text-lg font-semibold text-ink">{t.days}</div>
                 </div>
                 <div className="border-b border-line py-2.5 pl-3">
-                  <div className="text-[11px] text-ink-soft">Top speed</div>
+                  <div className="text-xs text-ink-soft">Top speed</div>
                   <div className="num mt-0.5 text-lg font-semibold text-ink">
                     {topSpeedMps > 0 ? (topSpeedMps * 2.23694).toFixed(1) : "0"}
                     <span className="ml-1 font-sans text-xs font-normal text-ink-soft">mph</span>
                   </div>
                 </div>
                 <div className="border-r border-line pt-2.5 pr-3">
-                  <div className="text-[11px] text-ink-soft">Runs</div>
+                  <div className="text-xs text-ink-soft">Runs</div>
                   <div className="num mt-0.5 text-lg font-semibold text-ink">{totalRuns}</div>
                 </div>
                 <div className="pt-2.5 pl-3">
-                  <div className="text-[11px] text-ink-soft">Mountains</div>
+                  <div className="text-xs text-ink-soft">Mountains</div>
                   <div className="num mt-0.5 text-lg font-semibold text-ink">{t.resorts}</div>
                 </div>
               </div>
@@ -440,7 +441,7 @@ export default async function Home() {
                           <Avatar user={row.user} size={28} />
                           <div className="min-w-0">
                             <div className="truncate text-sm font-medium text-ink">{row.user.displayName}</div>
-                            <div className="num truncate text-[11px] text-ink-faint">
+                            <div className="num truncate text-xs text-ink-faint">
                               {row.days} {row.days === 1 ? "day" : "days"} · {row.resorts} {row.resorts === 1 ? "resort" : "resorts"}
                             </div>
                           </div>
@@ -462,7 +463,7 @@ export default async function Home() {
                         <Avatar user={board.mine.user} size={28} />
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold text-ink">{board.mine.user.displayName}</div>
-                          <div className="text-[11px] text-ink-soft">Your rank · {seasonLabel(season)}</div>
+                          <div className="text-xs text-ink-soft">Your rank · {seasonLabel(season)}</div>
                         </div>
                       </div>
                       <span className="num shrink-0 text-sm font-semibold text-accent">{compactVert(board.mine.verticalM)}</span>

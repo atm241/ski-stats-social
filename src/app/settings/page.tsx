@@ -64,7 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     return (
       <div className="mx-auto max-w-2xl space-y-10">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Welcome to Gapr</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Welcome to Gapr</h1>
           <p className="mt-1 text-ink-soft">Pick a name and theme, then add your first ski day. You can change everything later in Settings.</p>
           {next && (
             <Link href={next} className="btn-primary mt-3">
@@ -97,7 +97,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
       <div className="grid gap-8 md:grid-cols-[180px_1fr]">
         <nav aria-label="Settings" className="flex flex-wrap gap-1 self-start md:flex-col">
           {SECTIONS.map((s) => (
@@ -105,7 +105,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               key={s.id}
               href={s.id === "profile" ? "/settings" : `/settings?section=${s.id}`}
               aria-current={s.id === section ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${s.id === section ? "bg-raised text-ink" : "text-ink-soft hover:bg-raised hover:text-ink"}`}
+              className={`flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${s.id === section ? "bg-raised text-ink" : "text-ink-soft hover:bg-raised hover:text-ink"}`}
             >
               {s.label}
             </Link>
@@ -301,8 +301,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <div className="max-w-xl space-y-1">
                     <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
                       <span>{ent.badgeLabel}{tier === "founder" && me.founderNumber ? ` #${me.founderNumber}` : ""}</span>
-                      <span className="chip text-[11px]!">{ent.maxPhotosPerDay} photos/day</span>
-                      {ent.watermarkFreeExports && <span className="chip text-[11px]! text-good">Watermark-free exports</span>}
+                      <span className="chip text-xs!">{ent.maxPhotosPerDay} photos/day</span>
+                      {ent.watermarkFreeExports && <span className="chip text-xs! text-good">Watermark-free exports</span>}
                     </div>
                     <p className="text-ink-soft">
                       {tier === "free"
