@@ -236,6 +236,7 @@ export function parseTrackCsvToGpx(csvText: string, fileName: string): string | 
   return fixes.length >= 2 ? gpxFromLocations(gpxName(fileName), fixes) : null;
 }
 
+const TRACK_OR_CSV = /\.(csv|gpx|gpx\.gz|fit|fit\.gz|slopes|skiz|kmz|kml)$/i;
 const WINTER_ACTIVITY = /ski|snowboard|snowshoe/i;
 
 /** Parses Strava's activities.csv (when present in a Strava export zip) to return only winter-sport filenames. */
@@ -375,7 +376,8 @@ export function extractGpxFromBuffer(fileName: string, bytes: Uint8Array): Extra
 
   // .slopes, .skiz, .kmz, or .zip (including Strava bulk export zips)
   if (lower.endsWith(".slopes") || lower.endsWith(".skiz") || lower.endsWith(".kmz") || lower.endsWith(".zip")) {
-    const entries = unzipSync(bytes);
+    // a Strava archive also holds every photo and video: leave those packed
+    const entries = unzipSync(bytes, { filter: (f) => TRACK_OR_CSV.test(f.name) });
     const names = Object.keys(entries);
 
     // Ski Tracks / Google Earth .kmz archive (ZIP containing doc.kml / *.kml)

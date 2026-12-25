@@ -32,6 +32,8 @@ const TYPE_LABEL: Partial<Record<WorkoutActivityType, string>> = {
 const WORKOUTS = "HKWorkoutTypeIdentifier";
 const ROUTES = "HKWorkoutRouteTypeIdentifier";
 const BATCH = 5;
+/** HealthKit's "no limit": someone new may have many seasons in Health. */
+const ALL = 0;
 /** Fewer fixes than this is a workout without GPS: mark it done instead of retrying forever. */
 const MIN_FIXES = 10;
 
@@ -113,7 +115,8 @@ export function syncHealth(token: string, onProgress?: (message: string) => void
 
 async function doSync(token: string, onProgress?: (message: string) => void): Promise<SyncResult> {
   const synced = new Set(loadState().synced);
-  const pending = (await skiWorkoutProxies(100)).filter((w) => !synced.has(w.uuid));
+  const all = await skiWorkoutProxies(ALL);
+  const pending = all.filter((w) => !synced.has(w.uuid));
   let imported = 0;
   let batch: { id: string; name: string; gpx: string }[] = [];
 
@@ -141,6 +144,8 @@ async function doSync(token: string, onProgress?: (message: string) => void): Pr
   }
   await flush();
   saveState({ synced: [...synced], lastSync: new Date().toISOString() });
+  // iOS doesn't say whether reading was refused: it just looks empty
+  if (!all.length) return { imported, message: "No ski or snowboard workouts found. If you have some, allow Gapr to read them in Settings → Privacy & Security → Health." };
   const message = !pending.length ? "Everything's synced." : imported === 0 ? "Up to date." : `Imported ${imported} new day${imported === 1 ? "" : "s"}.`;
   return { imported, message };
 }

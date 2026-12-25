@@ -8,6 +8,9 @@
       ],
       "@shared/*": [
         "../src/lib/*"
+      ],
+      "fflate": [
+        "./node_modules/fflate"
       ]
     }
   },
