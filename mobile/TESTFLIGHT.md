@@ -23,6 +23,13 @@ If a run ends with "The job was not acquired by Runner", GitHub had no Mac free.
 The key can manage the whole Apple account, so never put it in a file in this repository or in a chat.
 If it leaks, revoke it in App Store Connect.
 
+## Notifications
+
+The server sends notifications straight to Apple, for free, with its own key: at developer.apple.com, Keys,
+add one with **Apple Push Notifications service**, environment **Production**. It goes in the server's `.env`
+(`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`; see `.env.example`), not in GitHub. `/api/health` says
+`"pushConfigured": true` when the server can read it. Builds run from Xcode don't get notifications.
+
 ## The watch app
 
 It ships inside the iPhone app, so testers get both from one invite. After installing Gapr on the iPhone, they
@@ -35,10 +42,3 @@ open it in TestFlight and install it on the watch from the app's page there. To 
 
 If that upload fails, delete the variable and iPhone uploads go on as before. Once people have the watch app, leave
 it on: a build without it can take the app off their watches, along with days that haven't uploaded yet.
-
-## Notifications
-
-The server sends notifications straight to Apple, for free, with its own key: at developer.apple.com, Keys,
-add one with **Apple Push Notifications service**, environment **Production**. It goes in the server's `.env`
-(`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`; see `.env.example`), not in GitHub. `/api/health` says
-`"pushConfigured": true` when the server can read it. Builds run from Xcode don't get notifications.
