@@ -7,11 +7,12 @@ import type { ApiActivity, ApiActivityItem } from "@shared/apiTypes";
 import { Avatar, Button, Loading, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { openForecast } from "@/lib/mountains";
 import { setIconBadge } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
-/** Friends' new days, comments and kudos on yours, and new followers. */
+/** Friends' new days, comments and kudos on yours, new followers, and snow due at your favorite mountains. */
 export default function ActivityScreen() {
   const { colors: C } = useTheme();
   const { token } = useAuth();
@@ -59,7 +60,7 @@ export default function ActivityScreen() {
 function ActivityRow({ item: n }: { item: ApiActivityItem }) {
   const { colors: C } = useTheme();
   const s = useStyles();
-  const open = () => (n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
+  const open = () => (n.mountain ? openForecast(n.mountain, n.who) : n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
   return (
     <Pressable
       onPress={open}
@@ -67,7 +68,13 @@ function ActivityRow({ item: n }: { item: ApiActivityItem }) {
       accessibilityLabel={[n.unread ? "New" : null, `${n.who} ${n.action}`, n.detail, shortAgo(n.at)].filter(Boolean).join(", ")}
       style={({ pressed }) => [s.row, { alignItems: "flex-start", backgroundColor: pressed ? C.raised : undefined }]}
     >
-      <Avatar user={n.user} size={36} />
+      {n.mountain ? (
+        <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: C.raised }}>
+          <Ionicons name="snow" size={18} color={C.vert} />
+        </View>
+      ) : (
+        <Avatar user={n.user} size={36} />
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ color: C.ink, fontSize: 15, lineHeight: 20 }}>
           <Text style={{ fontWeight: "600" }}>{n.who}</Text> {n.action}

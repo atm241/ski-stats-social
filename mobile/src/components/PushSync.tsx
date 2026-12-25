@@ -3,6 +3,7 @@ import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { useAuth } from "@/lib/auth";
+import { openForecast } from "@/lib/mountains";
 import { setIconBadge, syncPush } from "@/lib/push";
 
 /** Keeps this phone registered for notifications while signed in, and opens what a tapped one is about. */
@@ -27,7 +28,10 @@ function IosPushSync() {
     if (!ready || !response) return;
     const url = response.notification.request.content.data?.url;
     Notifications.clearLastNotificationResponse();
-    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && typeof url === "string" && /^\/(day|u)\/[\w-]+$/.test(url)) router.push(url as Href);
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER || typeof url !== "string") return;
+    const mountain = url.match(/^\/mountain\/([\w-]+)$/)?.[1];
+    if (mountain) openForecast(mountain);
+    else if (/^\/(day|u)\/[\w-]+$/.test(url)) router.push(url as Href);
   }, [ready, response]);
 
   return null;

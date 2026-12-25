@@ -1,4 +1,11 @@
 /** Client-safe types and ordering for "where is it snowing" across the built mountains. */
+import { REGIONS } from "./mountain/regions";
+
+/** Snow from 6am on `date` to 6am the next morning. */
+export interface SnowDay {
+  date: string;
+  snowIn: number | null;
+}
 
 export interface MountainSnow {
   slug: string;
@@ -8,6 +15,12 @@ export interface MountainSnow {
   next72In: number | null;
   next72MinIn: number | null;
   next72MaxIn: number | null;
+  /** Forecast for the next seven ski days, inches. */
+  next7dIn: number | null;
+  /** The same, one ski day at a time; the first is what's left of today. */
+  days: SnowDay[];
+  /** The mountain's clock, seconds ahead of UTC. */
+  utcOffsetSec: number;
   /** The forecast has snow falling this hour. */
   snowingNow: boolean;
 }
@@ -17,12 +30,14 @@ export interface SnowReport {
   mountains: MountainSnow[];
 }
 
-export type SnowSort = "next" | "past" | "name";
+/** "region" groups the list; the others rank every mountain together. */
+export type SnowSort = "region" | "next" | "week" | "past";
 
-export const SNOW_SORTS: { id: SnowSort; label: string }[] = [
-  { id: "next", label: "Next 3 days" },
-  { id: "past", label: "Past 24 hours" },
-  { id: "name", label: "A–Z" },
+export const SNOW_SORTS: { id: SnowSort; label: string; long: string }[] = [
+  { id: "region", label: "Region", long: "Group by region" },
+  { id: "next", label: "3 days", long: "Most snow in the next 3 days" },
+  { id: "week", label: "7 days", long: "Most snow in the next 7 days" },
+  { id: "past", label: "Past 24h", long: "Most snow in the past 24 hours" },
 ];
 
 /** Whole inches, as the mountain page shows them: "<1" for a dusting, "–" when unknown. */
@@ -32,13 +47,46 @@ export function snowInches(v: number | null): string {
   return String(Math.round(v));
 }
 
-/** Snowiest first; mountains without data last; ties by name. Expects nothing about the input order. */
+/** The total a sort ranks by. Regions rank by the next three days within each. */
+export function snowTotal(s: MountainSnow | undefined, sort: SnowSort): number | null {
+  return (sort === "past" ? s?.past24In : sort === "week" ? s?.next7dIn : s?.next72In) ?? null;
+}
+
+/** Snowiest first; mountains without data last; ties by name. */
 export function sortBySnow<T extends { slug: string; name: string }>(list: T[], snow: Map<string, MountainSnow>, sort: SnowSort): T[] {
-  const amount = (m: T) => {
-    const s = snow.get(m.slug);
-    return (sort === "past" ? s?.past24In : s?.next72In) ?? -1;
-  };
-  return [...list].sort((a, b) => (sort === "name" ? 0 : amount(b) - amount(a)) || a.name.localeCompare(b.name));
+  const amount = (m: T) => snowTotal(snow.get(m.slug), sort) ?? -1;
+  return [...list].sort((a, b) => amount(b) - amount(a) || a.name.localeCompare(b.name));
+}
+
+export interface MountainGroup<T> {
+  title: string;
+  mountains: T[];
+}
+
+/** The list as it's shown: favorites, then everything else, by region or all together. A search looks through everything at once. */
+export function mountainGroups<T extends { slug: string; name: string; region: string }>(
+  list: T[],
+  { snow, sort, favorites, searching }: { snow: Map<string, MountainSnow>; sort: SnowSort; favorites: Set<string>; searching: boolean },
+): MountainGroup<T>[] {
+  const sorted = sortBySnow(list, snow, sort);
+  if (searching) return [{ title: "Results", mountains: sorted }].filter((g) => g.mountains.length);
+  const rest = sorted.filter((m) => !favorites.has(m.slug));
+  const groups =
+    sort === "region"
+      ? REGIONS.map((title) => ({ title, mountains: rest.filter((m) => m.region === title) }))
+      : [{ title: favorites.size ? "Everywhere else" : "All mountains", mountains: rest }];
+  return [{ title: "Favorites", mountains: sorted.filter((m) => favorites.has(m.slug)) }, ...groups].filter((g) => g.mountains.length);
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dayAfter = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+export const weekday = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
+
+/** The morning after the snowiest ski day: when to be on the first chair. Null when no day brings `minIn`. */
+export function bestMorning(days: SnowDay[], minIn: number): { date: string; snowIn: number } | null {
+  let best: SnowDay | null = null;
+  for (const d of days) if ((d.snowIn ?? 0) >= Math.max(minIn, (best?.snowIn ?? 0) + 0.01)) best = d;
+  return best && { date: dayAfter(best.date), snowIn: best.snowIn! };
 }
 
 /** "Snowing now at Alta, Vail and 3 more." */

@@ -75,8 +75,16 @@ export interface ApiActivityItem {
   detail: string | null;
   /** what a tap opens: this day, or the person when there's none */
   dayId: string | null;
+  /** a powder alert's mountain: `who` is its name, and a tap opens it */
+  mountain: string | null;
   at: number;
   unread: boolean;
+}
+
+/** GET /api/mountains/favorites: slugs. `suggested` is where they've skied, while they have no favorites. */
+export interface ApiFavorites {
+  favorites: string[];
+  suggested: string[];
 }
 
 /** GET and PATCH /api/me/notifications */

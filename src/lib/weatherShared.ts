@@ -58,7 +58,11 @@ export interface PowcastDay {
   median: number | null; // snow, inches
   min: number | null;
   max: number | null;
+  /** The part of the median that falls 6am-6pm, and overnight (6pm-6am, so there for first chair). */
+  dayIn: number | null;
+  nightIn: number | null;
   liquidIn: number | null; // median liquid precip
+  rainIn: number | null; // the part of it that falls as rain
   ratio: number | null; // effective snow-to-liquid ratio (median snow / median liquid)
   lowTempF: number | null;
   highTempF: number | null;
@@ -191,6 +195,12 @@ export function dayKey(time: string): string {
   return new Date(Date.parse(time + ":00Z") - SIX_SHIFT_MS).toISOString().slice(0, 10);
 }
 
+/** Whether an hour-ending timestamp falls in the 6pm-6am half of its ski day. */
+const isNight = (time: string) => {
+  const h = Number(time.slice(11, 13));
+  return h < 7 || h > 18;
+};
+
 /** Local "now" as an ISO string comparable to Open-Meteo's local hourly times. */
 export function localNow(utcOffsetSec: number): string {
   return new Date(Date.now() + utcOffsetSec * 1000).toISOString().slice(0, 16);
@@ -210,6 +220,8 @@ interface DayAcc {
   n: number;
   nulls: number;
   liq: number;
+  night: number;
+  rain: number | null;
 }
 /** Internal rich day: keeps per-model totals so window spreads can be computed correctly. */
 interface RichDay {
@@ -218,7 +230,9 @@ interface RichDay {
   median: number | null;
   min: number | null;
   max: number | null;
+  nightShare: number;
   liquidIn: number | null;
+  rainIn: number | null;
   lowTempC: number | null;
   highTempC: number | null;
   maxGust: number | null;
@@ -230,7 +244,6 @@ interface RichDay {
 export function dailyTotals(models: PowModels, utcOffsetSec: number, method: PowMethod, nowIso?: string): RichDay[] {
   const now = nowIso ?? localNow(utcOffsetSec);
   const sums = new Map<string, Partial<Record<PowModelId, DayAcc>>>();
-  const liq = new Map<string, Partial<Record<PowModelId, number>>>();
   const wx = new Map<string, { lo: number[]; hi: number[]; gust: number[]; fz: number[] }>();
 
   for (const [id, h] of Object.entries(models) as [PowModelId, PowHourly][]) {
@@ -238,14 +251,16 @@ export function dailyTotals(models: PowModels, utcOffsetSec: number, method: Pow
       if (t <= now) return;
       const k = dayKey(t);
       const day = sums.get(k) ?? {};
-      const acc = day[id] ?? { s: 0, n: 0, nulls: 0, liq: 0 };
+      const acc = day[id] ?? { s: 0, n: 0, nulls: 0, liq: 0, night: 0, rain: null };
       const v = hourSnow(h, i, method);
       if (v == null) acc.nulls++;
       else {
         acc.s += v;
         acc.n++;
+        if (isNight(t)) acc.night += v;
       }
       if (h.precip[i] != null) acc.liq += h.precip[i]!;
+      if (h.rain?.[i] != null) acc.rain = (acc.rain ?? 0) + h.rain[i]!;
       day[id] = acc;
       sums.set(k, day);
 
@@ -265,14 +280,19 @@ export function dailyTotals(models: PowModels, utcOffsetSec: number, method: Pow
     .map(([key, modelAcc]) => {
       const perModel: RichDay["perModel"] = {};
       const liquids: number[] = [];
+      const rains: number[] = [];
+      let night = 0;
       for (const [id, acc] of Object.entries(modelAcc) as [PowModelId, DayAcc][]) {
         // A model counts for a day only if it covers (nearly) all of that day's hours.
         if (acc.n > 0 && acc.nulls <= 1) {
           perModel[id] = acc.s;
           liquids.push(acc.liq);
+          if (acc.rain != null) rains.push(acc.rain);
+          night += acc.night;
         }
       }
       const vals = Object.values(perModel) as number[];
+      const total = vals.reduce((a, b) => a + b, 0);
       const w = wx.get(key)!;
       return {
         key,
@@ -280,7 +300,9 @@ export function dailyTotals(models: PowModels, utcOffsetSec: number, method: Pow
         median: median(vals),
         min: vals.length ? Math.min(...vals) : null,
         max: vals.length ? Math.max(...vals) : null,
+        nightShare: total > 0 ? night / total : 0,
         liquidIn: median(liquids),
+        rainIn: median(rains),
         lowTempC: w.lo.length ? Math.min(...w.lo) : null,
         highTempC: w.hi.length ? Math.max(...w.hi) : null,
         maxGust: w.gust.length ? Math.max(...w.gust) : null,
@@ -341,7 +363,10 @@ function toClientDay(d: RichDay): PowcastDay {
     median: r1(d.median),
     min: r1(d.min),
     max: r1(d.max),
+    dayIn: d.median == null ? null : r1(d.median * (1 - d.nightShare)),
+    nightIn: d.median == null ? null : r1(d.median * d.nightShare),
     liquidIn: r1(d.liquidIn),
+    rainIn: r1(d.rainIn),
     ratio: d.median != null && d.liquidIn ? Math.round((d.median / d.liquidIn) * 10) / 10 : null,
     lowTempF: d.lowTempC == null ? null : C_TO_F(d.lowTempC),
     highTempF: d.highTempC == null ? null : C_TO_F(d.highTempC),

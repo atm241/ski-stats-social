@@ -5,12 +5,14 @@ import { Avatar } from "@/components/Avatar";
 import { CompletionCard } from "@/components/Completion";
 import { runCatalog } from "@/lib/completion";
 import { DayCard } from "@/components/DayCard";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { LiftWaitPanel } from "@/components/LiftWaitPanel";
 import { MountainIntelPanel } from "@/components/MountainIntelPanel";
 import { MountainViewer, type MountainPin } from "@/components/MountainViewer";
 import { Difficulty, SectionTitle } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { totals } from "@/lib/days";
+import { favoriteMountains } from "@/lib/favorites";
 import { feet } from "@/lib/format";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { mountainLineCards, mountainPulses } from "@/lib/pulses";
@@ -25,6 +27,7 @@ import { mountainCompletions, trailStats } from "@/lib/stats";
 import { mountainStoryPins } from "@/lib/storyPins";
 import { STORY_PIN_META } from "@/lib/storyPinsShared";
 import { visibleDays } from "@/lib/privacy";
+import { snowInches } from "@/lib/snowReportShared";
 import { fetchAlpineWeather } from "@/lib/weather";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -54,7 +57,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   const resorts = data.resorts ?? [data.name];
   const curSeason = currentSeasonKey();
   const [west, south, east, north] = data.bbox;
-  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche] = await Promise.all([
+  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche, favorites] = await Promise.all([
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false, seasonKey: curSeason }, select: { id: true } }),
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], select: { seasonKey: true } }),
     prisma.skiDay.findMany({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], take: 8 }),
@@ -66,6 +69,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
     mountainStoryPins(slug, me),
     fetchAlpineWeather((south + north) / 2, (west + east) / 2, hi, { slug, baseEleM: lo, summitEleM: hi }),
     fetchAvalancheBulletin((south + north) / 2, (west + east) / 2),
+    me ? favoriteMountains(me.id) : Promise.resolve<string[]>([]),
   ]);
   const season = hasCurSeason ? curSeason : latestDay?.seasonKey;
 
@@ -142,10 +146,18 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{data.name}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{data.name}</h1>
+            <FavoriteButton slug={slug} name={data.name} initial={favorites.includes(slug)} signedIn={!!me} />
+          </div>
           <p className="num text-xs text-ink-soft">
             {catalog.size} runs · {data.lifts.filter((l) => l.name).length} lifts · {vert.toLocaleString()} ft vertical
           </p>
+          {weather && (
+            <a href="#forecast" className="num tap text-sm font-medium text-accent hover:underline">
+              {snowInches(weather.snowfall24hIn)}″ past 24h · {snowInches(weather.snowfall72hIn)}″ next 3 days
+            </a>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/mountains/${slug}/planner`} className="btn-ghost text-sm">

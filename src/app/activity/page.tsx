@@ -1,3 +1,4 @@
+import { Snowflake } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { activity } from "@/lib/activity";
@@ -7,7 +8,7 @@ import { MarkSeen } from "./MarkSeen";
 
 export const metadata = { title: "Activity" };
 
-/** Friends' new days, comments and kudos on yours, and new followers. */
+/** Friends' new days, comments and kudos on yours, new followers, and snow due at your favorite mountains. */
 export default async function ActivityPage() {
   const me = await requireUser();
   const items = await activity(me);
@@ -25,8 +26,14 @@ export default async function ActivityPage() {
           <ul className="card divide-y divide-line overflow-hidden">
             {items.map((n) => (
               <li key={n.id}>
-                <Link href={n.dayId ? `/days/${n.dayId}` : `/u/${n.user.username}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-raised">
-                  <Avatar user={n.user} size={36} />
+                <Link href={n.mountain ? `/mountains/${n.mountain}#forecast` : n.dayId ? `/days/${n.dayId}` : `/u/${n.user.username}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-raised">
+                  {n.mountain ? (
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-vert">
+                      <Snowflake size={18} aria-hidden />
+                    </span>
+                  ) : (
+                    <Avatar user={n.user} size={36} />
+                  )}
                   <div className="min-w-0 flex-1 text-[15px]">
                     <p>
                       {n.unread && <span className="sr-only">New: </span>}

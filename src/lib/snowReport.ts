@@ -1,7 +1,7 @@
 import "server-only";
 import { listMountains, loadMountain } from "./mountain/registry";
 import { mountainPlace } from "./mountain/source";
-import type { SnowReport } from "./snowReportShared";
+import type { SnowDay, SnowReport } from "./snowReportShared";
 import { modelsFor, parseLocation, SNOTEL_API } from "./weather";
 import { dailyTotals, hourSnow, median, pastHoursMedian, SNOTEL_BY_SLUG, summarizeSnotel, type PowModels, type SnotelPoint, windowTotal } from "./weatherShared";
 
@@ -23,6 +23,9 @@ const HOUR_MS = 3600_000;
 /** Less than this in an hour isn't worth calling "snowing", inches. */
 const SNOWING_IN = 0.05;
 
+/** Ski days shown for each mountain. */
+const LIST_DAYS = 7;
+
 const VARS = ["snowfall", "precipitation", "rain", "temperature_2m", "relative_humidity_2m", "wind_speed_10m", "wind_gusts_10m"];
 
 interface Place {
@@ -38,6 +41,9 @@ interface Row {
   next72In: number | null;
   next72MinIn: number | null;
   next72MaxIn: number | null;
+  next7dIn: number | null;
+  days: SnowDay[];
+  utcOffsetSec: number;
   /** Ends (epoch ms) of the hours with snow in the forecast, so "snowing now" stays right between refreshes. */
   snowHours: number[];
 }
@@ -81,7 +87,8 @@ async function refresh(): Promise<void> {
     const rows = places.flatMap(({ slug }): Row[] => {
       const f = forecasts.get(slug);
       if (!f) return [];
-      const next = windowTotal(dailyTotals(f.models, f.utcOffsetSec, "slr"), 3);
+      const days = dailyTotals(f.models, f.utcOffsetSec, "slr");
+      const next = windowTotal(days, 3);
       return [
         {
           slug,
@@ -89,6 +96,9 @@ async function refresh(): Promise<void> {
           next72In: r1(next.median),
           next72MinIn: r1(next.min),
           next72MaxIn: r1(next.max),
+          next7dIn: r1(windowTotal(days, LIST_DAYS).median),
+          days: days.slice(0, LIST_DAYS).map((d) => ({ date: d.key, snowIn: r1(d.median) })),
+          utcOffsetSec: f.utcOffsetSec,
           snowHours: snowHours(f.models, f.utcOffsetSec),
         },
       ];
@@ -131,7 +141,7 @@ async function fetchForecasts(places: Place[]): Promise<Map<string, Forecast>> {
         elevation: group.map((p) => p.summitM).join(","),
         hourly: VARS.join(","),
         models,
-        forecast_days: "4", // enough for three 6am-to-6am days from any hour
+        forecast_days: String(LIST_DAYS + 1), // the last 6am-to-6am day ends the morning after
         past_days: "1",
         timezone: "auto",
         precipitation_unit: "inch",

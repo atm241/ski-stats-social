@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { caller } from "@/lib/api";
 import { dayDetail, WITH_TRACK } from "@/lib/dayRecord";
 import { prisma } from "@/lib/db";
+import { favoriteMountains } from "@/lib/favorites";
 import { gpxFromLocations, type RouteLocation } from "@/lib/gpx/fromLocations";
 import { rateLimit } from "@/lib/rateLimit";
 
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "You can download a full archive at most 5 times per 15 minutes." }, { status: 429 });
   }
 
-  const [days, trips, gear] = await Promise.all([
+  const [days, trips, gear, favorites] = await Promise.all([
     prisma.skiDay.findMany({ where: { userId: me.id }, orderBy: [{ localDate: "asc" }, { startedAt: "asc" }], omit: WITH_TRACK }),
     prisma.trip.findMany({
       where: { userId: me.id },
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "asc" },
       include: { logs: { orderBy: { date: "desc" } } },
     }),
+    favoriteMountains(me.id),
   ]);
 
   const files: Record<string, Uint8Array> = {};
@@ -96,6 +98,7 @@ export async function GET(req: Request) {
     days: daySummaries,
     trips,
     gear,
+    favoriteMountains: favorites,
   };
   files["gapr-archive.json"] = strToU8(JSON.stringify(archive, null, 2));
 

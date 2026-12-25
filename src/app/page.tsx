@@ -11,12 +11,15 @@ import { fetchAvalancheBulletin } from "@/lib/avalanche";
 import { DANGER_META, type AvalancheBulletin, type DangerLevel } from "@/lib/avalancheShared";
 import { prisma } from "@/lib/db";
 import { leaderboard, seasonsWithData, totals } from "@/lib/days";
+import { favoriteMountains } from "@/lib/favorites";
 import { feet, milestoneProgress, toFeet } from "@/lib/format";
 import { dayMap } from "@/lib/mountain/maps";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { trackFor } from "@/lib/privacy";
 import { buildRoutePreview } from "@/lib/routePreview";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
+import { snowReport } from "@/lib/snowReport";
+import { snowInches, sortBySnow } from "@/lib/snowReportShared";
 import { daySocial, feedDays } from "@/lib/views";
 import { fetchAlpineWeather, type AlpineWeather } from "@/lib/weather";
 
@@ -67,6 +70,10 @@ async function loadFocusConditions(slug: string): Promise<{ weather: AlpineWeath
     return { weather: null, avalanche: null };
   }
 }
+
+/** Don't hold the page up for a snow report that isn't in memory yet. */
+const SNOW_WAIT_MS = 1000;
+const MAX_FAVORITES = 5;
 
 export default async function Home() {
   const [me, seasons, mountains] = await Promise.all([currentUser(), seasonsWithData(), listMountains()]);
@@ -172,8 +179,15 @@ export default async function Home() {
     }
   }
 
+  // Favorites, snowiest first.
+  const starred = new Set(me ? await favoriteMountains(me.id) : []);
+  const report = starred.size ? await snowReport(SNOW_WAIT_MS) : null;
+  const snow = new Map(report?.mountains.map((m) => [m.slug, m]));
+  const favorites = sortBySnow(mountains.filter((m) => starred.has(m.slug)), snow, "next");
+
   const focusMountainSlug =
     homeMountain?.slug ??
+    favorites[0]?.slug ??
     feedItems.find((f) => f.mountainSlug)?.mountainSlug ??
     mountains.find((m) => m.slug === "alta-snowbird")?.slug ??
     mountains.find((m) => m.slug === "park-city")?.slug ??
@@ -232,6 +246,34 @@ export default async function Home() {
               <p className="text-xs leading-relaxed text-ink-faint">
                 On iPhone Slopes: Upload → Browse → iCloud Drive → Slopes → GPSLogs to batch-import your season.
               </p>
+            </section>
+          )}
+
+          {favorites.length > 0 && (
+            <section className="card p-5">
+              <header className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold tracking-tight text-ink">Your mountains</h2>
+                <Link href="/mountains" className="text-xs font-medium text-accent hover:text-accent-strong">
+                  Forecasts →
+                </Link>
+              </header>
+              <ul className="mt-2 divide-y divide-line">
+                {favorites.slice(0, MAX_FAVORITES).map((m) => {
+                  const s = snow.get(m.slug);
+                  return (
+                    <li key={m.slug}>
+                      <Link href={`/mountains/${m.slug}#forecast`} className="flex items-baseline justify-between gap-3 py-2.5 text-sm hover:text-accent">
+                        <span className="min-w-0 truncate font-medium">{m.name}</span>
+                        {s && (
+                          <span className="num shrink-0 text-xs text-ink-soft">
+                            <strong className={`text-sm font-semibold ${(s.next72In ?? 0) > 0.05 ? "text-vert" : ""}`}>{snowInches(s.next72In)}″</strong> next 3 days
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )}
 
