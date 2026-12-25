@@ -8,6 +8,8 @@
 # the app and team identifiers Xcode normally adds. Without an identifier iOS gives the app no keychain,
 # and it can't remember the sign-in or theme.
 #
+# With WATCH_APP=on the watch app goes inside (scripts/embed-watch.sh), so people get both from one install.
+#
 # APPLE_TEAM_ID must be the real team for a build that gets uploaded; a compile check can leave it out.
 set -euo pipefail
 ARCHIVE="${1:?Usage: scripts/archive-ios.sh <output.xcarchive>}"
@@ -23,12 +25,23 @@ if [[ -d "$APP/Frameworks" ]]; then
   find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
 fi
 TEAM="${APPLE_TEAM_ID:-0000000000}"
-BUNDLE_ID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")"
-ENTITLEMENTS="$(mktemp -d)/Gapr.entitlements"
-cp ios/Gapr/Gapr.entitlements "$ENTITLEMENTS"
-/usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$BUNDLE_ID" \
-  -c "Add :com.apple.developer.team-identifier string $TEAM" "$ENTITLEMENTS"
-codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
+# sign_app <app> <entitlements>
+sign_app() {
+  local id entitlements
+  id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$1/Info.plist")"
+  entitlements="$(mktemp -d)/app.entitlements"
+  cp "$2" "$entitlements"
+  /usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$id" \
+    -c "Add :com.apple.developer.team-identifier string $TEAM" "$entitlements"
+  codesign --force --sign - --entitlements "$entitlements" "$1"
+}
+if [[ "${WATCH_APP:-}" == on ]]; then
+  scripts/embed-watch.sh "$APP"
+  # before the iPhone app: its signature covers everything inside it
+  sign_app "$APP/Watch/GaprWatch.app" watchos/GaprWatch/GaprWatch.entitlements
+  scripts/check-entitlements.sh "$APP/Watch/GaprWatch.app" none
+fi
+sign_app "$APP" ios/Gapr/Gapr.entitlements
 codesign --verify --strict "$APP"
 
 echo "Entitlements in the app:"

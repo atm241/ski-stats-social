@@ -1,6 +1,6 @@
 # TestFlight
 
-`.github/workflows/testflight.yml` builds the iPhone app on a GitHub Mac and uploads it to TestFlight
+`.github/workflows/testflight.yml` builds the iPhone app, with the watch app inside, on a GitHub Mac and uploads it to TestFlight
 each time main changes `mobile/` or `src/lib/`. It can also be started by hand from the Actions tab.
 Builds last 90 days in TestFlight.
 
@@ -39,3 +39,16 @@ The server sends notifications straight to Apple, for free, with its own key: at
 add one with **Apple Push Notifications service**, environment **Production**. It goes in the server's `.env`
 (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`; see `.env.example`), not in GitHub. `/api/health` says
 `"pushConfigured": true` when the server can read it. Builds run from Xcode don't get notifications.
+
+## The watch app
+
+It ships inside the iPhone app, so testers get both from one invite. After installing Gapr on the iPhone, they
+open it in TestFlight and install it on the watch from the app's page there. To turn it on:
+
+1. At developer.apple.com, Identifiers: register an App ID with the explicit bundle ID
+   `app.gapr.mobile.watchkitapp` and the HealthKit capability. It needs no record of its own in App Store Connect.
+2. In GitHub, Settings, Secrets and variables, Actions, Variables: add `WATCH_APP` with the value `on`.
+3. Run the TestFlight workflow.
+
+If that upload fails, delete the variable and iPhone uploads go on as before. Once people have the watch app, leave
+it on: a build without it can take the app off their watches, along with days that haven't uploaded yet.

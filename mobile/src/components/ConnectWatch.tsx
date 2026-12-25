@@ -32,7 +32,7 @@ export function ConnectWatchSection() {
   return (
     <Section title="Apple Watch app">
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
-        <Text style={{ color: C.inkSoft, fontSize: 13 }}>Open Gapr on your watch, tap Connect account, and enter the code it shows.</Text>
+        <Text style={{ color: C.inkSoft, fontSize: 13 }}>The watch app comes with this one. If it isn&apos;t on your watch yet, install it from the Watch app on this iPhone, or from Gapr&apos;s page in TestFlight. Then open it, tap Connect account, and enter the code it shows.</Text>
         <TextInput
           value={code}
           onChangeText={setCode}

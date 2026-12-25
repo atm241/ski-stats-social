@@ -161,29 +161,3 @@ enum GPXWriter {
         """
     }
 }
-
-// MARK: - Live status payload
-
-/// Lightweight dictionary pushed to the phone via `transferUserInfo` so the Gapr app can show a
-/// "recording on Watch" banner in near-real-time. Kept plist-serializable (no nested structs).
-struct LiveStatusPayload {
-    let isRecording: Bool
-    let isPaused: Bool
-    let elapsedS: Int
-    let verticalM: Double
-    let runCount: Int
-    let currentSegment: String
-
-    var dictionary: [String: Any] {
-        [
-            "type": "gapr.liveStatus",
-            "isRecording": isRecording,
-            "isPaused": isPaused,
-            "elapsedS": elapsedS,
-            "verticalM": verticalM,
-            "runCount": runCount,
-            "currentSegment": currentSegment,
-            "sentAt": Date().timeIntervalSince1970,
-        ]
-    }
-}
