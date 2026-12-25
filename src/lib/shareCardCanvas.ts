@@ -491,14 +491,9 @@ function drawTopBar(ctx: Ctx, data: ShareCardData, f: Rect, pad: number, pal: Pa
   ctx.save();
   ctx.translate(mx - 3, my - 3);
   ctx.scale(0.4, 0.4);
-  ctx.lineJoin = "round";
-  ctx.lineWidth = LOGO.stroke;
-  for (const [shape, color] of [[LOGO.helmet, pal.mark], [LOGO.goggles, pal.ink]] as const) {
-    const path = new Path2D(shape);
+  for (const [shape, color] of [[LOGO.helmet, pal.ink], [LOGO.goggles, pal.mark]] as const) {
     ctx.fillStyle = color;
-    ctx.strokeStyle = color;
-    ctx.fill(path);
-    ctx.stroke(path);
+    ctx.fill(new Path2D(shape));
   }
   ctx.restore();
   ctx.fillStyle = pal.ink;

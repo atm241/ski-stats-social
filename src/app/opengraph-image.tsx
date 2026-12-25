@@ -11,9 +11,9 @@ export default function OgImage() {
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 56, padding: "0 96px", background: "#f6f5f1", color: "#161c26", fontFamily: "sans-serif" }}>
-        <svg width="240" height="240" viewBox="0 0 100 100" strokeWidth={LOGO.stroke} strokeLinejoin="round">
-          <path d={LOGO.helmet} fill="#cf3c1f" stroke="#cf3c1f" />
-          <path d={LOGO.goggles} fill="#161c26" stroke="#161c26" />
+        <svg width="240" height="240" viewBox="4 1.5 97 97">
+          <path d={LOGO.helmet} fill="#161c26" />
+          <path d={LOGO.goggles} fill="#cf3c1f" />
         </svg>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", fontSize: 120, fontWeight: 800, letterSpacing: -4 }}>{APP_NAME}</div>
