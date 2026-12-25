@@ -4,11 +4,11 @@
  */
 export const FEATURES: Record<"passes" | "keepsakes" | "fieldNotes" | "liftQueues", boolean> = {
   /** Winter and Founder passes: the Pricing page, its links, and checkout. */
-  passes: false,
+  passes: true,
   /** Posters and 3D-printed plaques of a ski day. */
-  keepsakes: false,
+  keepsakes: true,
   /** Snow reports and lines that people post on a mountain. Needs a crowd. */
-  fieldNotes: false,
+  fieldNotes: true,
   /** Lift wait times worked out from everyone's days. Needs a crowd. */
-  liftQueues: false,
+  liftQueues: true,
 };
