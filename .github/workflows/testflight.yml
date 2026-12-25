@@ -1,10 +1,10 @@
-# Sends the iPhone app to TestFlight whenever main changes something the app contains.
-# Off until the repository variable TESTFLIGHT is "on". Setup: mobile/TESTFLIGHT.md.
+# Sends the iPhone app, with the watch app inside, to TestFlight whenever main changes something the app contains.
+# Off until the repository variable TESTFLIGHT is "on"; the watch app needs WATCH_APP "on" too. Setup: mobile/TESTFLIGHT.md.
 name: TestFlight
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", "!mobile/watchos/**", "src/lib/**", ".github/workflows/testflight.yml"]
+    paths: ["mobile/**", "src/lib/**", ".github/workflows/testflight.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,7 @@ jobs:
     environment: testflight # holds the Apple key; only main may use it
     env:
       APP_VARIANT: production
+      WATCH_APP: ${{ vars.WATCH_APP }}
       EXPO_PUBLIC_API_URL: https://gapr.tail365bd6.ts.net
       IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     defaults:
@@ -33,6 +34,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      - if: vars.WATCH_APP == 'on'
+        run: brew install xcodegen
       - run: npm ci
       - run: scripts/archive-ios.sh "$RUNNER_TEMP/Gapr.xcarchive"
         env:
@@ -68,5 +71,8 @@ jobs:
           export_archive "$RUNNER_TEMP/signed"
           unzip -q "$RUNNER_TEMP/signed/Gapr.ipa" -d "$RUNNER_TEMP/signed/app"
           scripts/check-entitlements.sh "$RUNNER_TEMP/signed/app/Payload/Gapr.app" production
+          if [[ "$WATCH_APP" == on ]]; then
+            scripts/check-entitlements.sh "$RUNNER_TEMP/signed/app/Payload/Gapr.app/Watch/GaprWatch.app" none
+          fi
           plutil -replace destination -string upload "$OPTIONS"
           export_archive "$RUNNER_TEMP/export"

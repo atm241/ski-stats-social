@@ -30,7 +30,7 @@ export function ConnectWatch() {
 
   return (
     <form onSubmit={submit} className="card space-y-3 p-5 text-sm">
-      <p className="text-ink-soft">Open Gapr on your watch, tap Connect account, and enter the code it shows. Days you record on the watch then upload on their own.</p>
+      <p className="text-ink-soft">The watch app comes with the iPhone app. Open Gapr on your watch, tap Connect account, and enter the code it shows. Days you record on the watch then upload on their own.</p>
       <div className="flex gap-2">
         <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={10} placeholder="Code from your watch" aria-label="Code from your watch" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="input num uppercase placeholder:normal-case" />
         <button className="btn-primary shrink-0" disabled={busy || !code.trim()}>

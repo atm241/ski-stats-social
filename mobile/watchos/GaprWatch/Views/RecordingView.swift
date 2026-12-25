@@ -7,14 +7,11 @@ import WatchKit
 ///   - Page 2 (swipe left):  Live Current Run + Today's Run-by-Run Splits for chairlift review
 struct RecordingView: View {
     @EnvironmentObject private var workout: SkiWorkoutManager
-    @EnvironmentObject private var sync: WatchSyncManager
     @EnvironmentObject private var uploader: GaprDirectUploader
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     @State private var selectedPage = 1
     @State private var confirmEnd = false
-
-    private let statusTimer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
         TabView(selection: $selectedPage) {
@@ -25,14 +22,12 @@ struct RecordingView: View {
         .tabViewStyle(.page)
         .containerBackground(.black.gradient, for: .navigation)
         .navigationBarBackButtonHidden(true)
-        .onReceive(statusTimer) { _ in pushStatus() }
         .confirmationDialog("End Ski Day?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End & Upload to Gapr", role: .destructive) {
                 Task {
                     await workout.end()
                     if let session = workout.completedSession {
                         uploader.enqueueAndUpload(session)
-                        sync.send(session)
                     }
                 }
             }
@@ -234,18 +229,6 @@ struct RecordingView: View {
             .padding(.vertical, 3)
             .background(color.opacity(isLuminanceReduced ? 0.1 : 0.22), in: Capsule())
             .foregroundStyle(isLuminanceReduced ? Color.gray : color)
-    }
-
-    private func pushStatus() {
-        guard workout.isRunning else { return }
-        sync.sendLiveStatus(LiveStatusPayload(
-            isRecording: true,
-            isPaused: workout.isPaused,
-            elapsedS: Int(workout.elapsed),
-            verticalM: workout.verticalDescendedM,
-            runCount: workout.runCount,
-            currentSegment: workout.segment.rawValue
-        ))
     }
 }
 

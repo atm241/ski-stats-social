@@ -20,7 +20,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "@kingstinct/react-native-healthkit",
         {
           NSHealthShareUsageDescription: "Gapr reads your skiing and snowboarding workouts and their GPS routes to log your days, vertical and top speed. Nothing else from Health is read.",
-          NSHealthUpdateUsageDescription: production ? "Gapr only reads from Health and doesn't save anything to it." : "Development builds can add a test ski workout to Health.",
+          NSHealthUpdateUsageDescription: production ? "Gapr on Apple Watch saves the ski days you record there to Health. The iPhone app doesn't save anything." : "Development builds can add a test ski workout to Health.",
           background: true,
         },
       ],
