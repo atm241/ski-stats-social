@@ -15,7 +15,7 @@ import { mountainUrl } from "@/lib/mountain/source";
 import { buildMountainScene, DIFFICULTY, type TerrainLayer } from "@/lib/mountain/buildScene";
 import { formatSolarHour } from "@/lib/mountain/solar";
 import { createStage, isMobileGpu, MOOD_LIST, MOODS, type MountainMood } from "@/lib/mountain/stage";
-import { loadRelief } from "@/lib/mountain/surface";
+import { type GroundImages, loadGround, releaseGround } from "@/lib/mountain/surface";
 import type { MountainData } from "@/lib/mountain/types";
 import { STORY_PIN_META, type StoryPinCategory } from "@/lib/storyPinsShared";
 
@@ -321,17 +321,17 @@ function MountainViewer3D({ slug, skiedRuns, initialMine = false, initialMood = 
       if (!r.ok) throw new Error(String(r.status));
       return r.json() as Promise<MountainData>;
     });
-    Promise.all([loaded, loadRelief(slug)])
-      .then(([data, relief]) => {
-        if (disposed) return relief?.dispose();
-        cleanup = mount(el, data, relief);
+    Promise.all([loaded, loadGround(slug)])
+      .then(([data, ground]) => {
+        if (disposed) return releaseGround(ground);
+        cleanup = mount(el, data, ground);
         setStatus("ready");
       })
       .catch(() => !disposed && setStatus("error"));
 
-    function mount(el: HTMLDivElement, data: MountainData, relief: THREE.Texture | null) {
+    function mount(el: HTMLDivElement, data: MountainData, ground: GroundImages) {
       const mobile = isMobileGpu();
-      const built = buildMountainScene(data, { mobile, relief });
+      const built = buildMountainScene(data, { mobile, ground });
       const stage = createStage(el, built, {
         mobile,
         mood: initialMoodRef.current,

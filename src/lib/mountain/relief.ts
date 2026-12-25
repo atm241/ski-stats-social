@@ -10,11 +10,12 @@ const SKY_STEPS = [20, 45, 80, 130, 200, 300, 450, 650, 900];
 
 /**
  * RGBA bytes: r/g = true (unexaggerated) unit normal x/z as 0..255, b = share of open sky, a = 255.
- * Uneven cell sizes are fine; edges clamp.
+ * Uneven cell sizes are fine; edges clamp. With `part`, only that rectangle is worked out and returned
+ * (it can hang over the edges), still seeing the ground all around it.
  */
-export function computeRelief(heights: ArrayLike<number>, cols: number, rows: number, cellX: number, cellZ: number): Uint8ClampedArray {
+export function computeRelief(heights: ArrayLike<number>, cols: number, rows: number, cellX: number, cellZ: number, part = { c: 0, r: 0, cols, rows }): Uint8ClampedArray {
   const at = (c: number, r: number) => heights[Math.max(0, Math.min(rows - 1, r)) * cols + Math.max(0, Math.min(cols - 1, c))];
-  const out = new Uint8ClampedArray(cols * rows * 4);
+  const out = new Uint8ClampedArray(part.cols * part.rows * 4);
   const probes: { dc: number; dr: number; dist: number }[][] = [];
   for (let d = 0; d < SKY_DIRS; d++) {
     const a = (d / SKY_DIRS) * Math.PI * 2;
@@ -29,8 +30,10 @@ export function computeRelief(heights: ArrayLike<number>, cols: number, rows: nu
     }
     probes.push(line);
   }
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
+  for (let pr = 0; pr < part.rows; pr++)
+    for (let pc = 0; pc < part.cols; pc++) {
+      const c = Math.max(0, Math.min(cols - 1, part.c + pc));
+      const r = Math.max(0, Math.min(rows - 1, part.r + pr));
       const h = heights[r * cols + c];
       // Sobel gradient: softer than plain differences, so survey noise doesn't sparkle under the light
       const gx = (at(c + 1, r - 1) + 2 * at(c + 1, r) + at(c + 1, r + 1) - at(c - 1, r - 1) - 2 * at(c - 1, r) - at(c - 1, r + 1)) / (8 * cellX);
@@ -42,7 +45,7 @@ export function computeRelief(heights: ArrayLike<number>, cols: number, rows: nu
         for (const p of line) slope = Math.max(slope, (at(c + p.dc, r + p.dr) - h) / p.dist);
         sky += 1 / (1 + slope * slope); // cos² of the horizon angle
       }
-      const i = (r * cols + c) * 4;
+      const i = (pr * part.cols + pc) * 4;
       out[i] = (-gx * inv * 0.5 + 0.5) * 255;
       out[i + 1] = (-gz * inv * 0.5 + 0.5) * 255;
       out[i + 2] = (sky / SKY_DIRS) * 255;

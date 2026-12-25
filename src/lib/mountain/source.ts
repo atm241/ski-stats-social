@@ -12,6 +12,9 @@ export const mountainUrl = (slug: string) => `${MOUNTAINS_URL}/${slug}.json`;
 /** The mountain's baked relief image (scripts/build-relief.ts), next to its JSON. */
 export const mountainReliefUrl = (slug: string) => `${MOUNTAINS_URL}/relief/${slug}.jpg`;
 
+/** Real heights and normals for the steep parts, where the grid is too coarse (same script). */
+export const mountainDetailUrl = (slug: string, file: "bin" | "jpg") => `${MOUNTAINS_URL}/detail/${slug}.${file}`;
+
 /** index.json next to the mountain files: what's there, without opening every file. */
 export const MOUNTAIN_INDEX = "index.json";
 

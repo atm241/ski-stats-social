@@ -2,13 +2,14 @@ import * as THREE from "three";
 import type { cliffIndex } from "./cliffs";
 import { castShadows, computeRelief } from "./relief";
 import { rng, type TreeKind } from "./props";
-import { mountainReliefUrl } from "./source";
+import { mountainDetailUrl, mountainReliefUrl } from "./source";
 import type { Terrain } from "./terrain";
 import type { MountainData } from "./types";
 
 /*
  * How the mountain is lit and coloured. The look comes from per-pixel images rather than geometry:
  *   relief  ground normals + open sky, baked at ~9 m (scripts/build-relief.ts)
+ *   detail  the same at 3.3 m for the cliffs and chutes that have their own shape (ground.ts)
  *   cover   what's on the ground: rock, evergreens, bare trees, cut runs
  *   shadow  where ridges block the sun, worked out again whenever the sun moves
  * Every material on the mountain (snow, trees, lifts, trails) goes through the same light and haze,
@@ -18,6 +19,8 @@ import type { MountainData } from "./types";
 /** Uniform objects shared by reference across every mountain material: set once, seen everywhere. */
 export interface AlpineUniforms {
   uRelief: { value: THREE.Texture };
+  uDetail: { value: THREE.Texture | null };
+  uDetailSize: { value: THREE.Vector2 };
   uCover: { value: THREE.Texture };
   uShadow: { value: THREE.Texture };
   uNoise: { value: THREE.Texture };
@@ -63,7 +66,7 @@ const HAZE_GLSL = /* glsl */ `
 {
   vec3 toFrag = vAlpine - cameraPosition;
   float dist = length(toFrag);
-  #ifdef ALPINE_GROUND
+  #if defined(ALPINE_GROUND) && !defined(ALPINE_DETAIL)
     float underside = gl_FrontFacing ? 0.0 : 1.0; // seen from below or behind, the ground is just more mist
   #else
     float underside = 0.0;
@@ -84,6 +87,25 @@ const POSITION_GLSL = /* glsl */ `
   #endif
   vAlpine = (modelMatrix * alpineWorld).xyz;`;
 
+/**
+ * Draws trails as if slightly nearer the camera, without moving them on screen, so the snow under them
+ * never pokes through when it's drawn with fewer points than the trail was laid on.
+ */
+const RIBBON_LIFT_GLSL = /* glsl */ `
+  {
+    float away = max(1.0, length(mvPosition.xyz));
+    vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1.0 - min(0.3, (1.0 + min(16.0, away * 0.008)) / away)), 1.0);
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  }`;
+
+/** Trails take the light of the snow they lie on, so they follow its shape instead of flattening it. */
+const RIBBON_SHADE_GLSL = /* glsl */ `
+  {
+    vec2 tilt = (texture2D(uRelief, vAlpine.xz / uSize + 0.5).rg * 2.0 - 1.0) * uExag;
+    float light = max(0.0, dot(normalize(vec3(tilt.x, 1.0, tilt.y)), uSun)) * vSunlit;
+    diffuseColor.rgb *= mix(0.5, 1.15, clamp(light * 1.35, 0.0, 1.0));
+  }`;
+
 /** Ridge shadows, per-tree tint and haze for anything standing on the mountain (trees, rocks, lifts, trails). */
 export function alpine<T extends THREE.Material>(mat: T, u: AlpineUniforms, opts: { vary?: boolean; ribbon?: boolean } = {}): T {
   mat.customProgramCacheKey = () => `gapr-alpine-${opts.vary ? 1 : 0}${opts.ribbon ? 1 : 0}`;
@@ -103,12 +125,13 @@ export function alpine<T extends THREE.Material>(mat: T, u: AlpineUniforms, opts
   vSunlit = texture2D(uShadow, alpineAt / uSize + 0.5).r;
   ${opts.vary ? "vColor.rgb *= 0.72 + 0.5 * fract(sin(dot(alpineAt, vec2(12.9898, 78.233))) * 43758.5453);" : ""}
   ${opts.ribbon ? "vSide = side;" : ""}
-  #include <project_vertex>`,
+  #include <project_vertex>
+  ${opts.ribbon ? RIBBON_LIFT_GLSL : ""}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${UNIFORMS_GLSL}\n${SKY_GLSL}\nvarying vec3 vAlpine;\nvarying float vSunlit;${opts.ribbon ? "\nvarying float vSide;" : ""}`)
       // trails: soft edges, and only a tint on the snow once you're down among them
-      .replace("#include <color_fragment>", `#include <color_fragment>${opts.ribbon ? "\ndiffuseColor.a *= (1.0 - smoothstep(0.45, 1.0, abs(vSide))) * mix(0.45, 1.0, smoothstep(200.0, 1800.0, distance(cameraPosition, vAlpine)));" : ""}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>${opts.ribbon ? "\ndiffuseColor.a *= (1.0 - smoothstep(0.45, 1.0, abs(vSide))) * mix(0.34, 1.0, smoothstep(250.0, 1800.0, distance(cameraPosition, vAlpine)));\n" + RIBBON_SHADE_GLSL : ""}`)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vSunlit;")
       .replace("#include <tonemapping_fragment>", HAZE_GLSL);
   };
@@ -116,15 +139,15 @@ export function alpine<T extends THREE.Material>(mat: T, u: AlpineUniforms, opts
 }
 
 /** The ground: snow, wind texture, rock, forest floor and distant canopy, plus the slope / aspect layers. */
-export function groundMaterial(u: AlpineUniforms): THREE.MeshLambertMaterial {
+export function groundMaterial(u: AlpineUniforms, detail = false): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide });
-  mat.defines = { ALPINE_GROUND: 1 };
-  mat.customProgramCacheKey = () => "gapr-ground-1";
+  mat.defines = { ALPINE_GROUND: 1, ...(detail ? { ALPINE_DETAIL: 1 } : {}) };
+  mat.customProgramCacheKey = () => `gapr-ground-2${detail ? "-detail" : ""}`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vAlpine;")
-      .replace("#include <project_vertex>", `${POSITION_GLSL}\n#include <project_vertex>`);
+      .replace("#include <common>", "#include <common>\nvarying vec3 vAlpine;\n#ifdef ALPINE_DETAIL\nattribute vec2 atlasAt;\nvarying vec2 vAtlas;\n#endif")
+      .replace("#include <project_vertex>", `${POSITION_GLSL}\n#ifdef ALPINE_DETAIL\nvAtlas = atlasAt;\n#endif\n#include <project_vertex>`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -133,7 +156,12 @@ ${UNIFORMS_GLSL}
 ${SKY_GLSL}
 uniform float uLayerMode;
 uniform float uContourStep;
-varying vec3 vAlpine;`,
+varying vec3 vAlpine;
+#ifdef ALPINE_DETAIL
+uniform sampler2D uDetail;
+uniform vec2 uDetailSize;
+varying vec2 vAtlas;
+#endif`,
       )
       .replace(
         "#include <color_fragment>",
@@ -141,6 +169,23 @@ varying vec3 vAlpine;`,
   vec2 at = vAlpine.xz / uSize + 0.5;
   float camDist = distance(cameraPosition, vAlpine);
   vec3 relief = texture2D(uRelief, at).rgb;
+  float crisp = 0.0;
+  float ledge = 0.0;
+  vec2 lean = vec2(0.0);
+  #ifdef ALPINE_DETAIL
+  {
+    // sharp up close; hands back to the softer image before its pixels get smaller than the screen's
+    vec2 texel = vAtlas * uDetailSize;
+    float shrink = max(length(dFdx(texel)), length(dFdy(texel)));
+    vec3 sharp = texture2D(uDetail, vAtlas).rgb;
+    // what the sharp image adds over the soft one is leaned on a little, the way a photo is sharpened:
+    // it's what tells a rock step from a smooth slope of the same pitch
+    crisp = 1.0 - smoothstep(1.3, 3.0, shrink);
+    ledge = 1.0 - sqrt(max(0.02, 1.0 - dot(sharp.rg * 2.0 - 1.0, sharp.rg * 2.0 - 1.0)));
+    lean = (sharp.rg - relief.rg) * 2.0 * crisp;
+    relief = mix(relief, sharp, crisp);
+  }
+  #endif
   vec2 nxz = relief.rg * 2.0 - 1.0;
   vec3 trueN = vec3(nxz.x, sqrt(max(0.02, 1.0 - dot(nxz, nxz))), nxz.y);
   float openSky = relief.b;
@@ -156,8 +201,21 @@ varying vec3 vAlpine;`,
   float steep = 1.0 - trueN.y;
   float ragged = (mid.r - 0.5) * 0.9 * mids + (fine.r - 0.5) * 0.7 * near + (broad.r - 0.5) * 0.35;
   float rock = smoothstep(0.42, 0.62, cover.r * 0.85 + smoothstep(0.24, 0.55, steep) * 0.55 + ragged * (0.35 + 0.65 * smoothstep(0.02, 0.4, cover.r + steep)));
-  float strata = texture2D(uNoise, vec2(vAlpine.y / 70.0, (vAlpine.x + vAlpine.z) / 240.0)).r;
-  vec3 rockCol = mix(vec3(0.15, 0.14, 0.135), vec3(0.40, 0.365, 0.33), clamp(strata * 0.75 + (fine.r - 0.5) * near + broad.r * 0.25, 0.0, 1.0));
+  // up close the real slope decides: snow sits on the ledges and only the faces between them show rock
+  float chips = (mid.r - 0.5) * 0.14 + ((fine.r - 0.5) * 0.12 + (fine.a - 0.5) * 0.04) * near;
+  float face = smoothstep(0.245, 0.295, ledge + chips) * smoothstep(0.02, 0.3, cover.r + smoothstep(0.34, 0.5, ledge));
+  rock = mix(rock, face, crisp);
+
+  // rock is seen from the side, so its grain runs across and down the face instead of being draped from above
+  vec2 sideways = abs(trueN.xz) / max(0.001, abs(trueN.x) + abs(trueN.z));
+  float level = vAlpine.y / uExag;
+  vec4 grain = mix(texture2D(uNoise, vec2(vAlpine.x / 83.0, level / 37.0)), texture2D(uNoise, vec2(vAlpine.z / 83.0, level / 37.0)), smoothstep(0.35, 0.65, sideways.x));
+  vec4 crack = mix(texture2D(uNoise, vec2(vAlpine.x / 23.0 + level / 211.0, level / 53.0)), texture2D(uNoise, vec2(vAlpine.z / 23.0 + level / 211.0, level / 53.0)), smoothstep(0.35, 0.65, sideways.x));
+  float strata = texture2D(uNoise, vec2(level / 56.0, (vAlpine.x + vAlpine.z) / 240.0)).r;
+  // hollows go dark, ribs stay light: this is what makes a face look broken rather than painted
+  float hollow = smoothstep(0.62, 0.22, grain.r * 0.55 + crack.r * 0.45) * mids;
+  vec3 rockCol = mix(vec3(0.13, 0.124, 0.122), vec3(0.42, 0.395, 0.37), clamp(strata * 0.6 + (grain.r - 0.5) * 0.8 * mids + broad.r * 0.3, 0.0, 1.0));
+  rockCol *= 1.05 - 0.55 * hollow;
 
   vec3 snow = mix(vec3(0.80, 0.84, 0.90), vec3(0.90, 0.915, 0.935), clamp(broad.r * 0.7 + mid.r * 0.5 * mids, 0.0, 1.0));
   vec3 ground = mix(snow, rockCol, rock);
@@ -169,7 +227,7 @@ varying vec3 vAlpine;`,
   float pines = smoothstep(0.12, 0.88, cover.g + (clump - 0.5) * 1.5 * smoothstep(0.0, 0.5, cover.g));
   float bare = smoothstep(0.12, 0.88, cover.b + (clump - 0.5) * 1.8 * smoothstep(0.0, 0.5, cover.b));
   ground = mix(ground, mix(vec3(0.20, 0.18, 0.165), vec3(0.50, 0.47, 0.46), clump), bare * mix(0.2, 0.42, far));
-  ground = mix(ground, mix(vec3(0.022, 0.034, 0.028), vec3(0.09, 0.118, 0.105), clump * clump * 1.5), pines * mix(0.55, 0.88, far));
+  ground = mix(ground, mix(vec3(0.022, 0.034, 0.028), vec3(0.09, 0.118, 0.105), clump * clump * 1.5), pines * mix(0.55, 0.88, far) * mix(0.55, 1.0, smoothstep(200.0, 900.0, camDist)));
   diffuseColor.rgb *= ground;`,
       )
       .replace(
@@ -178,7 +236,8 @@ varying vec3 vAlpine;`,
   {
     // wind texture on open snow and roughness on rock, fading out before it can shimmer
     vec2 bump = (mid.gb - 0.5) * mix(0.22, 1.0, max(rock, pines * 0.8)) * mids * (1.0 - 0.75 * cover.a);
-    bump += (fine.gb - 0.5) * mix(0.16, 1.1, rock) * near;
+    bump += (fine.gb - 0.5) * mix(0.16, 0.5, rock) * near;
+    bump += ((grain.gb - 0.5) * 2.0 + (crack.gb - 0.5) * 1.7 * near) * rock * mids + lean * 0.9;
     normal = normalize(mat3(viewMatrix) * normalize(vec3(trueN.x * uExag + bump.x, trueN.y, trueN.z * uExag + bump.y)));
   }`,
       )
@@ -285,20 +344,55 @@ function noiseTexture() {
   return t;
 }
 
-/** Fetches a mountain's baked relief image; null when there isn't one (the viewer works one out instead). */
-export async function loadRelief(slug: string): Promise<THREE.Texture | null> {
-  if (slug.startsWith("global-") || typeof createImageBitmap === "undefined") return null;
-  try {
-    const res = await fetch(mountainReliefUrl(slug));
-    if (!res.ok) return null;
-    const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-    const t = new THREE.Texture(bitmap);
-    t.flipY = false;
-    t.needsUpdate = true;
-    return t;
-  } catch {
-    return null;
-  }
+/** What's baked for a mountain beyond its grid (scripts/build-relief.ts). Any part can be missing. */
+export interface GroundImages {
+  /** ground normals and open sky for the whole mountain; without it they come from the 40 m grid */
+  relief: THREE.Texture | null;
+  /** real shape of the cliffs and chutes: packed heights (detail.ts) and their normals */
+  detail: { packed: Uint8Array; normals: THREE.Texture } | null;
+}
+
+async function loadImage(url: string): Promise<THREE.Texture | null> {
+  if (typeof createImageBitmap === "undefined") return null;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const t = new THREE.Texture(bitmap);
+  t.flipY = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+async function loadPacked(url: string): Promise<Uint8Array | null> {
+  if (typeof DecompressionStream === "undefined") return null;
+  const res = await fetch(url);
+  if (!res.ok || !res.body) return null;
+  return new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+
+/** Fetches a mountain's baked ground. Never fails: the viewer makes do without whatever isn't there. */
+export async function loadGround(slug: string): Promise<GroundImages> {
+  if (slug.startsWith("global-")) return { relief: null, detail: null };
+  const quiet = <T>(p: Promise<T | null>) => p.catch(() => null);
+  const [relief, packed, normals] = await Promise.all([
+    quiet(loadImage(mountainReliefUrl(slug))),
+    quiet(loadPacked(mountainDetailUrl(slug, "bin"))),
+    quiet(loadImage(mountainDetailUrl(slug, "jpg"))),
+  ]);
+  if (packed && normals) return { relief, detail: { packed, normals } };
+  releaseImage(normals);
+  return { relief, detail: null };
+}
+
+/** Frees images that never made it into a scene; a built scene frees its own. */
+export function releaseGround(g: GroundImages) {
+  releaseImage(g.relief);
+  releaseImage(g.detail?.normals ?? null);
+}
+
+function releaseImage(t: THREE.Texture | null) {
+  t?.dispose();
+  (t?.image as { close?: () => void } | null)?.close?.();
 }
 
 export interface CoverSources {
@@ -362,17 +456,24 @@ function coverTexture(data: MountainData, terrain: Terrain, src: CoverSources) {
   return dataTexture(soft, cols, rows, THREE.RGBAFormat, true);
 }
 
-export function createSurface(data: MountainData, terrain: Terrain, relief: THREE.Texture | null, cover: CoverSources) {
+export function createSurface(data: MountainData, terrain: Terrain, images: { relief: THREE.Texture | null; normals: THREE.Texture | null }, cover: CoverSources, shadowCells = 640) {
+  const { relief, normals } = images;
+  const sharp = normals?.image as { width: number; height: number } | undefined;
   const { cols, rows, widthM, depthM, exaggeration } = terrain;
   const reliefTex = relief ?? dataTexture(computeRelief(data.grid.heights, cols, rows, widthM / (cols - 1), depthM / (rows - 1)), cols, rows, THREE.RGBAFormat, true);
   reliefTex.colorSpace = THREE.NoColorSpace;
   reliefTex.minFilter = THREE.LinearMipmapLinearFilter;
   reliefTex.magFilter = THREE.LinearFilter;
   reliefTex.anisotropy = 4;
+  if (normals) {
+    normals.colorSpace = THREE.NoColorSpace;
+    normals.generateMipmaps = false; // tiles sit side by side in it, so smaller copies would mix neighbours
+    normals.minFilter = normals.magFilter = THREE.LinearFilter;
+  }
 
   // Heights for the shadow sweep, on a grid fine enough for a clean edge
-  const sc = Math.max(2, Math.min(640, cols * 2));
-  const sr = Math.max(2, Math.min(640, rows * 2));
+  const sc = Math.max(2, Math.min(shadowCells, cols * 4));
+  const sr = Math.max(2, Math.min(shadowCells, rows * 4));
   const cellX = widthM / sc;
   const cellZ = depthM / sr;
   const heights = new Float32Array(sc * sr);
@@ -381,6 +482,8 @@ export function createSurface(data: MountainData, terrain: Terrain, relief: THRE
 
   const uniforms: AlpineUniforms = {
     uRelief: { value: reliefTex },
+    uDetail: { value: normals },
+    uDetailSize: { value: new THREE.Vector2(sharp?.width ?? 1, sharp?.height ?? 1) },
     uCover: { value: coverTexture(data, terrain, cover) },
     uShadow: { value: shadowTex },
     uNoise: { value: noiseTexture() },
@@ -406,8 +509,9 @@ export function createSurface(data: MountainData, terrain: Terrain, relief: THRE
     uniforms,
     setSun,
     dispose: () => {
-      for (const t of [uniforms.uRelief, uniforms.uCover, uniforms.uShadow, uniforms.uNoise]) t.value.dispose();
-      (reliefTex.image as { close?: () => void } | null)?.close?.();
+      for (const t of [uniforms.uCover, uniforms.uShadow, uniforms.uNoise]) t.value.dispose();
+      releaseImage(reliefTex);
+      releaseImage(normals);
     },
   };
 }
