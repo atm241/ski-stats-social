@@ -60,11 +60,11 @@ export default function FeedScreen() {
       refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={C.accent} />}
       ListHeaderComponent={
         <View>
+          {data.me && <PlansStrip />}
           <Tabs.Screen options={{ headerRight: unread === undefined ? undefined : () => <ActivityBell unread={unread} /> }} />
           {!data.me && (
             <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingBottom: 10 }}>Recent days from everyone. Sign in on the You tab to see your crew.</Text>
           )}
-          {data.me && <PlansStrip />}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 }}>
             {FILTERS.map((f) => {
               const active = f === filter;
