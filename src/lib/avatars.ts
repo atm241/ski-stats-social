@@ -18,3 +18,6 @@ export const initials = (name: string) =>
 
 /** Legacy: User.avatar still stores one of these (the UI now shows monograms). */
 export const AVATAR_EMOJI = ["⛷️", "🏂", "🐧", "🦊", "🐻‍❄️", "🐐", "🦉", "🐰", "🐱", "🦭", "🏔️", "❄️"];
+
+/** What someone is called until they choose a name. */
+export const NEW_SKIER_NAME = "New skier";

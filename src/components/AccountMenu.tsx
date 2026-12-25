@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
+import { FEATURES } from "@/lib/features";
 
 const ITEM = "block w-full rounded px-3 py-2 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-none";
 
@@ -70,9 +71,11 @@ export function AccountMenu({ name, username, reports, children }: { name: strin
             <Link href="/fit" onClick={close} className={ITEM}>
               3D replay figure
             </Link>
-            <Link href="/pricing" onClick={close} className={ITEM}>
-              Pricing
-            </Link>
+            {FEATURES.passes && (
+              <Link href="/pricing" onClick={close} className={ITEM}>
+                Pricing
+              </Link>
+            )}
             {reports !== null && (
               <Link href="/moderation" onClick={close} className={ITEM}>
                 Reports{reports > 0 && <span className="num ml-2 text-accent">{reports}</span>}

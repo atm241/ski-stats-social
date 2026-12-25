@@ -84,6 +84,7 @@ GPS tracks are the big columns, and the Prisma client never loads them unless a 
 ## Accounts
 
 - **Sign-in:** email magic link (`src/lib/magicLink.ts`). Single-use, 15-minute links, redeemed by a button POST so email scanners can't burn them. Database-backed sessions; only token hashes are stored. Without `RESEND_API_KEY`, emails print to the server console.
+- **New accounts** start as "New skier" with a random username, never a name taken from the email address, and choose their own on the welcome screen.
 - **Phone app:** signs in with the same email link, which hands it an API token (`gapr://auth?token=pp_…`). The API accepts `Authorization: Bearer pp_…` or the session cookie.
 - **Email-to-upload:** each account gets `<token>@INBOUND_DOMAIN` (in Settings). Postmark's inbound webhook hits `/api/inbound/postmark`; attachments go through the same pipeline as uploads.
 - **Apple Watch / iPhone:** the Health export on `/upload` (read in the browser), or the phone app's Apple Health sync (`mobile/src/lib/health.ts`): ski and snowboard workouts and their GPS routes become GPX (`src/lib/gpx/fromLocations.ts`) and go to `POST /api/uploads` as JSON. New workouts sync through HealthKit background delivery and whenever the app opens; the server skips days it already has.

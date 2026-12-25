@@ -31,7 +31,7 @@ async function prepareAvatarJpeg(asset: ImagePicker.ImagePickerAsset): Promise<s
 /** A skier's season, lifetime, runs-skied progress per mountain, and days. */
 export function ProfileView({ username, editable = false, links, footer }: { username: string; editable?: boolean; links?: ReactNode; footer?: ReactNode }) {
   const { colors: C } = useTheme();
-  const { token } = useAuth();
+  const { token, me } = useAuth();
   const s = useStyles();
   const { data, error, loading, reload } = useApi<ApiProfile>(`/api/users/${encodeURIComponent(username)}`);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -44,7 +44,7 @@ export function ProfileView({ username, editable = false, links, footer }: { use
   if (!data) return <Loading error={error} />;
 
   const currentAvatarUrl = avatarOverride !== undefined ? avatarOverride : data.user.avatarUrl;
-  const displayUser = { ...data.user, avatarUrl: currentAvatarUrl };
+  const displayUser = { ...data.user, ...(editable && me ? { displayName: me.displayName } : {}), avatarUrl: currentAvatarUrl };
 
   const pickAndUpload = async (source: "library" | "camera") => {
     if (!token || avatarBusy) return;
@@ -161,14 +161,19 @@ export function ProfileView({ username, editable = false, links, footer }: { use
           <Avatar user={displayUser} size={56} />
         )}
         <View style={{ flex: 1 }}>
-          <Text style={{ color: C.ink, fontSize: 24, fontWeight: "600" }}>{data.user.displayName}</Text>
+          <Text style={{ color: C.ink, fontSize: 24, fontWeight: "600" }}>{editable && me ? me.displayName : data.user.displayName}</Text>
           <Text style={{ color: C.inkSoft, fontSize: 13, marginTop: 2 }}>
             @{data.user.username} · {data.followers} {data.followers === 1 ? "follower" : "followers"} · {data.followingCount} following
           </Text>
           {editable && (
-            <Pressable onPress={openAvatarMenu} disabled={avatarBusy} style={{ alignSelf: "flex-start", marginTop: 6 }}>
-              <Text style={{ color: C.accent, fontSize: 12, fontWeight: "600" }}>{avatarBusy ? "Updating photo…" : currentAvatarUrl ? "Change profile photo" : "Add profile photo"}</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", gap: 16, marginTop: 6 }}>
+              <Pressable onPress={() => router.push("/names")} hitSlop={8} accessibilityRole="button">
+                <Text style={{ color: C.accent, fontSize: 13, fontWeight: "600" }}>Edit name</Text>
+              </Pressable>
+              <Pressable onPress={openAvatarMenu} disabled={avatarBusy} hitSlop={8} accessibilityRole="button">
+                <Text style={{ color: C.accent, fontSize: 13, fontWeight: "600" }}>{avatarBusy ? "Updating photo…" : currentAvatarUrl ? "Change photo" : "Add photo"}</Text>
+              </Pressable>
+            </View>
           )}
           {data.kit && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>

@@ -19,7 +19,8 @@ export default function SignInScreen() {
   const s = useStyles();
   const { signIn } = useAuth();
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<{ to: string; devLink?: string } | null>(null);
+  const [sent, setSent] = useState<{ to: string; devLink?: string; needsCode?: boolean; again?: boolean } | null>(null);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,8 +28,23 @@ export default function SignInScreen() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ sentTo: string; devLink?: string }>("/api/auth/link", { method: "POST", body: JSON.stringify({ email }) });
-      setSent({ to: r.sentTo, devLink: r.devLink });
+      const r = await api<{ sentTo: string; devLink?: string; needsCode?: boolean }>("/api/auth/link", { method: "POST", body: JSON.stringify({ email }) });
+      setSent({ to: r.sentTo, devLink: r.devLink, needsCode: r.needsCode, again: sent !== null });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** App review only: the server asks for a code instead of emailing that one address. */
+  const enterCode = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { token } = await api<{ token: string }>("/api/auth/review", { method: "POST", body: JSON.stringify({ email, code }) });
+      await signIn(token);
+      router.dismissTo("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -70,10 +86,21 @@ export default function SignInScreen() {
               says what we store.
             </Text>
           </>
+        ) : sent.needsCode ? (
+          <>
+            <Text style={{ color: C.ink, fontSize: 18, fontWeight: "600" }}>Enter your code</Text>
+            <TextInput value={code} onChangeText={setCode} accessibilityLabel="Code" autoCapitalize="none" autoCorrect={false} style={s.input} />
+            <Button title={busy ? "Signing in…" : "Sign in"} onPress={() => void enterCode()} disabled={busy || !code.trim()} />
+          </>
         ) : (
           <>
             <Text style={{ color: C.ink, fontSize: 18, fontWeight: "600" }}>Check {sent.to}</Text>
             <Text style={{ color: C.inkSoft }}>Tap the link in the email on this phone. It expires in 15 minutes.</Text>
+            <Text style={{ color: C.inkSoft, fontSize: 13 }}>{sent.again ? "Sent again. Use the newest email, and check your spam folder." : "Nothing after a minute? Check your spam folder."}</Text>
+            <Button title={busy ? "Sending…" : "Send it again"} kind="ghost" onPress={() => void send()} disabled={busy} />
+            <Text accessibilityRole="button" onPress={() => (setSent(null), setError(null))} style={{ color: C.accent, textAlign: "center", paddingVertical: 8 }}>
+              Use a different email
+            </Text>
             {sent.devLink && <Button title="Open the link (dev)" kind="ghost" onPress={() => Linking.openURL(sent.devLink!)} />}
           </>
         )}

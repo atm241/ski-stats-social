@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { caller } from "@/lib/api";
+import { caller, notFound } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import { isInterestKind } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
+  if (!FEATURES.passes && !FEATURES.keepsakes) return notFound();
   const ip = clientIp(req.headers);
   const me = await caller(req);
   if (!(await rateLimit(`interest:${me?.id ?? ip}`, 10, 10 * 60_000))) {

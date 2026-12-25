@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fact, LegalPage, Part } from "@/components/Legal";
+import { FEATURES } from "@/lib/features";
 import { MINIMUM_AGE } from "@/lib/legal";
 
 export const metadata = { title: "Terms of use", description: "The agreement between you and Gapr." };
@@ -44,11 +45,11 @@ export default function TermsPage() {
         <p>Don&apos;t fake recordings, break into accounts, scrape the site, overload it, or get around its limits. You can use the export in Settings to take out your own data at any time.</p>
       </Part>
 
-      <Part title="Paid passes">
+      {FEATURES.passes && <Part title="Paid passes">
         <p>
           The free plan needs no payment. Passes are paid once and don&apos;t renew by themselves. The price and what&apos;s included are shown before you pay, and Stripe processes the payment. <Fact name="refunds" />
         </p>
-      </Part>
+      </Part>}
 
       <Part title="Leaving">
         <p>

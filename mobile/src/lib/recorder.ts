@@ -62,8 +62,9 @@ export function createSkiRecorder(initial?: { startedAt: number; fixes?: readonl
         lastCoord,
       };
     },
-    getFixes() {
-      return [...fixes];
+    /** Every fix from number `from` on. */
+    getFixes(from = 0) {
+      return fixes.slice(from);
     },
     finalize(name = `Gapr-${new Date(startedAt).toISOString().slice(0, 10)}.gpx`) {
       return { fileName: name, gpx: gpxFromLocations(name, fixes), count: usableRouteLocations(fixes).length };

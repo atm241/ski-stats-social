@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
+  clearSessionCheckpoint,
   ensureActiveSession,
   flushSessionCheckpoint,
   getActiveSession,
@@ -123,7 +124,8 @@ export default function RecordTab() {
   useEffect(() => {
     if (!recording) return;
     const syncLive = (next?: LiveMetrics) => {
-      if (pausedRef.current) return;
+      // Nothing to draw with the phone in a pocket, and work there can make iOS hold back GPS
+      if (pausedRef.current || AppState.currentState !== "active") return;
       const active = getActiveSession();
       if (next) setMetrics(next);
       else if (active) setMetrics(active.recorder.metrics());
@@ -190,6 +192,35 @@ export default function RecordTab() {
     });
   }
 
+  /** Gloves and cold screens make stray taps, so ending the day takes two. */
+  function confirmFinish() {
+    if (Platform.OS === "web") return void stopAndUpload();
+    Alert.alert("Finish your ski day?", "This stops recording and uploads your day. For lunch or a break, use Pause.", [
+      { text: "Keep recording", style: "cancel" },
+      { text: "Finish", style: "destructive", onPress: () => void stopAndUpload() },
+    ]);
+  }
+
+  /** Puts a finished day in the upload queue. If the phone can't save it, the recording carries on instead. */
+  async function keepDay(out: { fileName: string; gpx: string }) {
+    try {
+      enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx }] }, out.fileName);
+      clearSessionCheckpoint();
+      refreshPending();
+      return true;
+    } catch {
+      const back = await ensureActiveSession();
+      if (back) {
+        setRecording(true);
+        setTrackingMode(back.mode);
+        setPaused(back.paused);
+        pausedRef.current = back.paused;
+      }
+      setError("Your phone couldn't save the day, so it's still recording. Free up some storage, then tap Finish again.");
+      return false;
+    }
+  }
+
   async function stopAndUpload() {
     setRecording(false);
     setPaused(false);
@@ -199,19 +230,17 @@ export default function RecordTab() {
     const out = await stopSkiTracking();
     if (!out) return;
     if (out.count < 2) {
+      clearSessionCheckpoint();
       setMessage("Recording stopped (not enough GPS fixes to upload yet).");
       return;
     }
     if (!token) {
       // Still safe: the day is held on disk and uploads once you sign in and tap Retry.
-      enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx }] }, out.fileName);
-      refreshPending();
-      setError("Saved on your phone. Sign in on the You tab to upload it.");
+      if (await keepDay(out)) setError("Saved on your phone. Sign in on the You tab to upload it.");
       return;
     }
     // Persist to disk BEFORE touching the network, so a dropped connection can never lose the day.
-    enqueue({ source: "recorder", files: [{ name: out.fileName, gpx: out.gpx }] }, out.fileName);
-    refreshPending();
+    if (!(await keepDay(out))) return;
     setUploading(true);
     setError(null);
     try {
@@ -342,7 +371,7 @@ export default function RecordTab() {
                   <Ionicons name={paused ? "play" : "pause"} size={24} color={C.ink} />
                   <Text style={s.btnPauseText}>{paused ? "Resume" : "Pause"}</Text>
                 </Pressable>
-                <Pressable onPress={stopAndUpload} style={s.btnFinish}>
+                <Pressable onPress={confirmFinish} style={s.btnFinish}>
                   <Ionicons name="stop" size={24} color={C.bg} />
                   <Text style={s.btnFinishText}>Finish</Text>
                 </Pressable>
@@ -364,12 +393,12 @@ export default function RecordTab() {
       {/* Optional Crew Radar Sync */}
       <View style={s.card}>
         <View style={s.rowBetween}>
-          <Text style={s.label}>SEMANTIC CREW RADAR</Text>
+          <Text style={s.label}>SHARE YOUR LOCATION WITH YOUR CREW</Text>
           <Pressable onPress={() => router.push("/radar")}>
             <Text style={{ color: C.accent, fontSize: 13, fontWeight: "600" }}>Open Radar →</Text>
           </Pressable>
         </View>
-        <Text style={s.sub}>Optional: enter a Crew Code to broadcast your trail-% &amp; lift ETA every 25s while recording.</Text>
+        <Text style={s.sub}>Optional. Enter your crew&apos;s code and they can see where you are while you record.</Text>
         <TextInput
           value={radarCode}
           onChangeText={(t) => setRadarCode(t.toUpperCase())}

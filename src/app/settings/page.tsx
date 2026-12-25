@@ -2,12 +2,14 @@ import { Download, Mail, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
+import { GetTheApp } from "@/components/GetTheApp";
 import { MapModePicker } from "@/components/MapModePicker";
 import { ThemePicker } from "@/components/ThemePicker";
 import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inboundDomain } from "@/lib/inbound";
+import { FEATURES } from "@/lib/features";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { userQuiver } from "@/lib/quiver";
 import { parseSkierKit } from "@/lib/skierKit";
@@ -66,16 +68,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Welcome to Gapr</h1>
           <p className="mt-1 text-ink-soft">Pick a name and theme, then add your first ski day. You can change everything later in Settings.</p>
-          {next && (
-            <Link href={next} className="btn-primary mt-3">
-              {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
-            </Link>
-          )}
         </div>
         <section>
           <SectionTitle right={me.email ?? "demo account"}>Profile</SectionTitle>
-          <ProfileForm user={me} />
+          <ProfileForm user={me} isNew />
         </section>
+        {next && (
+          <Link href={next} className="btn-primary">
+            {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
+          </Link>
+        )}
+        <GetTheApp />
         <ThemePicker />
         {!next && (
           <Link href="/upload" className="btn-primary">
@@ -295,7 +298,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
           {section === "account" && (
             <>
-              <section id="membership">
+              {(FEATURES.passes || tier !== "free") && <section id="membership">
                 <SectionTitle right={tier === "founder" && me.founderNumber ? `Founder #${me.founderNumber}` : ent.badgeLabel}>Membership &amp; support</SectionTitle>
                 <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
                   <div className="max-w-xl space-y-1">
@@ -312,11 +315,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}
                     </p>
                   </div>
-                  <Link href="/pricing" className="btn-ghost shrink-0">
-                    {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
-                  </Link>
+                  {FEATURES.passes && (
+                    <Link href="/pricing" className="btn-ghost shrink-0">
+                      {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
+                    </Link>
+                  )}
                 </div>
-              </section>
+              </section>}
 
               <section id="export">
                 <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Export your data</SectionTitle>

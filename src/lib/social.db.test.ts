@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteUserAccount } from "./account";
 import { addComment, deleteComment, MAX_COMMENT_CHARS } from "./comments";
 import { prisma } from "./db";
 import { becomeFriends, inviteCodeFor, inviterFor, searchPeople, suggestions } from "./people";
-import { requestLoginLink } from "./magicLink";
+import { NEW_SKIER_NAME } from "./avatars";
+import { redeemLoginLink, requestLoginLink } from "./magicLink";
+import { saveNames } from "./profile";
+import { isReviewEmail, reviewSignIn } from "./reviewSignIn";
 import { clientIp, rateLimit } from "./rateLimit";
 import { setRunLike } from "./runs";
 import { friendIds } from "./social";
@@ -11,6 +14,7 @@ import { follow, makeUser, resetDb, saveParkCityDay } from "./test/db";
 import { feedDays, loadDay, loadProfile } from "./views";
 
 beforeEach(resetDb);
+afterEach(() => (vi.unstubAllEnvs(), vi.restoreAllMocks()));
 
 describe("comments", () => {
   it("are trimmed and length-capped", async () => {
@@ -60,6 +64,62 @@ describe("sign-in links", () => {
   it("carry where to land afterwards", async () => {
     const r = await requestLoginLink("new-skier@example.com", { next: "/invite/abc123" });
     expect(r.ok && r.devLink).toContain("&next=%2Finvite%2Fabc123");
+  });
+
+  it("say so when the email can't be sent, without using up the limit", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    for (const k of ["RESEND_API_KEY", "SMTP_HOST", "SMTP_USER", "SMTP_PASS"]) vi.stubEnv(k, "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (let i = 0; i < 6; i++) expect(await requestLoginLink("new-skier@example.com")).toMatchObject({ ok: false, undelivered: true });
+    expect(await prisma.loginToken.count()).toBe(0);
+  });
+
+  it("never name a new account after its email address", async () => {
+    const r = await requestLoginLink("jamie.private@example.com");
+    const token = new URL((r.ok && r.devLink) || "").searchParams.get("token")!;
+    const made = await redeemLoginLink(token);
+    expect(made?.isNew).toBe(true);
+    expect(made?.user.displayName).toBe(NEW_SKIER_NAME);
+    expect(made?.user.username).toMatch(/^skier\d{6}$/);
+  });
+});
+
+describe("names", () => {
+  it("are saved, and refused when taken, malformed or offensive", async () => {
+    const me = await makeUser("me");
+    await makeUser("dana");
+    expect(await saveNames(me.id, { displayName: " Jamie T ", username: "Jamie_T" })).toEqual({ ok: true, displayName: "Jamie T", username: "jamie_t" });
+    expect(await saveNames(me.id, { displayName: "Jamie", username: "dana" })).toEqual({ ok: false, error: "That username is taken." });
+    expect((await saveNames(me.id, { displayName: "Jamie", username: "a b" })).ok).toBe(false);
+    expect((await saveNames(me.id, { displayName: "porn", username: "jamie" })).ok).toBe(false);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: me.id } })).toMatchObject({ displayName: "Jamie T", username: "jamie_t" });
+  });
+});
+
+describe("app review sign-in", () => {
+  const EMAIL = "review@example.com";
+  const CODE = "a-long-review-code";
+
+  it("is off unless both the address and a long enough code are set", async () => {
+    vi.stubEnv("REVIEW_EMAIL", "");
+    vi.stubEnv("REVIEW_CODE", "");
+    expect(isReviewEmail(EMAIL)).toBe(false);
+    expect(await reviewSignIn("", "")).toBeNull();
+    vi.stubEnv("REVIEW_EMAIL", EMAIL);
+    vi.stubEnv("REVIEW_CODE", "short");
+    expect(isReviewEmail(EMAIL)).toBe(false);
+    expect(await reviewSignIn(EMAIL, "short")).toBeNull();
+  });
+
+  it("lets in only that address with that code, and never a moderator", async () => {
+    vi.stubEnv("REVIEW_EMAIL", EMAIL);
+    vi.stubEnv("REVIEW_CODE", CODE);
+    expect(await reviewSignIn(EMAIL, "wrong")).toBeNull();
+    expect(await reviewSignIn("someone@example.com", CODE)).toBeNull();
+    expect(await prisma.user.count()).toBe(0);
+    expect(await reviewSignIn(EMAIL, CODE)).toMatch(/^pp_/);
+    vi.stubEnv("ADMIN_EMAILS", EMAIL);
+    expect(await reviewSignIn(EMAIL, CODE)).toBeNull();
   });
 });
 

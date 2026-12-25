@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { caller } from "@/lib/api";
+import { caller, notFound } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import { FOUNDER_CAP, isPaidPassKind } from "@/lib/plans";
 import { createCheckoutSession, priceIdFor, stripeConfigured } from "@/lib/stripe";
 
 export async function POST(req: Request) {
+  if (!FEATURES.passes) return notFound();
   const me = await caller(req);
   if (!me) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 

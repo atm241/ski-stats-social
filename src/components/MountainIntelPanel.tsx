@@ -8,6 +8,7 @@ import { MountainForecast } from "./MountainForecast";
 import { SafetyActions } from "./SafetyActions";
 import { SectionTitle } from "./ui";
 import type { AvalancheBulletin } from "@/lib/avalancheShared";
+import { FEATURES } from "@/lib/features";
 import { feet } from "@/lib/format";
 import { PULSE_TAG_META, PULSE_TAGS, type LineCardView, type PulseTag, type PulseView } from "@/lib/pulsesShared";
 import type { StoryPinView } from "@/lib/storyPins";
@@ -119,7 +120,7 @@ export function MountainIntelPanel({
 
       {error && <p className="rounded-xl border border-bad/30 bg-bad/10 px-4 py-2.5 text-sm text-bad">{error}</p>}
 
-      {!showPulses && !showLines ? (
+      {!FEATURES.fieldNotes ? null : !showPulses && !showLines ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-3.5 text-sm">
           <div className="min-w-0">
             <span className="font-medium text-ink">Field notes</span>
