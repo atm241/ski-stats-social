@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOUNTAIN_INDEX } from "./mountain/source";
 import { regionOf } from "./mountain/regions";
-import { bestMorning, mountainGroups, type MountainSnow, snowInches, snowingNowText, sortBySnow, updatedAgo } from "./snowReportShared";
+import { bestMorning, mountainGroups, type MountainSnow, readMountain, readReport, snowInches, snowingNowText, sortBySnow, updatedAgo } from "./snowReportShared";
 
 const snow = (slug: string, next72In: number | null, past24In: number | null = 0): [string, MountainSnow] => [
   slug,
@@ -17,6 +17,19 @@ describe("sortBySnow", () => {
   it("puts the snowiest first and mountains without data last", () => {
     expect(order("next")).toEqual(["alta", "vail", "stowe", "taos"]);
     expect(order("past")).toEqual(["vail", "alta", "stowe", "taos"]);
+  });
+});
+
+describe("an app newer than the site", () => {
+  it("still lists every mountain, and sorts it", () => {
+    // what the site sent before regions and daily snow
+    const mountains = [{ slug: "vail", name: "Vail" }, { slug: "stowe", name: "Stowe" }].map(readMountain);
+    const report = readReport({ updatedAt: 0, mountains: [{ slug: "vail", past24In: 0, next72In: 2, next72MinIn: 1, next72MaxIn: 3, snowingNow: false }] });
+    const snow = new Map(report.mountains.map((m) => [m.slug, m]));
+    const titles = (sort: "region" | "next") => mountainGroups(mountains, { snow, sort, favorites: new Set(), searching: false }).map((g) => [g.title, g.mountains.length]);
+    expect(titles("region")).toEqual([["Colorado & New Mexico", 1], ["East", 1]]);
+    expect(titles("next")).toEqual([["All mountains", 2]]);
+    expect(report.mountains[0]).toMatchObject({ days: [], next7dIn: null });
   });
 });
 

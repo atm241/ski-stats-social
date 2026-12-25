@@ -3,7 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, RefreshControl, SectionList, Text, TextInput, View } from "react-native";
 import type { ApiFavorites } from "@shared/apiTypes";
-import { mountainGroups, type MountainSnow, SNOW_SORTS, type SnowDay, snowInches, snowingNowText, type SnowReport, type SnowSort, sortBySnow, weekday } from "@shared/snowReportShared";
+import { mountainGroups, type MountainSnow, readMountain, readReport, type SentReport, SNOW_SORTS, type SnowDay, snowInches, snowingNowText, type SnowSort, sortBySnow, weekday } from "@shared/snowReportShared";
 import { Card, Loading, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -15,7 +15,8 @@ interface MountainEntry {
   slug: string;
   name: string;
   resorts: string[];
-  region: string;
+  /** Missing from a site older than this app. */
+  region?: string;
 }
 
 /** Your favorites with their forecast day by day, then every other mountain by region or by snow. */
@@ -24,8 +25,8 @@ export default function MountainsTab() {
   const s = useStyles();
   const { token } = useAuth();
   const { data, error } = useApi<{ mountains: MountainEntry[] }>("/api/mountains");
-  const snowApi = useApi<{ report: SnowReport | null }>("/api/mountains/snow");
-  const { favorites, suggested, toggle, refresh } = useFavorites();
+  const snowApi = useApi<{ report: SentReport | null }>("/api/mountains/snow");
+  const { favorites, suggested, available: canStar, toggle, refresh } = useFavorites();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SnowSort>("region");
 
@@ -38,17 +39,20 @@ export default function MountainsTab() {
     }, [refresh]),
   );
 
-  const report = snowApi.data?.report ?? null;
+  const sent = snowApi.data?.report ?? null;
+  const report = useMemo(() => sent && readReport(sent), [sent]);
   const snow = useMemo(() => new Map(report?.mountains.map((m) => [m.slug, m])), [report]);
-  if (!data) return <Loading error={error} />;
+  const mountains = useMemo(() => data?.mountains.map(readMountain), [data]);
+  if (!mountains) return <Loading error={error} />;
 
   const q = query.trim().toLowerCase();
   const starred = new Set(favorites);
+  const sorts = SNOW_SORTS.filter((o) => o.id !== "week" || report?.mountains.some((m) => m.days.length));
   const groups = mountainGroups(
-    data.mountains.filter((m) => !q || m.name.toLowerCase().includes(q) || m.region.toLowerCase().includes(q) || m.resorts.some((r) => r.toLowerCase().includes(q))),
+    mountains.filter((m) => !q || m.name.toLowerCase().includes(q) || m.region.toLowerCase().includes(q) || m.resorts.some((r) => r.toLowerCase().includes(q))),
     { snow, sort: report ? sort : "region", favorites: starred, searching: !!q },
   );
-  const snowingNow = snowingNowText(sortBySnow(data.mountains, snow, "next").filter((m) => snow.get(m.slug)?.snowingNow).map((m) => m.name));
+  const snowingNow = snowingNowText(sortBySnow(mountains, snow, "next").filter((m) => snow.get(m.slug)?.snowingNow).map((m) => m.name));
 
   return (
     <SectionList
@@ -70,15 +74,15 @@ export default function MountainsTab() {
       }
       renderSectionHeader={({ section }) => <Text style={[s.sectionTitle, { fontSize: 17, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 8 }]}>{section.title}</Text>}
       renderItem={({ item, index, section }) => (
-        <MountainRow mountain={item} snow={snow.get(item.slug)} week={sort === "week"} starred={starred.has(item.slug)} onStar={() => (token ? void toggle(item.slug) : router.push("/sign-in"))} first={index === 0} last={index === section.data.length - 1} />
+        <MountainRow mountain={item} snow={snow.get(item.slug)} week={sort === "week"} starred={starred.has(item.slug)} onStar={canStar ? () => (token ? void toggle(item.slug) : router.push("/sign-in")) : undefined} first={index === 0} last={index === section.data.length - 1} />
       )}
       ListHeaderComponent={
         <View style={{ paddingTop: 12, gap: 10 }}>
           <View style={{ paddingHorizontal: 16, gap: 10 }}>
-            <TextInput value={query} onChangeText={setQuery} placeholder={`Search ${data.mountains.length} mountains`} placeholderTextColor={C.inkFaint} style={s.input} />
+            <TextInput value={query} onChangeText={setQuery} placeholder={`Search ${mountains.length} mountains`} placeholderTextColor={C.inkFaint} style={s.input} />
             {report && (
               <View style={{ flexDirection: "row", gap: 6 }}>
-                {SNOW_SORTS.map((o) => (
+                {sorts.map((o) => (
                   <Pressable
                     key={o.id}
                     onPress={() => setSort(o.id)}
@@ -94,13 +98,13 @@ export default function MountainsTab() {
             )}
             {snowingNow && <Text style={{ color: C.inkSoft, fontSize: 13 }}>{snowingNow}</Text>}
           </View>
-          {!favorites.length && !q && (
+          {canStar && !favorites.length && !q && (
             <Card style={{ padding: 16, gap: 12 }}>
               <Text style={{ color: C.inkSoft, fontSize: 14, lineHeight: 20 }}>Star the mountains you ski to keep them at the top and hear when a big storm is coming.</Text>
               {suggested.length > 0 && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {suggested.map((slug) => {
-                    const m = data.mountains.find((x) => x.slug === slug);
+                    const m = mountains.find((x) => x.slug === slug);
                     return (
                       m && (
                         <Pressable
@@ -149,7 +153,7 @@ export default function MountainsTab() {
 /** Stars that change as soon as they're tapped, and change back if they couldn't be saved. */
 function useFavorites() {
   const { token } = useAuth();
-  const { data, refresh } = useApi<ApiFavorites>(token ? "/api/mountains/favorites" : null);
+  const { data, error, refresh } = useApi<ApiFavorites>(token ? "/api/mountains/favorites" : null);
   const [seen, setSeen] = useState(data);
   const [favorites, setFavorites] = useState<string[]>([]);
   if (seen !== data) {
@@ -167,10 +171,12 @@ function useFavorites() {
       Alert.alert("Couldn't save that", e instanceof Error ? e.message : String(e));
     }
   };
-  return { favorites: token ? favorites : [], suggested: token ? (data?.suggested ?? []) : [], toggle, refresh };
+  // no stars while they can't be loaded, such as from a site older than this app
+  const available = !token || !!data || !error;
+  return { available, favorites: token ? favorites : [], suggested: token ? (data?.suggested ?? []) : [], toggle, refresh };
 }
 
-function MountainRow({ mountain: m, snow, week, starred, onStar, first, last }: { mountain: MountainEntry; snow: MountainSnow | undefined; week: boolean; starred: boolean; onStar: () => void; first: boolean; last: boolean }) {
+function MountainRow({ mountain: m, snow, week, starred, onStar, first, last }: { mountain: MountainEntry; snow: MountainSnow | undefined; week: boolean; starred: boolean; onStar?: () => void; first: boolean; last: boolean }) {
   const { colors: C } = useTheme();
   const s = useStyles();
   const ahead = (week ? snow?.next7dIn : snow?.next72In) ?? null;
@@ -186,14 +192,14 @@ function MountainRow({ mountain: m, snow, week, starred, onStar, first, last }: 
     <View style={[{ marginHorizontal: 16, backgroundColor: C.surface, borderColor: C.line, borderLeftWidth: 1, borderRightWidth: 1, overflow: "hidden" }, edge]}>
       <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: C.line, flexDirection: "row", alignItems: "flex-start" }}>
         {/* beside the row's button, not inside it, so VoiceOver can reach it */}
-        <Pressable onPress={onStar} accessibilityRole="button" accessibilityState={{ selected: starred }} accessibilityLabel={`Favorite ${m.name}`} style={({ pressed }) => ({ width: 46, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+        {onStar && <Pressable onPress={onStar} accessibilityRole="button" accessibilityState={{ selected: starred }} accessibilityLabel={`Favorite ${m.name}`} style={({ pressed }) => ({ width: 46, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
           <Ionicons name={starred ? "star" : "star-outline"} size={20} color={starred ? C.accent : C.inkFaint} />
-        </Pressable>
+        </Pressable>}
         <Pressable
           onPress={() => (snow ? openForecast(m.slug, m.name) : openMountain(m.slug, m.name))}
           accessibilityRole="button"
           accessibilityLabel={[m.name, snow && `${snowInches(ahead)} inches in the next ${week ? 7 : 3} days`, snow && `${snowInches(snow.past24In)} in the past 24 hours`].filter(Boolean).join(", ")}
-          style={({ pressed }) => ({ flex: 1, minHeight: 48, paddingTop: 13, paddingBottom: 13, paddingRight: 14, gap: 10, opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flex: 1, minHeight: 48, paddingTop: 13, paddingBottom: 13, paddingLeft: onStar ? 0 : 14, paddingRight: 14, gap: 10, opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 10, rowGap: 3 }}>
             <Text style={[s.title, { flexGrow: 1 }]}>
@@ -205,7 +211,7 @@ function MountainRow({ mountain: m, snow, week, starred, onStar, first, last }: 
               </Text>
             )}
           </View>
-          {snow && <SnowDays days={snow.days} />}
+          {!!snow?.days.length && <SnowDays days={snow.days} />}
         </Pressable>
       </View>
     </View>

@@ -1,5 +1,5 @@
 /** Client-safe types and ordering for "where is it snowing" across the built mountains. */
-import { REGIONS } from "./mountain/regions";
+import { REGIONS, regionOf } from "./mountain/regions";
 
 /** Snow from 6am on `date` to 6am the next morning. */
 export interface SnowDay {
@@ -29,6 +29,16 @@ export interface SnowReport {
   updatedAt: number;
   mountains: MountainSnow[];
 }
+
+type Later<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+
+/**
+ * What the site sends, as the iPhone app must read it: the app can be newer than the site, and
+ * these fields came later than the endpoints did.
+ */
+export type SentReport = { updatedAt: number; mountains: Later<MountainSnow, "next7dIn" | "days" | "utcOffsetSec">[] };
+export const readReport = (r: SentReport): SnowReport => ({ ...r, mountains: r.mountains.map((m) => ({ ...m, next7dIn: m.next7dIn ?? null, days: m.days ?? [], utcOffsetSec: m.utcOffsetSec ?? 0 })) });
+export const readMountain = <T extends { slug: string; region?: string }>(m: T): T & { region: string } => ({ ...m, region: m.region ?? regionOf(m.slug) });
 
 /** "region" groups the list; the others rank every mountain together. */
 export type SnowSort = "region" | "next" | "week" | "past";
