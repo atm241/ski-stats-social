@@ -66,9 +66,9 @@ export default async function DayOgImage({ params }: { params: Promise<{ id: str
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <svg width="52" height="52" viewBox="0 0 100 100" strokeWidth={LOGO.stroke} strokeLinejoin="round">
-              <path d={LOGO.helmet} fill="#38bdf8" stroke="#38bdf8" />
-              <path d={LOGO.goggles} fill="#f1f5f9" stroke="#f1f5f9" />
+            <svg width="52" height="52" viewBox="4 1.5 97 97">
+              <path d={LOGO.helmet} fill="#f1f5f9" />
+              <path d={LOGO.goggles} fill="#38bdf8" />
             </svg>
             <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 4 }}>GAPR</div>
           </div>
