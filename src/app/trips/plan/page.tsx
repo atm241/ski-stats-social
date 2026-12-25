@@ -1,6 +1,5 @@
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 import Link from "next/link";
-import { SectionTabs } from "@/components/SectionTabs";
 import { SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { listMountains } from "@/lib/mountain/registry";
@@ -15,8 +14,12 @@ export default async function TripPlannerHubPage() {
 
   return (
     <div className="max-w-4xl space-y-8">
-      <h1 className="text-3xl font-bold tracking-tight">Crew</h1>
-      <SectionTabs section="crew" current="/trips/plan" />
+      <header className="space-y-1">
+        <Link href="/plans" className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink">
+          <ArrowLeft size={12} aria-hidden /> Who&apos;s skiing
+        </Link>
+        <h1 className="text-3xl font-bold tracking-tight">Plan a trip</h1>
+      </header>
       <p className="text-sm text-ink-soft">Pick two to six mountains, send the poll to your crew, and let everyone vote.</p>
 
       {me ? (

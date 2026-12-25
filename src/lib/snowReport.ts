@@ -20,6 +20,8 @@ const MAX_STALE_MS = 12 * 3600_000;
 const RETRY_MS = 5 * 60_000;
 const TIMEOUT_MS = 15_000;
 const HOUR_MS = 3600_000;
+/** Ski days the forecast covers to the end. The last one it reaches is cut off at midnight, so it would read low. */
+const FULL_DAYS = 3;
 /** Less than this in an hour isn't worth calling "snowing", inches. */
 const SNOWING_IN = 0.05;
 
@@ -38,6 +40,7 @@ interface Row {
   next72In: number | null;
   next72MinIn: number | null;
   next72MaxIn: number | null;
+  days: { date: string; snowIn: number | null }[];
   /** Ends (epoch ms) of the hours with snow in the forecast, so "snowing now" stays right between refreshes. */
   snowHours: number[];
 }
@@ -81,7 +84,8 @@ async function refresh(): Promise<void> {
     const rows = places.flatMap(({ slug }): Row[] => {
       const f = forecasts.get(slug);
       if (!f) return [];
-      const next = windowTotal(dailyTotals(f.models, f.utcOffsetSec, "slr"), 3);
+      const daily = dailyTotals(f.models, f.utcOffsetSec, "slr").slice(0, FULL_DAYS);
+      const next = windowTotal(daily, 3);
       return [
         {
           slug,
@@ -89,6 +93,7 @@ async function refresh(): Promise<void> {
           next72In: r1(next.median),
           next72MinIn: r1(next.min),
           next72MaxIn: r1(next.max),
+          days: daily.map((d) => ({ date: d.key, snowIn: r1(d.median) })),
           snowHours: snowHours(f.models, f.utcOffsetSec),
         },
       ];

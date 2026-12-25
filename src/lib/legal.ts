@@ -12,7 +12,7 @@ export const LEGAL: Record<"operator" | "contactEmail" | "jurisdiction" | "refun
   /** Follows the sentence about how passes are paid for. */
   refunds: "If you change your mind, email us within 14 days of paying and we'll refund you in full. After that, we only refund where the law requires it.",
   /** When the policies last changed. */
-  updated: "December 23, 2026",
+  updated: "December 24, 2026",
 };
 
 export const isDraft = Object.values(LEGAL).some((v) => !v);

@@ -8,8 +8,8 @@ const SECTIONS = {
   ],
   crew: [
     { href: "/people", label: "Friends" },
+    { href: "/plans", label: "Who’s skiing" },
     { href: "/challenges", label: "Challenges" },
-    { href: "/trips/plan", label: "Plan a trip" },
   ],
 } as const;
 

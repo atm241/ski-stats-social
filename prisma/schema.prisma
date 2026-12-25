@@ -57,6 +57,7 @@ model User {
   tourPlans   TourPlan[]
   tripPolls        TripPoll[]
   pollVotes        TripPollVote[]
+  skiPlans         SkiPlan[]
   challengesHosted Challenge[]
   challengeJoins   ChallengeMember[]
   storyPins        MountainStoryPin[]
@@ -501,6 +502,19 @@ model TripPollVote {
 
   @@id([optionId, userId])
   @@index([userId])
+}
+
+/// "I'm skiing here that day." Friends (mutual follows) see it until the day is over. One mountain a day.
+model SkiPlan {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD at the mountain
+  date         String
+  mountainSlug String
+  createdAt    DateTime @default(now())
+
+  @@id([userId, date])
+  @@index([date])
 }
 
 /// Crew Season Challenge / Club Goal (/challenges/[code]).

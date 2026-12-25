@@ -9,6 +9,7 @@ import { DayPhoto } from "@/components/DayPhoto";
 import { FirstSteps } from "@/components/FirstSteps";
 import { KudosButton } from "@/components/KudosButton";
 import { NotifyCard } from "@/components/NotifyCard";
+import { PlansStrip } from "@/components/PlansStrip";
 import { Avatar, Loading, useStyles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { setIconBadge } from "@/lib/push";
@@ -60,6 +61,7 @@ export default function FeedScreen() {
       refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={C.accent} />}
       ListHeaderComponent={
         <View>
+          {data.me && <PlansStrip />}
           <Tabs.Screen options={{ headerRight: unread === undefined ? undefined : () => <ActivityBell unread={unread} /> }} />
           {/* an older server doesn't say, so assume they've started rather than nag */}
           <FirstSteps hasDays={data.hasDays ?? true} hasFriends={data.everyone === undefined || !data.everyone} />

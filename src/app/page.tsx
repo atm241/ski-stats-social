@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import type { DifficultyKey, FeedDayItem, FeedElevationSegment } from "@/components/FeedHeroCard";
 import { FeedView } from "@/components/FeedView";
+import { PlansStrip } from "@/components/PlansStrip";
 import { normDifficulty } from "@/components/ui";
 import type { StoredTrack } from "@/lib/analysis/process";
 import type { Segment } from "@/lib/analysis/types";
@@ -17,6 +18,7 @@ import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { trackFor } from "@/lib/privacy";
 import { buildRoutePreview } from "@/lib/routePreview";
 import { currentSeasonKey, seasonLabel } from "@/lib/season";
+import { skiPlansOnly } from "@/lib/skiPlans";
 import { daySocial, feedDays } from "@/lib/views";
 import { fetchAlpineWeather, type AlpineWeather } from "@/lib/weather";
 
@@ -71,10 +73,11 @@ async function loadFocusConditions(slug: string): Promise<{ weather: AlpineWeath
 export default async function Home() {
   const [me, seasons, mountains] = await Promise.all([currentUser(), seasonsWithData(), listMountains()]);
   const season = seasons.includes(currentSeasonKey()) ? currentSeasonKey() : (seasons[0] ?? currentSeasonKey());
-  const [board, { days: feed, everyone }, myDays] = await Promise.all([
+  const [board, { days: feed, everyone }, myDays, plans] = await Promise.all([
     leaderboard(season, "vertical", "public", { limit: 5, me: me?.id }),
     feedDays(me, 12),
     me ? prisma.skiDay.findMany({ where: { userId: me.id, seasonKey: season, flagged: false } }) : Promise.resolve([]),
+    me ? skiPlansOnly(me) : null,
   ]);
 
   const feedIds = feed.map((d) => d.id);
@@ -212,6 +215,7 @@ export default async function Home() {
       {/* Main Feed + Conditions & Standings Rail */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
+          {plans && <PlansStrip data={plans} />}
           <FeedView days={feedItems} everyone={everyone} signedIn={!!me} viewerId={me?.id ?? null} />
         </div>
 

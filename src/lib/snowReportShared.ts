@@ -8,6 +8,8 @@ export interface MountainSnow {
   next72In: number | null;
   next72MinIn: number | null;
   next72MaxIn: number | null;
+  /** Forecast for each 6am-to-6am ski day, today first, inches. */
+  days?: { date: string; snowIn: number | null }[];
   /** The forecast has snow falling this hour. */
   snowingNow: boolean;
 }
