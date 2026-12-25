@@ -12,7 +12,7 @@ function places(username: string | undefined): Item[] {
     { href: "/", label: "Feed", icon: House },
     { href: "/mountains", label: "Mountains", icon: Mountain, also: ["/explore"] },
     { href: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy },
-    { href: "/people", label: "Crew", icon: Users, also: ["/challenges", "/trips/plan"] },
+    { href: "/people", label: "Crew", icon: Users, also: ["/plans", "/challenges", "/trips/plan"] },
     ...(username ? [{ href: `/u/${username}`, label: "My stats", icon: ChartNoAxesColumn }] : []),
   ];
 }
