@@ -6,9 +6,11 @@ import type { ApiActivityItem } from "./apiTypes";
 import { avatarUrlFor } from "./avatarUrl";
 import { prisma } from "./db";
 import { feet, prettyDate } from "./format";
+import { listMountains } from "./mountain/registry";
 import { visibleDays } from "./privacy";
 import { type PushMessage, pushConfigured, sendPush } from "./push";
 import { hiddenUserIds } from "./safety";
+import { snowInches, weekday } from "./snowReportShared";
 import { followingIds, friendIds } from "./social";
 
 /**
@@ -22,6 +24,8 @@ const NEWS_MS = 72 * 3_600_000;
 /** A second comment from the same person this soon is in the list, but doesn't buzz the phone again. */
 const COMMENT_QUIET_MS = 10 * 60_000;
 const KEEP_MS = 90 * 86_400_000;
+/** An old forecast isn't worth reading. */
+const POWDER_SHOWN_MS = 4 * 86_400_000;
 const LIST_ROWS = 100;
 const MAX_PUSH_BODY = 160;
 
@@ -88,7 +92,7 @@ async function visible(me: Recipient): Promise<Prisma.NotificationWhereInput> {
     retracted: false,
     actorId: { notIn: [...hidden] },
     kind: { notIn: me.notifyOff },
-    OR: [{ kind: "follow" }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
+    OR: [{ kind: "follow" }, { kind: "powder", createdAt: { gt: new Date(Date.now() - POWDER_SHOWN_MS) } }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
   };
 }
 
@@ -119,6 +123,8 @@ function wording(n: Row, following: Set<string>): { action: string; detail: stri
       return { action: `commented on your ${place} day`, detail: n.comment!.body };
     case "kudos":
       return { action: "gave you kudos", detail: `${n.day!.resortName ?? "Backcountry"}, ${prettyDate(n.day!.localDate, { month: "short", day: "numeric" })}` };
+    case "powder":
+      return { action: `is due about ${snowInches(n.snowIn)}″`, detail: `Over the next 3 days.${n.bestDate ? ` ${weekday(n.bestDate)} morning looks best.` : ""}` };
     default:
       return { action: "followed you", detail: following.has(n.actorId) ? "You're friends now." : "Follow back to become friends." };
   }
@@ -126,7 +132,8 @@ function wording(n: Row, following: Set<string>): { action: string; detail: stri
 
 /** Latest first. Kudos on one day are one entry: "Dana and 2 others gave you kudos". */
 export async function activity(me: Recipient, only?: Prisma.NotificationWhereInput): Promise<ApiActivityItem[]> {
-  const [where, following] = await Promise.all([visible(me), followingIds(me.id)]);
+  const [where, following, mountains] = await Promise.all([visible(me), followingIds(me.id), listMountains()]);
+  const mountainName = new Map(mountains.map((m) => [m.slug, m.name]));
   const rows = await prisma.notification.findMany({ where: { AND: [where, only ?? {}] }, include: INCLUDE, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: LIST_ROWS });
   const groups = new Map<string, Row[]>();
   for (const r of rows) {
@@ -141,9 +148,10 @@ export async function activity(me: Recipient, only?: Prisma.NotificationWhereInp
       id: n.id,
       kind: n.kind as ActivityKind,
       user: { username: n.actor.username, displayName: n.actor.displayName, color: n.actor.color, avatarUrl: avatarUrlFor(n.actor) },
-      who: names(people.map((p) => p.displayName)),
+      who: n.mountain ? (mountainName.get(n.mountain) ?? n.mountain) : names(people.map((p) => p.displayName)),
       ...wording(n, follows),
       dayId: n.dayId,
+      mountain: n.mountain,
       at: n.createdAt.getTime(),
       unread: n.createdAt > me.activitySeenAt,
     };
@@ -175,18 +183,60 @@ async function push(to: Recipient, id: string, event: Event, createdAt: Date) {
   }
   const [[item], badge] = await Promise.all([activity(to, { id }), unreadCount(to)]);
   if (!item) return;
-  const body = item.detail && item.detail.length > MAX_PUSH_BODY ? `${item.detail.slice(0, MAX_PUSH_BODY - 1).trimEnd()}…` : item.detail;
-  const message: PushMessage = {
+  await deliver(to.id, devices, {
     id,
     title: `${item.who} ${item.action}`,
-    body,
+    body: item.detail,
     badge,
     thread: item.dayId ? `day:${item.dayId}` : item.kind,
     url: item.dayId ? `/day/${item.dayId}` : `/u/${item.user.username}`,
     sound: item.kind === "comment",
     passive: item.kind === "kudos",
-  };
+  });
+}
+
+async function deliver(userId: string, devices: { token: string }[], message: PushMessage) {
+  const { body } = message;
+  if (body && body.length > MAX_PUSH_BODY) message = { ...message, body: `${body.slice(0, MAX_PUSH_BODY - 1).trimEnd()}…` };
   for (const { token } of devices) {
-    if ((await sendPush(token, message)) === "gone") await prisma.pushDevice.deleteMany({ where: { token } });
+    if ((await sendPush(token, message)) === "gone") await prisma.pushDevice.deleteMany({ where: { token, userId } });
   }
+}
+
+export interface PowderNews {
+  mountain: string;
+  snowIn: number;
+  bestDate: string | null;
+}
+
+/**
+ * Tells someone about snow due at their favorites, snowiest first. Each mountain gets its own entry in
+ * the list, but one storm over several is one notification on the phone.
+ */
+export async function announcePowder(userId: string, news: PowderNews[], today: string) {
+  const created = await prisma.notification.createManyAndReturn({
+    data: news.map((n) => ({ userId, actorId: userId, kind: "powder", key: `powder:${n.mountain}:${today}`, ...n })),
+    skipDuplicates: true,
+    select: { id: true, mountain: true, snowIn: true },
+  });
+  if (!created.length || !pushConfigured()) return;
+  const [to, devices] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: RECIPIENT }),
+    prisma.pushDevice.findMany({ where: { userId }, select: { token: true } }),
+  ]);
+  if (!devices.length) return;
+  created.sort((a, b) => b.snowIn! - a.snowIn!);
+  const [[top], badge, mountains] = await Promise.all([activity(to, { id: created[0].id }), unreadCount(to), listMountains()]);
+  if (!top) return;
+  const also = created.slice(1, 4).map((n) => `${mountains.find((m) => m.slug === n.mountain)?.name ?? n.mountain} ${snowInches(n.snowIn)}″`);
+  await deliver(userId, devices, {
+    id: top.id,
+    title: `${top.who} ${top.action}`,
+    body: `${top.detail}${also.length ? ` Also ${also.join(", ")}.` : ""}`,
+    badge,
+    thread: "powder",
+    url: `/mountain/${top.mountain}`,
+    sound: false,
+    passive: false,
+  });
 }

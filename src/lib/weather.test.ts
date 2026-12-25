@@ -373,3 +373,20 @@ describe("summarizeSnotel", () => {
     expect(s.new72In!).toBeLessThanOrEqual(2);
   });
 });
+
+describe("day and night", () => {
+  it("splits a ski day at 6pm and reports rain", () => {
+    const times = genTimes("2026-01-10T07:00:00Z", 24); // hours ending 7am to 6am: one ski day
+    const m = { ...slrModel(times, 0, -10), rain: times.map(() => 0) as (number | null)[] };
+    m.precip = times.map((_, i) => (i < 12 ? 0.01 : 0.03)); // three times as much overnight
+    const [day] = elevationTotals(10_000, { gfs_seamless: m }, 0, 5, "2026-01-10T06:00").slr;
+    expect(day.key).toBe("2026-01-10");
+    expect(day.median).toBeCloseTo(0.48 * 16, 1);
+    expect(day.nightIn! / day.dayIn!).toBeCloseTo(3, 0);
+    expect(day.rainIn).toBe(0);
+
+    const wet = { ...m, tempC: times.map(() => 5), rain: times.map(() => 0.02) as (number | null)[], precip: times.map(() => 0.02) };
+    const [rainy] = elevationTotals(10_000, { gfs_seamless: wet }, 0, 5, "2026-01-10T06:00").slr;
+    expect(rainy).toMatchObject({ median: 0, dayIn: 0, nightIn: 0, rainIn: 0.5 });
+  });
+});

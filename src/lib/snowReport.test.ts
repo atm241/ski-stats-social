@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MountainSnow, snowInches, snowingNowText, sortBySnow, updatedAgo } from "./snowReportShared";
+import { MOUNTAIN_INDEX } from "./mountain/source";
+import { regionOf } from "./mountain/regions";
+import { bestMorning, mountainGroups, type MountainSnow, snowInches, snowingNowText, sortBySnow, updatedAgo } from "./snowReportShared";
 
 const snow = (slug: string, next72In: number | null, past24In: number | null = 0): [string, MountainSnow] => [
   slug,
-  { slug, next72In, past24In, next72MinIn: null, next72MaxIn: null, snowingNow: false },
+  { slug, next72In, past24In, next72MinIn: null, next72MaxIn: null, next7dIn: next72In, days: [], utcOffsetSec: 0, snowingNow: false },
 ];
 
 describe("sortBySnow", () => {
@@ -14,7 +17,48 @@ describe("sortBySnow", () => {
   it("puts the snowiest first and mountains without data last", () => {
     expect(order("next")).toEqual(["alta", "vail", "stowe", "taos"]);
     expect(order("past")).toEqual(["vail", "alta", "stowe", "taos"]);
-    expect(order("name")).toEqual(["alta", "stowe", "taos", "vail"]);
+  });
+});
+
+describe("mountainGroups", () => {
+  const list = [
+    { slug: "alta", name: "Alta", region: "Utah" },
+    { slug: "park-city", name: "Park City", region: "Utah" },
+    { slug: "vail", name: "Vail", region: "Colorado & New Mexico" },
+  ];
+  const data = new Map([snow("alta", 2), snow("park-city", 5), snow("vail", 9)]);
+  const groups = (over: Partial<Parameters<typeof mountainGroups>[1]>) =>
+    mountainGroups(list, { snow: data, sort: "region", favorites: new Set(), searching: false, ...over }).map((g) => [g.title, ...g.mountains.map((m) => m.slug)]);
+
+  it("lists favorites first, then regions, snowiest first in each", () => {
+    expect(groups({})).toEqual([
+      ["Colorado & New Mexico", "vail"],
+      ["Utah", "park-city", "alta"],
+    ]);
+    expect(groups({ favorites: new Set(["alta"]) })).toEqual([
+      ["Favorites", "alta"],
+      ["Colorado & New Mexico", "vail"],
+      ["Utah", "park-city"],
+    ]);
+  });
+  it("ranks everything together by snow, and searches everything at once", () => {
+    expect(groups({ sort: "next", favorites: new Set(["alta"]) })).toEqual([
+      ["Favorites", "alta"],
+      ["Everywhere else", "vail", "park-city"],
+    ]);
+    expect(groups({ favorites: new Set(["alta"]), searching: true })).toEqual([["Results", "vail", "park-city", "alta"]]);
+  });
+  it("knows every built mountain's region", () => {
+    const index = JSON.parse(readFileSync(`public/mountains/${MOUNTAIN_INDEX}`, "utf8")) as { slug: string }[];
+    expect(index.filter((m) => regionOf(m.slug) === "Elsewhere")).toEqual([]);
+  });
+});
+
+describe("bestMorning", () => {
+  const days = [0, 4, 9, 9].map((snowIn, i) => ({ date: `2026-12-${30 + i > 31 ? "31" : 30 + i}`, snowIn }));
+  it("is the morning after the snowiest day, the first when tied", () => {
+    expect(bestMorning(days, 3)).toEqual({ date: "2027-01-01", snowIn: 9 });
+    expect(bestMorning(days, 10)).toBeNull();
   });
 });
 
@@ -42,7 +86,7 @@ describe("snowReport", () => {
 
   /** One place's forecast in UTC: steady snow at -10°C, where the ratio is 16:1, from every model asked for. */
   const place = (models: string[], liquidPerHour: number) => {
-    const time = Array.from({ length: 5 * 24 }, (_, i) => new Date(Date.parse("2026-12-21T00:00Z") + i * 3600e3).toISOString().slice(0, 16));
+    const time = Array.from({ length: 9 * 24 }, (_, i) => new Date(Date.parse("2026-12-21T00:00Z") + i * 3600e3).toISOString().slice(0, 16));
     const hourly: Record<string, unknown> = { time };
     for (const m of models) {
       hourly[`snowfall_${m}`] = time.map(() => liquidPerHour * 7);
@@ -90,9 +134,10 @@ describe("snowReport", () => {
     expect(whistler.past24In).toBeCloseTo(24 * 0.16, 1); // model estimate
     // 11 hours left of today's ski day (to 6am), then two full days
     expect(whistler.next72In).toBeCloseTo((11 + 48) * 0.16, 0);
-    expect(whistler.days?.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23", "2026-12-24"]);
-    expect(whistler.days![1].snowIn).toBeCloseTo(24 * 0.16, 1);
     expect(whistler.snowingNow).toBe(true);
+    expect(whistler.days.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]);
+    expect(whistler.days[1].snowIn).toBeCloseTo(24 * 0.16, 1);
+    expect(whistler.next7dIn).toBeCloseTo((11 + 6 * 24) * 0.16, 0);
     expect(report!.mountains.find((m) => m.slug === "taos")).toMatchObject({ next72In: 0, snowingNow: false });
   });
 

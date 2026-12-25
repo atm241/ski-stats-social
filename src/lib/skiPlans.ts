@@ -3,6 +3,7 @@ import type { User } from "@/generated/prisma/client";
 import { apiUser } from "./api";
 import type { ApiSkiPlans } from "./apiTypes";
 import { prisma } from "./db";
+import { favoriteMountains } from "./favorites";
 import { listMountains } from "./mountain/registry";
 import { hiddenUserIds } from "./safety";
 import { localDate, timezoneAt } from "./season";
@@ -59,9 +60,10 @@ export async function skiPlansOnly(me: Pick<User, "id">): Promise<ApiSkiPlans> {
   return { ...all, mountains: all.mountains.filter((m) => used.has(m.slug)) };
 }
 
-/** The mountains you ski most, to offer first. */
+/** Your favorites, then the mountains you ski most, to offer first. */
 async function usualMountains(userId: string): Promise<string[]> {
-  const [counts, mountains] = await Promise.all([
+  const [favorites, counts, mountains] = await Promise.all([
+    favoriteMountains(userId),
     prisma.skiDay.groupBy({ by: ["resortName"], where: { userId, resortName: { not: null } }, _count: true }),
     listMountains(),
   ]);
@@ -70,10 +72,8 @@ async function usualMountains(userId: string): Promise<string[]> {
     const slug = mountains.find((m) => m.resorts.includes(c.resortName!))?.slug;
     if (slug) days.set(slug, (days.get(slug) ?? 0) + c._count);
   }
-  return [...days]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, USUAL)
-    .map(([slug]) => slug);
+  const most = [...days].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([slug]) => slug);
+  return [...new Set([...favorites, ...most])].slice(0, USUAL);
 }
 
 /** Marks a day, or moves it to another mountain. Returns what's wrong, or null. */

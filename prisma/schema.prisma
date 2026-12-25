@@ -86,6 +86,7 @@ model User {
   notifications    Notification[] @relation("recipient")
   notificationsBy  Notification[] @relation("actor")
   pushDevices      PushDevice[]
+  favoriteMountains FavoriteMountain[]
 }
 
 /// Something a friend did that `user` should hear about. Holds only references, never text, so what it
@@ -96,7 +97,7 @@ model Notification {
   user      User     @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
   actorId   String
   actor     User     @relation("actor", fields: [actorId], references: [id], onDelete: Cascade)
-  /// "day" | "comment" | "kudos" | "follow"
+  /// "day" | "comment" | "kudos" | "follow" | "powder" (nobody did it: the actor is the recipient)
   kind      String
   /// What happened, e.g. "kudos:<actor>:<day>". Doing it again finds this row instead of notifying twice.
   key       String
@@ -105,6 +106,10 @@ model Notification {
   day       SkiDay?  @relation(fields: [dayId], references: [id], onDelete: SetNull)
   commentId String?
   comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  /// Powder alerts: the mountain's slug, inches forecast over three days, and the date of the best morning.
+  mountain  String?
+  snowIn    Float?
+  bestDate  String?
   /// Taken back (kudos removed, unfollowed): not shown, and not announced again if it's redone.
   retracted Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -118,6 +123,17 @@ model Notification {
 }
 
 /// An iPhone that gets push notifications. Tied to the app's sign-in: signing out or revoking it stops them.
+/// A mountain someone starred: it's listed first, and they hear when it's due a lot of snow.
+model FavoriteMountain {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Slug in public/mountains/index.json.
+  mountain  String
+  createdAt DateTime @default(now())
+
+  @@id([userId, mountain])
+}
+
 model PushDevice {
   /// Apple's address for the app on this phone.
   token      String   @id

@@ -27,8 +27,12 @@ export type { AlpineWeather } from "./weatherShared";
 
 const CACHE = new Map<string, AlpineWeather>();
 const TTL_MS = 30 * 60_000;
+/** If the forecast service is down, a copy older than this is worse than none. */
+const MAX_STALE_MS = 12 * 3600_000;
 const M_TO_FT = 3.28084;
 const FETCH_TIMEOUT_MS = 3500;
+/** Ski days in a mountain's own forecast. With the past day it stays under the two weeks Open-Meteo counts as one call. */
+const FORECAST_DAYS = 10;
 
 const OM_VARS = ["snowfall", "precipitation", "rain", "temperature_2m", "relative_humidity_2m", "freezing_level_height", "wind_speed_10m", "wind_gusts_10m"];
 // Regional members only cover their domain: NBM is CONUS-only, ICON's high-res core is Europe.
@@ -70,7 +74,7 @@ export async function fetchAlpineWeather(lat: number, lon: number, elevationM?: 
   const snotel = snotelRes.status === "fulfilled" ? snotelRes.value : null;
   if (!om) {
     // Nothing from the forecast API: return a stale copy rather than nothing if we have one.
-    return hit ?? null;
+    return hit && Date.now() - hit.fetchedAt < MAX_STALE_MS ? hit : null;
   }
 
   const summitFt = summitM != null ? Math.round(summitM * M_TO_FT) : om.summit.elevFtFallback;
@@ -79,8 +83,8 @@ export async function fetchAlpineWeather(lat: number, lon: number, elevationM?: 
   const powcast: PowcastForecast = {
     generatedAt: Date.now(),
     modelsUsed: POW_MODELS.filter((m) => m.id in om.summit.models).map((m) => m.label),
-    summit: elevationTotals(summitFt, om.summit.models, om.utcOffsetSec, 5),
-    base: elevationTotals(baseFt, om.base.models, om.utcOffsetSec, 5),
+    summit: elevationTotals(summitFt, om.summit.models, om.utcOffsetSec, FORECAST_DAYS),
+    base: elevationTotals(baseFt, om.base.models, om.utcOffsetSec, FORECAST_DAYS),
     snotel,
   };
 
@@ -139,7 +143,7 @@ async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?
     hourly: OM_VARS.join(","),
     current: "temperature_2m,wind_speed_10m,weather_code",
     models: models.join(","),
-    forecast_days: "7",
+    forecast_days: String(FORECAST_DAYS + 1) /* the last ski day ends at 6am the day after */,
     past_days: "1", // include the trailing 24h so we can report true past-24h snow
     timezone: "auto",
     precipitation_unit: "inch",
@@ -149,7 +153,7 @@ async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?
 
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    next: { revalidate: 1800 },
+    cache: "no-store", // CACHE above keeps it; Next's own cache would hand out old forecasts first
   });
   if (!res.ok) return null;
   const json = await res.json();
@@ -227,7 +231,7 @@ async function fetchSnotel(triplet: string, station: { name: string; elevFt: num
     beginDate: `${d(begin)} 00:00`,
     endDate: `${d(end)} 00:00`,
   });
-  const res = await fetch(`${SNOTEL_API}?${q}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), next: { revalidate: 1800 } });
+  const res = await fetch(`${SNOTEL_API}?${q}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), cache: "no-store" });
   if (!res.ok) return null;
   const json = (await res.json()) as { stationTriplet: string; data: { stationElement: { elementCode: string }; values: SnotelPoint[] }[] }[];
   const st = json.find((s) => s.stationTriplet === triplet) ?? json[0];

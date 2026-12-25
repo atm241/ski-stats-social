@@ -1,92 +1,122 @@
 "use client";
 
-import { Search, Snowflake } from "lucide-react";
+import { Plus, Search, Snowflake } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { type MountainSnow, SNOW_SORTS, snowInches, snowingNowText, type SnowReport, type SnowSort, sortBySnow, updatedAgo } from "@/lib/snowReportShared";
+import { StarButton, useFavorites } from "@/components/FavoriteButton";
+import { SnowDays } from "@/components/SnowDays";
+import { mountainGroups, type MountainSnow, SNOW_SORTS, snowInches, snowingNowText, type SnowReport, type SnowSort, sortBySnow, updatedAgo } from "@/lib/snowReportShared";
 
 interface MountainEntry {
   slug: string;
   name: string;
   resorts: string[];
+  region: string;
   /** picture of its trail map */
   map: string | null;
 }
 
-export function MountainsDirectory({ mountains, snow: initialSnow }: { mountains: MountainEntry[]; snow: SnowReport | null }) {
+export function MountainsDirectory({
+  mountains,
+  snow: initialSnow,
+  mine,
+}: {
+  mountains: MountainEntry[];
+  snow: SnowReport | null;
+  /** Null when signed out. */
+  mine: { favorites: string[]; suggested: string[] } | null;
+}) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SnowSort>("next");
+  const [sort, setSort] = useState<SnowSort>("region");
+  const { favorites, toggle } = useFavorites(mine?.favorites ?? []);
   const { report, failed } = useSnowReport(initialSnow);
   const snow = useMemo(() => new Map(report?.mountains.map((s) => [s.slug, s])), [report]);
+  const starred = new Set(favorites);
   const q = query.trim().toLowerCase();
-  const filtered = sortBySnow(
-    mountains.filter((m) => !q || m.name.toLowerCase().includes(q) || m.resorts.some((r) => r.toLowerCase().includes(q))),
-    snow,
-    report ? sort : "name",
+  const groups = mountainGroups(
+    mountains.filter((m) => !q || m.name.toLowerCase().includes(q) || m.region.toLowerCase().includes(q) || m.resorts.some((r) => r.toLowerCase().includes(q))),
+    { snow, sort: report ? sort : "region", favorites: starred, searching: !!q },
   );
   const snowingNow = snowingNowText(sortBySnow(mountains, snow, "next").filter((m) => snow.get(m.slug)?.snowingNow).map((m) => m.name));
+  const suggested = (mine?.suggested ?? []).flatMap((slug) => mountains.find((m) => m.slug === slug) ?? []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full max-w-md">
-          <Search size={15} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" aria-hidden />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${mountains.length} mountains`}
-            aria-label="Search mountains"
-            className="w-full rounded-xl border border-line bg-surface py-2.5 pr-4 pl-10 text-sm focus:border-accent"
-          />
-        </div>
-        {report && (
-          <div role="group" aria-label="Sort mountains by" className="flex rounded-lg border border-line bg-surface p-0.5">
-            {SNOW_SORTS.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => setSort(o.id)}
-                aria-pressed={sort === o.id}
-                className={`tap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${sort === o.id ? "bg-raised text-ink" : "text-ink-soft hover:text-ink"}`}
-              >
-                {o.label}
-              </button>
-            ))}
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full max-w-md">
+            <Search size={15} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${mountains.length} mountains`}
+              aria-label="Search mountains"
+              className="w-full rounded-xl border border-line bg-surface py-2.5 pr-4 pl-10 text-sm focus:border-accent"
+            />
           </div>
-        )}
+          {report && (
+            <div role="group" aria-label="Sort mountains by" className="flex rounded-lg border border-line bg-surface p-0.5">
+              {SNOW_SORTS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setSort(o.id)}
+                  aria-pressed={sort === o.id}
+                  title={o.long}
+                  className={`tap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${sort === o.id ? "bg-raised text-ink" : "text-ink-soft hover:text-ink"}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <p className="flex min-h-5 items-center gap-1.5 text-sm text-ink-soft" aria-live="polite">
+          {report
+            ? snowingNow && (
+                <>
+                  <Snowflake size={14} className="shrink-0 text-vert" aria-hidden /> {snowingNow}
+                </>
+              )
+            : failed
+              ? "Snow totals aren't available right now."
+              : "Loading snow totals…"}
+        </p>
       </div>
 
-      <p className="flex min-h-5 items-center gap-1.5 text-sm text-ink-soft" aria-live="polite">
-        {report
-          ? snowingNow && (
-              <>
-                <Snowflake size={14} className="shrink-0 text-vert" aria-hidden /> {snowingNow}
-              </>
-            )
-          : failed
-            ? "Snow totals aren't available right now."
-            : "Loading snow totals…"}
-      </p>
+      {!favorites.length && !q && (
+        <div className="rounded-xl border border-line bg-surface px-4 py-3.5 text-sm text-ink-soft">
+          <p>Star the mountains you ski to keep them at the top and hear when a big storm is coming.</p>
+          {suggested.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {suggested.map((m) => (
+                <button key={m.slug} type="button" onClick={() => void toggle(m.slug)} className="btn-ghost tap px-3! py-1.5! text-sm!">
+                  <Plus size={14} aria-hidden /> {m.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {filtered.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((m) => (
-            <li key={m.slug}>
-              <Link href={`/mountains/${m.slug}`} className="group block rounded-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
-                <div className="aspect-[7/4] overflow-hidden rounded-lg border border-line bg-raised transition-colors group-hover:border-ink-soft">
-                  {m.map && (
-                    // eslint-disable-next-line @next/next/no-img-element -- prebuilt, already small
-                    <img src={m.map} alt="" width={560} height={320} loading="lazy" className="h-full w-full object-cover" />
-                  )}
-                </div>
-                <div className="mt-2 leading-snug font-medium text-ink group-hover:text-accent">{m.name}</div>
-                {m.resorts.length > 1 && <div className="text-xs text-ink-soft">{m.resorts.join(" + ")}</div>}
-                {snow.has(m.slug) && <SnowLine snow={snow.get(m.slug)!} />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
+      {groups.map((g) => (
+        <section key={g.title}>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">{g.title}</h2>
+          <ul className="card divide-y divide-line overflow-hidden">
+            {g.mountains.map((m) => (
+              <MountainRow
+                key={m.slug}
+                mountain={m}
+                snow={snow.get(m.slug)}
+                week={sort === "week"}
+                star={<StarButton name={m.name} on={starred.has(m.slug)} onToggle={() => void toggle(m.slug)} signInFrom={mine ? undefined : "/mountains"} />}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      {!groups.length && (
         <p className="card p-6 text-sm text-ink-soft">
           We haven&apos;t mapped that one.{" "}
           <Link href="/explore" className="font-medium text-accent hover:underline">
@@ -98,8 +128,8 @@ export function MountainsDirectory({ mountains, snow: initialSnow }: { mountains
 
       {report && (
         <p className="border-t border-line pt-4 text-xs text-ink-soft">
-          Summit snow, updated <span suppressHydrationWarning>{updatedAgo(report.updatedAt)}</span>. Next 3 days is a forecast from several weather models. Past 24 hours is
-          measured at a nearby SNOTEL station where there is one, and estimated by the models elsewhere. Weather data by{" "}
+          Summit snow, updated <span suppressHydrationWarning>{updatedAgo(report.updatedAt)}</span>. Each day runs from 6am to 6am the next morning, and is the middle of several weather models. Past 24 hours
+          is measured at a nearby SNOTEL station where there is one, and estimated by the models elsewhere. Weather data by{" "}
           <a href="https://open-meteo.com/" className="underline hover:text-ink">
             Open-Meteo
           </a>
@@ -110,26 +140,41 @@ export function MountainsDirectory({ mountains, snow: initialSnow }: { mountains
   );
 }
 
-function SnowLine({ snow }: { snow: MountainSnow }) {
-  const range = snow.next72MinIn != null && snow.next72MaxIn != null && Math.round(snow.next72MinIn) !== Math.round(snow.next72MaxIn);
+function MountainRow({ mountain: m, snow, week, star }: { mountain: MountainEntry; snow: MountainSnow | undefined; /** total up seven days rather than three */ week: boolean; star: React.ReactNode }) {
   return (
-    <dl className="mt-1.5 flex gap-5">
-      <div>
-        <dt className="text-xs text-ink-soft">Next 3 days</dt>
-        <dd className={`num text-lg leading-tight font-semibold ${(snow.next72In ?? 0) > 0.05 ? "text-vert" : "text-ink-soft"}`}>
-          {snowInches(snow.next72In)}″
-          {range && (
-            <span className="ml-1.5 text-xs font-normal text-ink-soft">
-              {snowInches(snow.next72MinIn)}–{snowInches(snow.next72MaxIn)}″
-            </span>
+    <li className="flex items-start gap-1 pr-4 pl-1 transition-colors hover:bg-raised/60 md:items-center">
+      <div className="pt-2 md:pt-0">{star}</div>
+      <Link href={`/mountains/${m.slug}`} className="group grid min-w-0 flex-1 gap-x-6 gap-y-3 py-3.5 md:grid-cols-[minmax(0,1fr)_10rem_21rem] md:items-center">
+        <div className="flex min-w-0 items-center gap-3">
+          {m.map && (
+            // eslint-disable-next-line @next/next/no-img-element -- prebuilt, already small
+            <img src={m.map} alt="" width={560} height={320} loading="lazy" className="hidden h-11 w-[77px] shrink-0 rounded-md border border-line object-cover sm:block" />
           )}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-xs text-ink-soft">Past 24h</dt>
-        <dd className="num text-lg leading-tight font-semibold text-ink">{snowInches(snow.past24In)}″</dd>
-      </div>
-    </dl>
+          <div className="min-w-0">
+            <div className="font-medium text-ink group-hover:text-accent">{m.name}</div>
+            {m.resorts.length > 1 && <div className="truncate text-xs text-ink-soft">{m.resorts.join(" + ")}</div>}
+          </div>
+        </div>
+        {snow && (
+          <>
+            <dl className="flex gap-5 md:justify-between md:gap-2">
+              <Total label="Past 24h" value={snow.past24In} className="text-ink" />
+              <Total label={week ? "Next 7 days" : "Next 3 days"} value={week ? snow.next7dIn : snow.next72In} className="text-vert" />
+            </dl>
+            <SnowDays days={snow.days} />
+          </>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+function Total({ label, value, className }: { label: string; value: number | null; className: string }) {
+  return (
+    <div className="flex items-baseline gap-1.5 md:block">
+      <dt className="text-xs text-ink-soft">{label}</dt>
+      <dd className={`num text-lg leading-tight font-semibold ${(value ?? 0) > 0.05 ? className : "text-ink-soft"}`}>{snowInches(value)}″</dd>
+    </div>
   );
 }
 

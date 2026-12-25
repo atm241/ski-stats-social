@@ -77,8 +77,8 @@ An aerial photo you can fly around, not a toy model. Sunlit snow is white, shado
   - **Secondary / Ghost:** `#171C25` fill, `1px solid #222936`, `#E8EDF5` text; hover brightens border to `#2E3646` and surface to `#1D2330`.
 - **Stat Chips & Badges:**
   - Compact `6px–8px` rounded pills (`#171C25`, `1px solid #222936`, `12px` medium text) for tags like `Resort`, `Backcountry`, `POW DAY`, `NEW PR`, or trail difficulty icons.
-- **Powcast Snow Forecast Drawer:**
-  - High-legibility 5-day multi-model snow bar strip (`ECMWF / GFS / NBM / SNOTEL`), pairing crisp white/cyan snow totals (`+14"`) with subtle frost-blue vertical bars and collapsible detail view.
+- **Snow Forecast:**
+  - Seven days of snow bars on every mountain row, ten on the mountain page (night snow darker than day snow, model range under each total). Model names and sources sit under "How this forecast is made".
 - **Mobile Live Recording HUD (Glove-Friendly):**
   - Extra-large touch targets (minimum `56px–72px` height), giant centered live vertical & speed readouts legible in bright alpine glare, and high-contrast Pause/Finish controls.
 - **Touch and Keyboard:**
@@ -107,4 +107,4 @@ An aerial photo you can fly around, not a toy model. Sunlit snow is white, shado
   1. **Home Feed (Mobile & Desktop)** — Social ski-day cards with photos, 1-line captions, elevation sparklines/3D previews, and quick reactions.
   2. **Ski Day Detail + 3D Replay Overlay** — Floating glass telemetry HUD, run timeline, photo gallery, and 1-tap share card.
   3. **Crew Leaderboard & Profile Stats** — Podium hierarchy, season vertical progress bar, resort conquest badges, and ski-day log.
-  4. **Mountain Hub + Powcast Drawer** — 3D mountain hero, 5-day snow forecast bars, and crew activity at that resort.
+  4. **Mountain Hub** — 3D mountain hero, 10-day snow forecast, and crew activity at that resort.

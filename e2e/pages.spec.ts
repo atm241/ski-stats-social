@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { apiToken, watchErrors } from "./helpers";
+import { apiToken, signIn, watchErrors } from "./helpers";
 
 const PAGES: [string, RegExp][] = [
   ["/", /Recent days/i],
@@ -31,15 +31,22 @@ test("a day page shows named runs and the 3D replay loads", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test("mountains can be sorted by snow, or listed by name when there's no snow data", async ({ page }) => {
+test("mountains are listed by region, and a star moves one to the top", async ({ page }) => {
   await page.goto("/mountains");
-  const byName = page.getByRole("button", { name: "A–Z" });
-  await expect(byName.or(page.getByText("Snow totals aren't available right now."))).toBeVisible({ timeout: 30_000 });
-  if (await byName.isVisible()) {
-    await expect(page.getByRole("button", { name: "Next 3 days" })).toHaveAttribute("aria-pressed", "true");
-    await byName.click();
-  }
-  await expect(page.locator('main a[href="/mountains/alyeska"], main a[href="/mountains/a-basin"]').first()).toHaveAttribute("href", "/mountains/alyeska");
+  await expect(page.getByRole("heading", { name: "Utah" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to add Vail to favorites" })).toHaveAttribute("href", "/login?next=%2Fmountains");
+
+  await signIn(page, "Dana");
+  await page.goto("/mountains");
+  const star = page.getByRole("button", { name: "Favorite Vail" });
+  const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/mountains/favorites") && r.request().method() === "POST");
+  if ((await star.getAttribute("aria-pressed")) === "true") await Promise.all([saved(), star.click()]);
+  await Promise.all([saved(), star.click()]);
+  await page.reload();
+  const favorites = page.locator("section", { has: page.getByRole("heading", { name: "Favorites", exact: true }) });
+  await expect(favorites.getByText("Vail", { exact: true })).toBeVisible();
+  await Promise.all([saved(), star.click()]);
+  await expect(star).toHaveAttribute("aria-pressed", "false");
 });
 
 test("unknown pages get the 404", async ({ page }) => {

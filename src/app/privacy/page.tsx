@@ -22,7 +22,7 @@ export default function PrivacyPage() {
             <strong>Your ski days:</strong> the GPS recording you make or import, with its times, heights and speeds, and the stats we work out from it, such as runs, lifts and vertical.
           </li>
           <li>
-            <strong>What you add:</strong> captions, photos, comments, likes, trips, gear, map notes, snow reports, lines, tours, challenges, trip plans, and the days you say you&apos;re going skiing.
+            <strong>What you add:</strong> captions, photos, comments, likes, favorite mountains, trips, gear, map notes, snow reports, lines, tours, challenges, trip plans, and the days you say you&apos;re going skiing.
           </li>
           <li>
             <strong>People:</strong> who you follow, who follows you, who you&apos;ve blocked, and which friends you skied with.
