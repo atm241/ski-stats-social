@@ -10,7 +10,7 @@ type Step = { title: string; hint: string; icon: ComponentProps<typeof Ionicons>
 
 const DAYS: Step[] = [
   { title: "Record a day", hint: "Start it on your first chair", icon: "radio-button-on", to: "/record" },
-  { title: "Bring in past days", hint: "From Slopes, Garmin, Strava or a GPX file", icon: "cloud-upload-outline", to: { pathname: "/web3d", params: { path: "/upload", title: "Past days" } } },
+  { title: "Bring in past days", hint: "From Apple Health, Slopes, Garmin, Strava or a file", icon: "cloud-upload-outline", to: "/import" },
 ];
 const FRIENDS: Step = { title: "Add friends", hint: "See their days here, and send your invite link", icon: "person-add-outline", to: "/people" };
 

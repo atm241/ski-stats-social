@@ -46,6 +46,7 @@ function RootStack() {
         <Stack.Screen name="activity" options={{ title: "Activity" }} />
         <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
         <Stack.Screen name="people" options={{ title: "Find friends" }} />
+        <Stack.Screen name="import" options={{ title: "Past days" }} />
         <Stack.Screen name="names" options={{ title: "Edit name" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in", presentation: "modal" }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />

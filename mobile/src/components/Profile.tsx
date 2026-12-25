@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import type { ApiProfile } from "@shared/apiTypes";
 import { feet } from "@shared/format";
@@ -33,9 +33,18 @@ export function ProfileView({ username, editable = false, links, footer }: { use
   const { colors: C } = useTheme();
   const { token, me } = useAuth();
   const s = useStyles();
-  const { data, error, loading, reload } = useApi<ApiProfile>(`/api/users/${encodeURIComponent(username)}`);
+  const { data, error, loading, reload, refresh } = useApi<ApiProfile>(`/api/users/${encodeURIComponent(username)}`);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(undefined);
+
+  // back from bringing in past days: show them
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (opened.current && editable) refresh();
+      opened.current = true;
+    }, [refresh, editable]),
+  );
 
   useEffect(() => {
     setAvatarOverride(undefined);
@@ -242,7 +251,18 @@ export function ProfileView({ username, editable = false, links, footer }: { use
         </Section>
       )}
 
-      <Section title="Days" right={<Text style={{ color: C.inkFaint, fontSize: 12 }}>{data.days.length}</Text>}>
+      <Section
+        title="Days"
+        right={
+          editable ? (
+            <Pressable onPress={() => router.push("/import")} hitSlop={12} accessibilityRole="button">
+              <Text style={{ color: C.accent, fontSize: 13, fontWeight: "600" }}>Bring in past days</Text>
+            </Pressable>
+          ) : (
+            <Text style={{ color: C.inkFaint, fontSize: 12 }}>{data.days.length}</Text>
+          )
+        }
+      >
         <View style={{ borderTopWidth: 0.5, borderTopColor: C.line }}>
           {data.days.map((d) => (
             <DayRow key={d.id} day={d} showUser={false} />

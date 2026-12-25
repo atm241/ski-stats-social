@@ -42,6 +42,84 @@
             ]
           }
         ]
+      },
+      "infoPlist": {
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Ski track",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.topografix.gpx",
+              "com.garmin.fit",
+              "com.google.earth.kml",
+              "com.google.earth.kmz"
+            ]
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.topografix.gpx",
+            "UTTypeDescription": "GPS track",
+            "UTTypeConformsTo": [
+              "public.xml"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "gpx"
+              ],
+              "public.mime-type": [
+                "application/gpx+xml"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.garmin.fit",
+            "UTTypeDescription": "Garmin activity",
+            "UTTypeConformsTo": [
+              "public.data"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "fit"
+              ],
+              "public.mime-type": [
+                "application/vnd.ant.fit"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.google.earth.kml",
+            "UTTypeDescription": "Google Earth track",
+            "UTTypeConformsTo": [
+              "public.xml"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "kml"
+              ],
+              "public.mime-type": [
+                "application/vnd.google-earth.kml+xml"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.google.earth.kmz",
+            "UTTypeDescription": "Google Earth track (zipped)",
+            "UTTypeConformsTo": [
+              "public.data"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "kmz"
+              ],
+              "public.mime-type": [
+                "application/vnd.google-earth.kmz"
+              ]
+            }
+          }
+        ]
       }
     },
     "android": {
