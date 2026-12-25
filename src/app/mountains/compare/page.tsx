@@ -4,6 +4,7 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { DIFFICULTY_COLOR, DIFFICULTY_NAME, DIFFICULTY_ORDER, normDifficulty, SectionTitle } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { runCatalog } from "@/lib/completion";
+import { FEATURES } from "@/lib/features";
 import { liftWaitForecast } from "@/lib/liftWaitsServer";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { mountainPulses } from "@/lib/pulses";
@@ -13,7 +14,7 @@ export const metadata = { title: "Compare mountains" };
 const FT = 3.28084;
 
 async function summarizeMountain(slug: string, me: Awaited<ReturnType<typeof currentUser>>) {
-  const [mt, waits, pulses] = await Promise.all([loadMountain(slug), liftWaitForecast(slug), mountainPulses(slug, me)]);
+  const [mt, waits, pulses] = await Promise.all([loadMountain(slug), FEATURES.liftQueues ? liftWaitForecast(slug) : [], FEATURES.fieldNotes ? mountainPulses(slug, me) : []]);
   let lo = Infinity;
   let hi = -Infinity;
   for (const h of mt.grid.heights) {
@@ -106,12 +107,12 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
                   <dt className="label">Lifts</dt>
                   <dd className="num mt-1 text-xl font-semibold">{m.lifts}</dd>
                 </div>
-                <div className="card-raised p-3">
+                {FEATURES.liftQueues && <div className="card-raised p-3">
                   <dt className="label">Typical lift wait</dt>
                   <dd className="num mt-1 text-xl font-semibold">
                     {m.medianWaitS !== null ? `${Math.max(1, Math.round(m.medianWaitS / 60))}m` : "—"}
                   </dd>
-                </div>
+                </div>}
               </dl>
 
               {m.diffTotal > 0 && (
@@ -134,7 +135,7 @@ export default async function CompareMountainsPage({ searchParams }: { searchPar
 
               <div className="flex items-center justify-between border-t border-line pt-3 text-xs text-ink-soft">
                 <span>
-                  {m.pulseCount} snow {m.pulseCount === 1 ? "report" : "reports"} in the last 48 hours
+                  {FEATURES.fieldNotes && <>{m.pulseCount} snow {m.pulseCount === 1 ? "report" : "reports"} in the last 48 hours</>}
                 </span>
                 <Link href={`/mountains/${m.slug}/planner`} className="inline-flex items-center gap-1 text-accent hover:underline">
                   <Compass size={12} aria-hidden /> Plan a tour →

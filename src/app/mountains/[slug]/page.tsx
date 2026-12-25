@@ -11,6 +11,7 @@ import { MountainViewer, type MountainPin } from "@/components/MountainViewer";
 import { Difficulty, SectionTitle } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { totals } from "@/lib/days";
+import { FEATURES } from "@/lib/features";
 import { feet } from "@/lib/format";
 import { listMountains, loadMountain } from "@/lib/mountain/registry";
 import { mountainLineCards, mountainPulses } from "@/lib/pulses";
@@ -60,9 +61,9 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
     prisma.skiDay.findMany({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], take: 8 }),
     prisma.skiDay.count({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] } }),
     busiestTrails(slug, 12),
-    liftWaitForecast(slug),
-    mountainPulses(slug, me),
-    mountainLineCards(slug, me),
+    FEATURES.liftQueues ? liftWaitForecast(slug) : [],
+    FEATURES.fieldNotes ? mountainPulses(slug, me) : [],
+    FEATURES.fieldNotes ? mountainLineCards(slug, me) : [],
     mountainStoryPins(slug, me),
     fetchAlpineWeather((south + north) / 2, (west + east) / 2, hi, { slug, baseEleM: lo, summitEleM: hi }),
     fetchAvalancheBulletin((south + north) / 2, (west + east) / 2),

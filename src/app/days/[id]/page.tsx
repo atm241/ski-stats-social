@@ -19,6 +19,7 @@ import { apiPhoto } from "@/lib/api";
 import { currentUser } from "@/lib/auth";
 import { avatarUrlFor } from "@/lib/avatarUrl";
 import { prisma } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import { clockTime, duration, feet, miles, mph, prettyDate } from "@/lib/format";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { canSeeDay } from "@/lib/privacy";
@@ -192,23 +193,25 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
                 trackPoints={cardTrack.points}
                 peakIndex={cardTrack.peakIndex}
               />
-              <KeepsakeStudio
-                dayId={day.id}
-                slug={slug}
-                skierName={day.user.displayName}
-                skierEmail={me?.email ?? null}
-                resortName={day.resortName}
-                localDate={day.localDate}
-                verticalM={day.verticalM}
-                uphillM={day.uphillM}
-                distanceM={day.distanceM}
-                maxSpeedMps={day.maxSpeedMps}
-                runCount={day.runCount}
-                peakEleM={day.peakEleM}
-                trackPoints={cardTrack.points}
-                segments={posterSegments}
-                watermarkFree={ownerEnt.watermarkFreeExports}
-              />
+              {FEATURES.keepsakes && (
+                <KeepsakeStudio
+                  dayId={day.id}
+                  slug={slug}
+                  skierName={day.user.displayName}
+                  skierEmail={me?.email ?? null}
+                  resortName={day.resortName}
+                  localDate={day.localDate}
+                  verticalM={day.verticalM}
+                  uphillM={day.uphillM}
+                  distanceM={day.distanceM}
+                  maxSpeedMps={day.maxSpeedMps}
+                  runCount={day.runCount}
+                  peakEleM={day.peakEleM}
+                  trackPoints={cardTrack.points}
+                  segments={posterSegments}
+                  watermarkFree={ownerEnt.watermarkFreeExports}
+                />
+              )}
               {slug && isMine && <ShareReplayButton dayId={day.id} initialCode={shareCode} />}
               {slug && (
                 <Link href={`/days/${day.id}/replay`} className="btn-primary order-first col-span-2 sm:order-none">

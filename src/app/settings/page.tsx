@@ -9,6 +9,7 @@ import { SectionTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inboundDomain } from "@/lib/inbound";
+import { FEATURES } from "@/lib/features";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { userQuiver } from "@/lib/quiver";
 import { parseSkierKit } from "@/lib/skierKit";
@@ -297,7 +298,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
           {section === "account" && (
             <>
-              <section id="membership">
+              {(FEATURES.passes || tier !== "free") && <section id="membership">
                 <SectionTitle right={tier === "founder" && me.founderNumber ? `Founder #${me.founderNumber}` : ent.badgeLabel}>Membership &amp; support</SectionTitle>
                 <div className="card flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
                   <div className="max-w-xl space-y-1">
@@ -314,11 +315,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           : `Your Winter Pass is active${me.planExpiresAt ? ` through ${me.planExpiresAt.toISOString().slice(0, 10)}` : ""} with no auto-renewal.`}
                     </p>
                   </div>
-                  <Link href="/pricing" className="btn-ghost shrink-0">
-                    {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
-                  </Link>
+                  {FEATURES.passes && (
+                    <Link href="/pricing" className="btn-ghost shrink-0">
+                      {tier === "free" ? "Explore passes & keepsakes →" : "View pricing →"}
+                    </Link>
+                  )}
                 </div>
-              </section>
+              </section>}
 
               <section id="export">
                 <SectionTitle right={`${dayCount} ${dayCount === 1 ? "day" : "days"}`}>Export your data</SectionTitle>
