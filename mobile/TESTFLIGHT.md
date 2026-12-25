@@ -23,6 +23,16 @@ If a run ends with "The job was not acquired by Runner", GitHub had no Mac free.
 The key can manage the whole Apple account, so never put it in a file in this repository or in a chat.
 If it leaks, revoke it in App Store Connect.
 
+## Inviting people outside your team
+
+Apple reviews the first build an outside tester gets, and the reviewer can't open an emailed sign-in link.
+Set `REVIEW_EMAIL` and `REVIEW_CODE` in the server's `.env` (see `.env.example`) and restart the site. In App Store
+Connect, TestFlight, Test Information, tick sign-in required and give that address as the user name and the code as
+the password. In the app, that address is asked for the code instead of getting an email. Remove both once the
+review is over, and revoke the account's "App review" sign-in.
+
+Once there's a public link, put it in `IPHONE_APP_URL` and the website shows it on invites, the welcome page and Support.
+
 ## Notifications
 
 The server sends notifications straight to Apple, for free, with its own key: at developer.apple.com, Keys,

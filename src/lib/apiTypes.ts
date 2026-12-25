@@ -92,6 +92,10 @@ export interface ApiFeed {
   unread?: number;
   /** you follow people, and the server can send to iPhones: worth offering notifications */
   offerPush?: boolean;
+  /** you follow nobody, so these are public days from everyone; missing on servers older than the app */
+  everyone?: boolean;
+  /** you have a day of your own; missing like `everyone` */
+  hasDays?: boolean;
   days: ApiFeedDay[];
 }
 

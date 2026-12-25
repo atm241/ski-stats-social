@@ -2,12 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { AvatarUploader } from "@/components/AvatarUploader";
-import { AVATAR_COLORS } from "@/lib/avatars";
+import { AVATAR_COLORS, NEW_SKIER_NAME } from "@/lib/avatars";
 import { type ProfileState, updateProfile } from "../actions";
 
-export function ProfileForm({ user }: { user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null } }) {
+export function ProfileForm({ user, isNew }: { isNew?: boolean; user: { username: string; displayName: string; color: string; avatarUpdatedAt?: Date | string | null } }) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(updateProfile, {});
-  const [name, setName] = useState(user.displayName);
+  const [name, setName] = useState(isNew && user.displayName === NEW_SKIER_NAME ? "" : user.displayName);
   const [color, setColor] = useState(user.color);
 
   return (
@@ -16,7 +16,7 @@ export function ProfileForm({ user }: { user: { username: string; displayName: s
       <AvatarUploader user={{ ...user, displayName: name || user.username, color }} />
       <label className="block">
         <span className="label mb-1 block">Display name</span>
-        <input name="displayName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="input" />
+        <input name="displayName" value={name} onChange={(e) => setName(e.target.value)} placeholder="The name your friends know" required={isNew} maxLength={40} className="input" />
       </label>
       <label className="block">
         <span className="label mb-1 block">Username</span>

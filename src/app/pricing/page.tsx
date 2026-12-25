@@ -1,7 +1,9 @@
 import { Box, Check, Printer, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import {
   effectiveTier,
   FOUNDER_CAP,
@@ -19,6 +21,7 @@ export const metadata = {
 };
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; kind?: string }> }) {
+  if (!FEATURES.passes) notFound();
   const sp = await searchParams;
   const [me, founderClaimed] = await Promise.all([
     currentUser(),
@@ -179,7 +182,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       </section>
 
       {/* Keepsakes */}
-      <section className="space-y-4">
+      {FEATURES.keepsakes && <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-ink">Physical keepsakes — open any ski day to preview</h2>
@@ -227,7 +230,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Transparency */}
       <section className="card-raised space-y-2 p-5 text-xs leading-relaxed text-ink-soft">

@@ -12,6 +12,7 @@ import { MainNav, TabBar } from "@/components/MainNav";
 import { unreadCount } from "@/lib/activity";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME, APP_SHORT_NAME, TAGLINE } from "@/lib/brand";
+import { FEATURES } from "@/lib/features";
 import { appUrl } from "@/lib/magicLink";
 import { isModerator, openReportCount } from "@/lib/moderation";
 import "./globals.css";
@@ -79,9 +80,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </span>
           <nav aria-label="About" className="flex flex-wrap gap-x-4 gap-y-1">
             <LegalLinks />
-            <Link href="/pricing" className="text-ink-soft underline hover:text-accent">
-              Pricing
-            </Link>
+            {FEATURES.passes && (
+              <Link href="/pricing" className="text-ink-soft underline hover:text-accent">
+                Pricing
+              </Link>
+            )}
           </nav>
         </footer>
         <TabBar username={user?.username} />

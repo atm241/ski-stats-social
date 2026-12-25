@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GetTheApp } from "@/components/GetTheApp";
 import { Fact, LegalPage, Part } from "@/components/Legal";
 
 export const metadata = { title: "Support", description: "Get help with Gapr." };
@@ -11,6 +12,8 @@ export default function SupportPage() {
           Write to <Fact name="contactEmail" />. If it&apos;s about a ski day, include its link.
         </p>
       </Part>
+
+      <GetTheApp />
 
       <Part title="Common questions">
         <ul>

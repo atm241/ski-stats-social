@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiPhoto, caller, notFound } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import { cleanPhoto } from "@/lib/photoClean";
 import { effectiveTier, entitlementsFor } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
@@ -24,9 +25,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const existingCount = await prisma.dayPhoto.count({ where: { dayId: day.id } });
   if (existingCount >= maxPhotosPerDay) {
     const msg =
-      tier === "free"
+      tier === "free" && FEATURES.passes
         ? `Free accounts include up to ${maxPhotosPerDay} photos per ski day. Upgrade on /pricing for up to 12 photos per day.`
-        : `Max ${maxPhotosPerDay} photos per ski day.`;
+        : `You can add up to ${maxPhotosPerDay} photos to a ski day.`;
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 

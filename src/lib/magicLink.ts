@@ -1,5 +1,6 @@
 import "server-only";
-import { AVATAR_COLORS, AVATAR_EMOJI } from "./avatars";
+import { randomInt } from "node:crypto";
+import { AVATAR_COLORS, AVATAR_EMOJI, NEW_SKIER_NAME } from "./avatars";
 import { APP_NAME } from "./brand";
 import { prisma } from "./db";
 import { sendEmail } from "./email";
@@ -15,7 +16,7 @@ export function normalizeEmail(raw: string): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 ? email : null;
 }
 
-export type LinkRequest = { ok: true; devLink?: string } | { ok: false; error: string };
+export type LinkRequest = { ok: true; devLink?: string } | { ok: false; error: string; undelivered?: true };
 
 /**
  * `app`: the link signs the phone app in (it ends in a gapr:// deep link carrying an API token).
@@ -26,7 +27,7 @@ export async function requestLoginLink(email: string, opts: { app?: boolean; nex
   if (recent >= MAX_LINKS_PER_WINDOW) return { ok: false, error: "Too many sign-in emails. Try again in a few minutes." };
 
   const token = newToken();
-  await prisma.loginToken.create({ data: { email, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + LINK_TTL_MS) } });
+  const { id } = await prisma.loginToken.create({ data: { email, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + LINK_TTL_MS) } });
   const link = `${appUrl()}/auth/verify?token=${token}${opts.app ? "&app=1" : ""}${opts.next ? `&next=${encodeURIComponent(opts.next)}` : ""}`;
   const escapedLink = link.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const delivered = await sendEmail({
@@ -43,8 +44,11 @@ export async function requestLoginLink(email: string, opts: { app?: boolean; nex
         <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#6b7688">If you didn't ask for this, ignore this email.</p>
       </div>
     </div>`,  });
+  if (delivered) return { ok: true };
   // Without an email provider in dev, hand the link back so the page can show it.
-  return { ok: true, devLink: !delivered && process.env.NODE_ENV !== "production" ? link : undefined };
+  if (process.env.NODE_ENV !== "production") return { ok: true, devLink: link };
+  await prisma.loginToken.delete({ where: { id } }); // a link nobody got shouldn't count towards the limit
+  return { ok: false, undelivered: true, error: "We couldn't send the email. Check the address and try again in a minute." };
 }
 
 /** Consumes a link token. Returns the user (created on first sign-in) or null if invalid/expired/used. */
@@ -55,19 +59,24 @@ export async function redeemLoginLink(token: string) {
   const { count } = await prisma.loginToken.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
   if (count !== 1) return null;
 
-  const existing = await prisma.user.findUnique({ where: { email: row.email } });
+  return findOrCreateUser(row.email);
+}
+
+/** The account for an address, created on first sign-in. New ones never take a name from the address, since names are public. */
+export async function findOrCreateUser(email: string) {
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return { user: existing, isNew: false };
 
-  const base = row.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16).padEnd(3, "0");
-  let username = base;
-  for (let n = 2; await prisma.user.findUnique({ where: { username } }); n++) username = `${base}${n}`;
+  let username: string;
+  do username = `skier${randomInt(100_000, 1_000_000)}`;
+  while (await prisma.user.findUnique({ where: { username } }));
   const colors = Object.keys(AVATAR_COLORS);
   const user = await prisma.user.create({
     data: {
-      email: row.email,
+      email,
       uploadToken: newUploadToken(),
       username,
-      displayName: base,
+      displayName: NEW_SKIER_NAME,
       avatar: AVATAR_EMOJI[Math.floor(Math.random() * AVATAR_EMOJI.length)],
       color: colors[Math.floor(Math.random() * colors.length)],
     },

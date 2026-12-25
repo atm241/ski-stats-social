@@ -6,6 +6,7 @@ import type { ApiDaySummary, ApiFeed, ApiFeedDay } from "@shared/apiTypes";
 import { feet, miles, prettyDate } from "@shared/format";
 import { ActivityBell } from "@/components/ActivityBell";
 import { DayPhoto } from "@/components/DayPhoto";
+import { FirstSteps } from "@/components/FirstSteps";
 import { KudosButton } from "@/components/KudosButton";
 import { NotifyCard } from "@/components/NotifyCard";
 import { Avatar, Loading, useStyles } from "@/components/ui";
@@ -52,7 +53,7 @@ export default function FeedScreen() {
   return (
     <FlatList
       style={s.screen}
-      contentContainerStyle={{ paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 }}
       data={days}
       keyExtractor={(d) => d.id}
       renderItem={({ item }) => <HeroCard day={item} />}
@@ -60,9 +61,9 @@ export default function FeedScreen() {
       ListHeaderComponent={
         <View>
           <Tabs.Screen options={{ headerRight: unread === undefined ? undefined : () => <ActivityBell unread={unread} /> }} />
-          {!data.me && (
-            <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingBottom: 10 }}>Recent days from everyone. Sign in on the You tab to see your crew.</Text>
-          )}
+          {/* an older server doesn't say, so assume they've started rather than nag */}
+          <FirstSteps hasDays={data.hasDays ?? true} hasFriends={data.everyone === undefined || !data.everyone} />
+          {data.everyone && data.days.length > 0 && <Text style={{ color: C.ink, fontSize: 15, fontWeight: "600", paddingHorizontal: 16, paddingBottom: 6 }}>Recent days from everyone</Text>}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 }}>
             {FILTERS.map((f) => {
               const active = f === filter;

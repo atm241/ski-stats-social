@@ -14,8 +14,20 @@ export function LoginForm({ next }: { next?: string | null }) {
         <MailCheck size={28} className="mx-auto text-accent" aria-hidden />
         <h2 className="text-lg font-semibold">Check your email</h2>
         <p className="text-sm text-ink-soft">
-          We sent a sign-in link to <span className="text-ink">{state.sentTo}</span>. It works once and expires in 15 minutes.
+          We sent {state.again ? "another" : "a"} sign-in link to <span className="text-ink">{state.sentTo}</span>. It works once and expires in 15 minutes.
         </p>
+        <form action={action} className="space-y-3">
+          {next && <input type="hidden" name="next" value={next} />}
+          <input type="hidden" name="email" value={state.sentTo} />
+          <input type="hidden" name="again" value="1" />
+          <p className="text-xs text-ink-soft">Nothing after a minute? Check your spam folder.</p>
+          <button type="submit" disabled={pending} className="btn-ghost w-full">
+            {pending ? "Sending…" : "Send it again"}
+          </button>
+          <a href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="block text-sm text-accent hover:underline">
+            Use a different email
+          </a>
+        </form>
         {state.devLink && (
           <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-left text-sm">
             <p className="mb-1 text-warn">Dev mode: no email provider configured</p>

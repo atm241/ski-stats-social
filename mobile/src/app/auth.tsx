@@ -6,9 +6,9 @@ import { useAuth } from "@/lib/auth";
 
 const YOU: Href = "/you";
 
-/** Deep link target: gapr://auth?token=pp_… (the end of the emailed sign-in link). */
+/** Deep link target: gapr://auth?token=pp_… (the end of the emailed sign-in link). A new account has &new=1 and picks a name first. */
 export default function AuthCallback() {
-  const { token } = useLocalSearchParams<{ token?: string }>();
+  const { token, new: isNew } = useLocalSearchParams<{ token?: string; new?: string }>();
   const { signIn } = useAuth();
   const navigation = useNavigation();
   useEffect(() => {
@@ -21,6 +21,11 @@ export default function AuthCallback() {
         });
       }
       if (!live) return;
+      if (isNew === "1") {
+        router.dismissTo(YOU);
+        router.push({ pathname: "/names", params: { welcome: "1" } });
+        return;
+      }
       // Back to whatever asked them to sign in; from a cold start there's nothing behind this screen.
       const routes = navigation.getState()?.routes ?? [];
       if (routes.length > 2 && routes[routes.length - 2].name === "sign-in") router.dismiss(2);
@@ -29,6 +34,6 @@ export default function AuthCallback() {
     return () => {
       live = false;
     };
-  }, [token, signIn, navigation]);
+  }, [token, isNew, signIn, navigation]);
   return <Loading />;
 }
