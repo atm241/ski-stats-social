@@ -1,4 +1,6 @@
 import type { RouteLocation } from "@shared/gpx/fromLocations";
+import { parseRecording, recordingHeader, recordingLines } from "@shared/recordingLog";
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
@@ -18,13 +20,8 @@ interface ActiveSession {
   fgSub: Location.LocationSubscription | null;
   webWatchId: number | null;
   listeners: Set<(m: LiveMetrics) => void>;
-}
-
-interface SessionCheckpoint {
-  startedAt: number;
-  paused: boolean;
-  mode: TrackingMode;
-  pts: [number, number, number, number, number, number, number, number][];
+  /** How many fixes the saved copy already has. */
+  savedFixes: number;
 }
 
 export interface SessionSnapshot {
@@ -45,30 +42,29 @@ const BG_LOCATION_OPTIONS: Location.LocationTaskOptions = {
   activityType: Location.ActivityType.Fitness,
 };
 
+/** iPhone only (modules/background-recording): keeps iOS delivering GPS while the phone is locked. */
+const backgroundRecording = requireOptionalNativeModule<{ start(): Promise<void>; stop(): Promise<void> }>("BackgroundRecording");
+
 let active: ActiveSession | null = null;
-const CHECKPOINT_FILE = () => new File(Paths.document, "active-ski-session.json");
+/** Set while a day is being finished, so a late GPS wake-up can't bring it back from the saved copy. */
+let finishing = false;
+const SAVED_COPY = () => new File(Paths.document, "active-ski-session.jsonl");
+/** Where versions before the line-by-line copy kept it. */
+const OLD_SAVED_COPY = () => new File(Paths.document, "active-ski-session.json");
 let lastCheckpointAt = 0;
 
+/** Adds the fixes since the last save to the copy on disk. */
 function saveCheckpoint(session: ActiveSession) {
   if (Platform.OS === "web") return;
   try {
-    const fixes = session.recorder.getFixes();
-    const payload: SessionCheckpoint = {
-      startedAt: session.recorder.startedAt,
-      paused: session.paused,
-      mode: session.mode,
-      pts: fixes.map((f) => [
-        f.date.getTime(),
-        f.latitude,
-        f.longitude,
-        f.altitude,
-        f.speed,
-        f.course,
-        f.horizontalAccuracy,
-        f.verticalAccuracy,
-      ]),
-    };
-    CHECKPOINT_FILE().writeSync(JSON.stringify(payload));
+    const file = SAVED_COPY();
+    if (!file.exists) {
+      file.writeSync(recordingHeader(session.recorder.startedAt));
+      session.savedFixes = 0;
+    }
+    const fixes = session.recorder.getFixes(session.savedFixes);
+    file.writeSync(recordingLines(fixes, session.paused), { append: true });
+    session.savedFixes += fixes.length;
     lastCheckpointAt = Date.now();
   } catch {
     // non-fatal; recording continues in memory
@@ -79,48 +75,39 @@ export function flushSessionCheckpoint() {
   if (active) saveCheckpoint(active);
 }
 
+/** Deletes the saved copy. Only once the day is safely in the upload queue, or there's nothing worth keeping. */
 export function clearSessionCheckpoint() {
   if (Platform.OS === "web") return;
-  try {
-    const f = CHECKPOINT_FILE();
-    if (f.exists) f.delete();
-  } catch {
-    // ignore
+  for (const file of [SAVED_COPY(), OLD_SAVED_COPY()]) {
+    try {
+      if (file.exists) file.delete();
+    } catch {
+      // ignore
+    }
   }
 }
 
 function restoreSessionFromDisk(): ActiveSession | null {
-  if (Platform.OS === "web") return null;
+  if (Platform.OS === "web" || finishing) return null;
   try {
-    const f = CHECKPOINT_FILE();
-    if (!f.exists) return null;
-    const parsed = JSON.parse(f.textSync()) as Partial<SessionCheckpoint>;
-    if (typeof parsed.startedAt !== "number" || !Array.isArray(parsed.pts)) return null;
-    const fixes: RouteLocation[] = parsed.pts
-      .filter((t): t is [number, number, number, number, number, number, number, number] => Array.isArray(t) && t.length >= 8)
-      .map(([tMs, latitude, longitude, altitude, speed, course, horizontalAccuracy, verticalAccuracy]) => ({
-        latitude,
-        longitude,
-        altitude,
-        speed,
-        course,
-        horizontalAccuracy,
-        verticalAccuracy,
-        date: new Date(tMs),
-      }));
-    const recorder = createSkiRecorder({ startedAt: parsed.startedAt, fixes });
-    const session: ActiveSession = {
-      recorder,
-      mode: parsed.mode ?? "background",
-      paused: Boolean(parsed.paused),
+    const current = SAVED_COPY();
+    const file = current.exists ? current : OLD_SAVED_COPY();
+    if (!file.exists) return null;
+    const saved = parseRecording(file.textSync());
+    if (!saved) return null;
+    active = {
+      recorder: createSkiRecorder(saved),
+      mode: "background",
+      paused: saved.paused,
       hasAlwaysPermission: false,
       fgSub: null,
       webWatchId: null,
       listeners: new Set(),
+      savedFixes: current.exists ? saved.fixes.length : 0,
     };
-    active = session;
     lastCheckpointAt = Date.now();
-    return session;
+    void backgroundRecording?.start().catch(() => {});
+    return active;
   } catch {
     return null;
   }
@@ -158,7 +145,7 @@ function ingestLocations(locs: Location.LocationObject[]) {
     for (const cb of active.listeners) cb(m);
   }
   if (Date.now() - lastCheckpointAt > 10_000) {
-    // Checkpoint synchronously every ~10s so an OS kill can recover the track cleanly
+    // Save every ~10s so the day survives iOS closing the app
     saveCheckpoint(active);
   }
 }
@@ -248,6 +235,8 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
   hasAlwaysPermission: boolean;
   bgError?: string;
 }> {
+  // A day iOS cut short may still be on disk: carry on with it rather than record over it
+  await ensureActiveSession();
   if (active) {
     active.listeners.add(onMetrics);
     return { recorder: active.recorder, mode: active.mode, hasAlwaysPermission: active.hasAlwaysPermission };
@@ -277,7 +266,7 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
       () => {},
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 10_000 },
     );
-    active = { recorder, mode: "web", paused: false, hasAlwaysPermission: true, fgSub: null, webWatchId, listeners: new Set([onMetrics]) };
+    active = { recorder, mode: "web", paused: false, hasAlwaysPermission: true, fgSub: null, webWatchId, listeners: new Set([onMetrics]), savedFixes: 0 };
     return { recorder, mode: "web", hasAlwaysPermission: true };
   }
 
@@ -306,8 +295,11 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
   let fgSub: Location.LocationSubscription | null = null;
   let bgError: string | undefined;
 
-  active = { recorder, mode, paused: false, hasAlwaysPermission, fgSub: null, webWatchId: null, listeners: new Set([onMetrics]) };
+  active = { recorder, mode, paused: false, hasAlwaysPermission, fgSub: null, webWatchId: null, listeners: new Set([onMetrics]), savedFixes: 0 };
+  clearSessionCheckpoint();
   saveCheckpoint(active);
+  // Has to begin while the app is on screen, before the location updates it covers
+  await backgroundRecording?.start().catch(() => {});
 
   // Grab an immediate initial fix so the HUD shows live coordinates right away.
   void Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.BestForNavigation })
@@ -338,25 +330,30 @@ export async function startSkiTracking(onMetrics: (m: LiveMetrics) => void): Pro
   return { recorder, mode, hasAlwaysPermission, bgError };
 }
 
+/**
+ * Ends the recording and returns the day. The saved copy stays on disk until the caller has the day
+ * somewhere safe and calls clearSessionCheckpoint().
+ */
 export async function stopSkiTracking(): Promise<ReturnType<SkiRecorder["finalize"]> | null> {
   const cur = active;
-  active = null;
-  clearSessionCheckpoint();
   if (!cur) return null;
-
-  if (cur.webWatchId !== null) {
-    globalThis.navigator?.geolocation?.clearWatch(cur.webWatchId);
-  }
-  if (cur.fgSub) {
-    cur.fgSub.remove();
-  }
-  if (Platform.OS !== "web") {
-    try {
-      const started = await Location.hasStartedLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
-      if (started) await Location.stopLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
-    } catch {
-      // ignore cleanup error
+  saveCheckpoint(cur);
+  active = null;
+  finishing = true;
+  try {
+    if (cur.webWatchId !== null) globalThis.navigator?.geolocation?.clearWatch(cur.webWatchId);
+    cur.fgSub?.remove();
+    if (Platform.OS !== "web") {
+      try {
+        const started = await Location.hasStartedLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
+        if (started) await Location.stopLocationUpdatesAsync(GAPR_BG_LOCATION_TASK);
+      } catch {
+        // ignore cleanup error
+      }
+      await backgroundRecording?.stop().catch(() => {});
     }
+    return cur.recorder.finalize();
+  } finally {
+    finishing = false;
   }
-  return cur.recorder.finalize();
 }

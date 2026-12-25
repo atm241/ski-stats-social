@@ -12,7 +12,7 @@ import { deleteUserAccount } from "@/lib/account";
 import { announceDay, setNotify } from "@/lib/activity";
 import { isActivityKind } from "@/lib/activityShared";
 import { addComment, deleteComment } from "@/lib/comments";
-import { languageError } from "@/lib/contentFilter";
+import { saveNames } from "@/lib/profile";
 import { becomeFriends, inviterFor, setFollowing } from "@/lib/people";
 import { setRunLike } from "@/lib/runs";
 import { APP_SCHEME } from "@/lib/brand";
@@ -25,7 +25,7 @@ import { isVisibility } from "@/lib/visibility";
 import { safeNext } from "@/lib/nextPath";
 import { newUploadToken } from "@/lib/tokens";
 
-export type LinkState = { sentTo?: string; devLink?: string; error?: string };
+export type LinkState = { sentTo?: string; again?: boolean; devLink?: string; error?: string };
 
 export async function requestLink(_: LinkState, form: FormData): Promise<LinkState> {
   const email = normalizeEmail(String(form.get("email") ?? ""));
@@ -33,7 +33,7 @@ export async function requestLink(_: LinkState, form: FormData): Promise<LinkSta
   // per address is limited in requestLoginLink; this stops one sender mailing many addresses
   if (!(await rateLimit(`login-ip:${clientIp(await headers())}`, 10, 15 * 60_000))) return { error: "Too many sign-in emails from here. Try again in a few minutes." };
   const r = await requestLoginLink(email, { next: safeNext(form.get("next")) });
-  return r.ok ? { sentTo: email, devLink: r.devLink } : { error: r.error };
+  return r.ok ? { sentTo: email, again: form.has("again"), devLink: r.devLink } : { error: r.error };
 }
 
 /** POSTed from the /auth/verify page (not GET, so email link scanners can't burn the token). */
@@ -42,7 +42,7 @@ export async function verifyLogin(form: FormData) {
   if (!result) redirect("/login?expired=1");
   if (result.user.suspendedAt) redirect("/login?suspended=1");
   // From the phone app: hand it a revocable API token through its deep link instead of a browser session.
-  if (form.get("app")) redirect(`${APP_SCHEME}://auth?token=${encodeURIComponent(await createApiToken(result.user.id, "Gapr app"))}`);
+  if (form.get("app")) redirect(`${APP_SCHEME}://auth?token=${encodeURIComponent(await createApiToken(result.user.id, "Gapr app"))}${result.isNew ? "&new=1" : ""}`);
   await createSession(result.user.id);
   const next = safeNext(form.get("next"));
   if (result.isNew) redirect(`/settings?welcome=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
@@ -69,22 +69,14 @@ export async function updateProfile(_: ProfileState, form: FormData): Promise<Pr
   const me = await currentUser();
   if (!me) redirect("/login");
 
-  const username = String(form.get("username") ?? "").trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) return { error: "Usernames are 3–20 letters, numbers or underscores." };
-  const taken = await prisma.user.findFirst({ where: { username, NOT: { id: me.id } } });
-  if (taken) return { error: "That username is taken." };
-
-  const displayName = String(form.get("displayName") ?? "").trim().slice(0, 40) || username;
-  const rude = languageError(username, displayName);
-  if (rude) return { error: rude };
+  const names = await saveNames(me.id, { username: form.get("username"), displayName: form.get("displayName") });
+  if (!names.ok) return { error: names.error };
 
   const avatar = String(form.get("avatar") ?? "");
   const color = String(form.get("color") ?? "");
   await prisma.user.update({
     where: { id: me.id },
     data: {
-      username,
-      displayName,
       avatar: AVATAR_EMOJI.includes(avatar) ? avatar : me.avatar,
       color: color in AVATAR_COLORS ? color : me.color,
     },

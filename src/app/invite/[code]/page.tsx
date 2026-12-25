@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { acceptInvite } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
+import { GetTheApp } from "@/components/GetTheApp";
 import { currentUser } from "@/lib/auth";
 import { APP_NAME } from "@/lib/brand";
 import { prisma } from "@/lib/db";
@@ -108,6 +109,7 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
               </form>
             )}
           </div>
+          <GetTheApp />
         </div>
       </div>
     </div>

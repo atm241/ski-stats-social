@@ -2,6 +2,7 @@ import { Download, Mail, Upload as UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { CharacterDesigner } from "@/components/CharacterDesigner";
+import { GetTheApp } from "@/components/GetTheApp";
 import { MapModePicker } from "@/components/MapModePicker";
 import { ThemePicker } from "@/components/ThemePicker";
 import { SectionTitle } from "@/components/ui";
@@ -66,16 +67,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Welcome to Gapr</h1>
           <p className="mt-1 text-ink-soft">Pick a name and theme, then add your first ski day. You can change everything later in Settings.</p>
-          {next && (
-            <Link href={next} className="btn-primary mt-3">
-              {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
-            </Link>
-          )}
         </div>
         <section>
           <SectionTitle right={me.email ?? "demo account"}>Profile</SectionTitle>
-          <ProfileForm user={me} />
+          <ProfileForm user={me} isNew />
         </section>
+        {next && (
+          <Link href={next} className="btn-primary">
+            {next.startsWith("/invite/") ? "Continue to your invite" : "Continue where you were"} →
+          </Link>
+        )}
+        <GetTheApp />
         <ThemePicker />
         {!next && (
           <Link href="/upload" className="btn-primary">

@@ -10,6 +10,8 @@ interface Auth {
   me: Me | null;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** After changing your name: what the server saved. */
+  saveMe: (me: Me) => Promise<void>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -88,7 +90,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await forget();
   }, [forget]);
 
-  return <AuthContext.Provider value={{ ready, token, me, signIn, signOut }}>{children}</AuthContext.Provider>;
+  const saveMe = useCallback(async ({ username, displayName }: Me) => {
+    setMe({ username, displayName });
+    await meStore.set(JSON.stringify({ username, displayName })).catch(() => {}); // asked for again next time the app opens
+  }, []);
+
+  return <AuthContext.Provider value={{ ready, token, me, signIn, signOut, saveMe }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
