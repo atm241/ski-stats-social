@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
     { source: "/:path*", headers: SECURITY_HEADERS },
     // Mountain files change only when rebuilt: let browsers and CDNs reuse them for an hour.
     { source: "/mountains/:file*.json", headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] },
+    { source: "/mountains/detail/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     { source: "/mountains/relief/:file*.jpg", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ...(process.env.NODE_ENV === "production" ? [] : [{ source: "/api/:path*", headers: DEV_API_CORS }]),
   ],

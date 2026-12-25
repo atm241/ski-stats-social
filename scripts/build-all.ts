@@ -1,12 +1,12 @@
 /**
- * Builds a 3D mountain end to end: terrain + runs + lifts, then the relief image, satellite forest and lidar cliff layers.
+ * Builds a 3D mountain end to end: terrain + runs + lifts, then satellite forest, lidar cliffs, and the ground's fine shape.
  *
  *   npx tsx scripts/build-all.ts deer-valley
  *   npx tsx scripts/build-all.ts big-sky --from forest     # resume after a failed step
  */
 import { execFileSync } from "node:child_process";
 
-const STEPS = ["mountain", "relief", "forest", "cliffs", "parks"];
+const STEPS = ["mountain", "forest", "cliffs", "relief", "parks"];
 const args = process.argv.slice(2);
 const fromAt = args.indexOf("--from");
 const from = fromAt >= 0 ? args.splice(fromAt, 2)[1] : STEPS[0];

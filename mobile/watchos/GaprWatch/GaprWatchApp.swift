@@ -5,7 +5,6 @@ import AppIntents
 @main
 struct GaprWatchApp: App {
     @StateObject private var workout = SkiWorkoutManager()
-    @StateObject private var sync = WatchSyncManager()
     @StateObject private var account: WatchAccount
     @StateObject private var uploader: GaprDirectUploader
 
@@ -19,13 +18,11 @@ struct GaprWatchApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(workout)
-                .environmentObject(sync)
                 .environmentObject(account)
                 .environmentObject(uploader)
                 .onAppear {
-                    sync.activate()
                     uploader.refreshPendingCount()
-                    GaprWatchApp.shared = (workout, sync, uploader)
+                    GaprWatchApp.shared = (workout, uploader)
                     workout.keepInterruptedDay = { uploader.enqueueAndUpload($0) }
                     if uploader.pendingCount > 0 {
                         Task { await uploader.uploadAllPending() }
@@ -41,7 +38,7 @@ struct GaprWatchApp: App {
         }
     }
 
-    @MainActor static var shared: (workout: SkiWorkoutManager, sync: WatchSyncManager, uploader: GaprDirectUploader)?
+    @MainActor static var shared: (workout: SkiWorkoutManager, uploader: GaprDirectUploader)?
 }
 
 // MARK: - Root routing

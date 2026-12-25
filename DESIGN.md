@@ -45,9 +45,9 @@ Gapr should feel like an elite backcountry GPS instrument (Suunto / Garmin / Slo
 
 ### 3D Mountain (Viewport Only)
 An aerial photo you can fly around, not a toy model. Sunlit snow is white, shadows are soft blue (never navy), forest is near-black green, rock is weathered brown-grey, and the tile's edges dissolve into valley mist.
-- Detail lives in images (`src/lib/mountain/surface.ts`), not extra geometry. No faceted shading, no oversized props, no real-time shadow maps.
-- Trees and lifts are close to life size. Trail colours are the only saturated thing on the mountain: clear lines from afar, a light tint up close.
-- Budget: under 1 million triangles a frame on a computer and 400,000 on a phone, and nothing drawn while the view is still.
+- Cliffs, chutes and gullies have their real shape, from lidar (`src/lib/mountain/ground.ts`), drawn finely only near the camera. Everything smaller lives in images (`src/lib/mountain/surface.ts`). Snow sits on the ledges and rock shows on the faces. No faceted shading, no oversized props, no real-time shadow maps.
+- Trees and lifts are close to life size. Trail colours are the only saturated thing on the mountain: clear lines from afar, a light tint up close that takes the light of the snow under it, so a trail never flattens a slope.
+- Budget: about 1 million triangles a frame on a computer and 400,000 on a phone, close-ups included (trees are the bulk of it), and nothing drawn while the view is still.
 
 ---
 

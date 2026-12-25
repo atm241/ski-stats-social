@@ -48,7 +48,13 @@ export default function PrivacyPage() {
 
       <Part title="Apple Health" id="health">
         <p>
-          If you turn on Apple Health sync, the phone app reads your ski and snowboard workouts and their GPS routes, and sends them to Gapr as ski days. It reads nothing else from Health. We use this only to show you your ski days. We never use it for advertising, sell it, or give it to data brokers. You can turn sync off in the app, or remove access in the Health app.
+          If you turn on Apple Health sync, the phone app reads your ski and snowboard workouts and their GPS routes, and sends them to Gapr as ski days. The phone app reads nothing else from Health.
+        </p>
+        <p>
+          The watch app reads your heart rate, active calories and ski distance while you record, and saves the workout and its route to Health. Your heart rate is sent to Gapr as part of the recording.
+        </p>
+        <p>
+          We use this only to show you your ski days. We never use it for advertising, sell it, or give it to data brokers. You can turn sync off in the app, or remove access in the Health app.
         </p>
       </Part>
 

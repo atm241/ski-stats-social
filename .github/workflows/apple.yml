@@ -1,4 +1,4 @@
-# Compiles the iPhone app (as TestFlight would build it) and the watch app, without signing.
+# Compiles the iPhone app with the watch app inside, as TestFlight would build it, without signing.
 name: Apple apps
 on:
   push:
@@ -19,28 +19,20 @@ jobs:
     timeout-minutes: 90
     env:
       APP_VARIANT: production
+      WATCH_APP: "on"
       EXPO_PUBLIC_API_URL: https://gapr.tail365bd6.ts.net
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
-      - name: Watch app
-        working-directory: mobile/watchos
-        run: |
-          set -o pipefail
-          brew install xcodegen
-          xcodegen generate
-          xcodebuild build -project GaprWatch.xcodeproj -scheme GaprWatch -configuration Release \
-            -destination "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: |\*\* BUILD"
+      - run: brew install xcodegen
       - uses: actions/setup-node@v4
-        if: ${{ !cancelled() }}
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - name: iPhone app
-        if: ${{ !cancelled() }}
+      - name: iPhone and watch apps
         run: |
           npm ci
           scripts/archive-ios.sh "$RUNNER_TEMP/Gapr.xcarchive"

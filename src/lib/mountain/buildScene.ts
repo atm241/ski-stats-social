@@ -17,12 +17,14 @@ export { DIFFICULTY, difficultyOf } from "./difficulty";
 export type { SkiLine } from "./views";
 import { clump, conifer, halfpipe, kicker, paint, PARK_SCALE, parkBox, parkRail, PIPE, pipeFloor, RIDE_LINE, rng, scrubThicket, STATION_ROOF, STATION_WALL, TREE_H, type TreeKind, winterAspen } from "./props";
 import { createLodProps, type LodProps, type PropSpot } from "./lod";
-import { alpine, createSurface, groundMaterial, type Surface } from "./surface";
+import { decodeDetail, type GroundDetail } from "./detail";
+import { createGround, DESKTOP_LEVELS, MOBILE_LEVELS } from "./ground";
+import { alpine, createSurface, type GroundImages, groundMaterial, type Surface } from "./surface";
 
 
 /*
- * A resort as an aerial photo you can fly around: smooth terrain whose detail, light and ground cover
- * come from images (surface.ts), forests that thin out with distance (lod.ts), mitered runs
+ * A resort as an aerial photo you can fly around: terrain with real cliffs and chutes where the
+ * survey found them (ground.ts), lit and coloured from images (surface.ts), forests that thin out with distance (lod.ts), mitered runs
  * hugging the snow, and lifts as cables on T-towers with cabins, chairs and stations.
  */
 
@@ -41,6 +43,15 @@ const SCRUB_MAX_ELE_M = 2500;
 /** Rough cap on tree clumps per mountain. Only the ones near the camera are all drawn (lod.ts). */
 const TREE_BUDGET = 110_000;
 const MOBILE_TREE_BUDGET = 26_000;
+/** Trees switch between the full and the simple model a patch this size at a time. Bigger patches drew millions of triangles up close. */
+const TREE_CHUNK_M = 500;
+/** Phones have far fewer trees, so fewer, larger patches keep the number of draw calls down. */
+const MOBILE_TREE_CHUNK_M = 700;
+/** How close (m) a patch gets the full tree model: the lighter the model, the further out. */
+const TREE_NEAR_M: Record<"computer" | "phone", Record<TreeKind, number>> = {
+  computer: { pine: 450, aspen: 300, scrub: 600 },
+  phone: { pine: 250, aspen: 250, scrub: 500 },
+};
 const CABIN_SPACING = { gondola: 70, chair: 45 };
 
 export interface RunPick {
@@ -62,7 +73,7 @@ export interface MountainScene {
   surface: Surface;
   /** Picks how much forest to draw for this camera position; call before each render. */
   updateDetail: (camera: THREE.Vector3) => void;
-  /** The snow terrain surface mesh (for 3D Tour Planner raycast clicks). */
+  /** Raycast this for clicks and hovers on the snow. */
   surfaceMesh: THREE.Mesh;
   /** Switch terrain shading between plain snow, X-Ray slope angle (27°–50°+), and compass aspect. */
   setTerrainLayer: (layer: TerrainLayer) => void;
@@ -100,12 +111,24 @@ export interface MountainScene {
 export interface SceneOptions {
   /** Lower tree budget and coarser ground mesh for smooth mobile Safari / WKWebView FPS. */
   mobile?: boolean;
-  /** Baked relief image (surface.ts loadRelief); without one the relief comes from the 40 m grid. */
-  relief?: THREE.Texture | null;
+  /** Baked images and cliff shapes (surface.ts loadGround); without them the ground is the plain 40 m grid. */
+  ground?: GroundImages;
+}
+
+/** A cliff file that doesn't match its mountain is ignored, not a reason to show no mountain. */
+function unpack(packed: Uint8Array, data: MountainData): GroundDetail | null {
+  try {
+    return decodeDetail(packed, data.grid);
+  } catch (e) {
+    console.warn("mountain detail skipped:", e);
+    return null;
+  }
 }
 
 export function buildMountainScene(data: MountainData, opts: SceneOptions = {}): MountainScene {
-  const terrain = createTerrain(data);
+  const images = opts.ground ?? { relief: null, detail: null };
+  const shape = images.detail ? unpack(images.detail.packed, data) : null;
+  const terrain = createTerrain(data, undefined, shape);
   const { cols, rows, widthM, depthM } = terrain;
   const root = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
@@ -113,28 +136,19 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   const rand = rng(42);
   const cliffs = cliffIndex(data);
 
-  // --- terrain surface: smooth, because the detail is in the ground material
   const terrainStride = opts.mobile && cols * rows > 35_000 ? 2 : 1;
-  const meshCols = terrainStride === 1 ? cols : Math.ceil((cols - 1) / terrainStride) + 1;
-  const meshRows = terrainStride === 1 ? rows : Math.ceil((rows - 1) / terrainStride) + 1;
-  const ground = track(new THREE.PlaneGeometry(widthM, depthM, meshCols - 1, meshRows - 1));
-  ground.rotateX(-Math.PI / 2); // row 0 (north) ends up at -z
-  const pos = ground.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, terrainStride === 1 ? terrain.yForElevation(data.grid.heights[i]) : terrain.yAt(pos.getX(i), pos.getZ(i)));
-  }
-  ground.deleteAttribute("uv");
-  ground.computeVertexNormals();
-  ground.computeBoundingSphere();
   const hw = widthM / 2;
   const hd = depthM / 2;
 
   // --- runs: mitered ribbons hugging the snow, one merged mesh per difficulty
   const runLift = terrainStride > 1 ? RUN_LIFT + 1.8 : RUN_LIFT;
-  const runPaths = data.runs.map((r) => densify(r.coords.map(([lon, lat]) => terrain.toXZ(lon, lat)), 12));
+  const fineTrails = !!shape && !opts.mobile;
+  const runPaths = data.runs.map((r) => densify(r.coords.map(([lon, lat]) => terrain.toXZ(lon, lat)), fineTrails ? 8 : 12));
+  /** Triangles for a trail, plus which edge each corner is on (-1 / 1, 0 = middle) so trails can have soft edges. */
   const ribbon = (path: [number, number][], width: number, lift: number) => {
     const p: number[] = [];
-    if (path.length < 2) return p;
+    const sides: number[] = [];
+    if (path.length < 2) return { p, sides };
     const hw = width / 2;
     const offsets: [number, number][] = path.map((_, i) => {
       const [xa, za] = path[Math.max(0, i - 1)];
@@ -142,24 +156,24 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
       const len = Math.hypot(xb - xa, zb - za) || 1;
       return [(-(zb - za) / len) * hw, ((xb - xa) / len) * hw];
     });
-    for (let i = 0; i < path.length - 1; i++) {
-      const [x0, z0] = path[i];
-      const [x1, z1] = path[i + 1];
-      const [ox0, oz0] = offsets[i];
-      const [ox1, oz1] = offsets[i + 1];
-      const v = [
-        [x0 - ox0, z0 - oz0],
-        [x0 + ox0, z0 + oz0],
-        [x1 + ox1, z1 + oz1],
-        [x1 - ox1, z1 - oz1],
-      ].map(([x, z]) => [x, terrain.yAt(x, z) + lift, z]);
-      p.push(...v[0], ...v[1], ...v[2], ...v[0], ...v[2], ...v[3]);
+    const lanes = fineTrails ? [-1, 0, 1] : [-1, 1]; // a middle point lets a trail bend over real bumps
+    const rowAt = (i: number) =>
+      lanes.map((s) => {
+        const x = path[i][0] + offsets[i][0] * s;
+        const z = path[i][1] + offsets[i][1] * s;
+        return [x, terrain.yAt(x, z) + lift, z];
+      });
+    let from = rowAt(0);
+    for (let i = 1; i < path.length; i++) {
+      const to = rowAt(i);
+      for (let k = 0; k < lanes.length - 1; k++) {
+        p.push(...from[k], ...from[k + 1], ...to[k + 1], ...from[k], ...to[k + 1], ...to[k]);
+        sides.push(lanes[k], lanes[k + 1], lanes[k + 1], lanes[k], lanes[k + 1], lanes[k]);
+      }
+      from = to;
     }
-    return p;
+    return { p, sides };
   };
-
-  /** Which edge of the ribbon each vertex is on (-1 / 1), so trails can have soft edges. */
-  const ribbonSides = (n: number) => Float32Array.from({ length: n }, (_, i) => (i % 6 === 1 || i % 6 === 2 || i % 6 === 4 ? 1 : -1));
 
   const runMeshes: THREE.Mesh[] = [];
   const runForFace = new Map<THREE.Mesh, RunPick[]>();
@@ -171,18 +185,20 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   });
   for (const [d, idxs] of byDifficulty) {
     const positions: number[] = [];
+    const sides: number[] = [];
     const faces: RunPick[] = [];
     for (const i of idxs) {
-      const p = ribbon(runPaths[i], RUN_WIDTH, runLift);
-      positions.push(...p);
+      const { p, sides: edge } = ribbon(runPaths[i], RUN_WIDTH, runLift);
+      for (const v of p) positions.push(v);
+      for (const v of edge) sides.push(v);
       const pick = { index: i, name: data.runs[i].name, difficulty: d };
       for (let t = 0; t < p.length / 9; t++) faces.push(pick);
     }
     const geo = track(new THREE.BufferGeometry());
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute("side", new THREE.BufferAttribute(ribbonSides(positions.length / 3), 1));
+    geo.setAttribute("side", new THREE.Float32BufferAttribute(sides, 1));
     const mat = track(
-      new THREE.MeshBasicMaterial({ color: DIFFICULTY[d].color, transparent: true, opacity: d === "advanced" || d === "expert" ? 0.7 : 0.75, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: DIFFICULTY[d].color, transparent: true, depthWrite: false, opacity: d === "advanced" || d === "expert" ? 0.7 : 0.75, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide }),
     );
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 1;
@@ -192,7 +208,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   }
 
   // "My runs": skied runs drawn bright and a little wider on top, everything else faded back
-  const highlightMat = track(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -3, side: THREE.DoubleSide }));
+  const highlightMat = track(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -3, side: THREE.DoubleSide }));
   let highlight: THREE.Mesh | null = null;
   const highlightRuns = (names: Set<string> | null): THREE.Box3 | null => {
     if (highlight) {
@@ -207,19 +223,21 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     }
     if (!names?.size) return null;
     const positions: number[] = [];
+    const sides: number[] = [];
     const colors: number[] = [];
     const col = new THREE.Color();
     data.runs.forEach((r, i) => {
       if (!r.name || !names.has(r.name)) return;
-      const p = ribbon(runPaths[i], RUN_WIDTH * 1.2, runLift + 0.6);
-      positions.push(...p);
+      const { p, sides: edge } = ribbon(runPaths[i], RUN_WIDTH * 1.2, runLift + 0.6);
+      for (const v of p) positions.push(v);
+      for (const v of edge) sides.push(v);
       col.set(DIFFICULTY[difficultyOf(r.difficulty)].color);
       for (let k = 0; k < p.length / 3; k++) colors.push(col.r, col.g, col.b);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geo.setAttribute("side", new THREE.BufferAttribute(ribbonSides(positions.length / 3), 1));
+    geo.setAttribute("side", new THREE.Float32BufferAttribute(sides, 1));
     highlight = new THREE.Mesh(geo, highlightMat);
     highlight.renderOrder = 2;
     root.add(highlight);
@@ -348,12 +366,21 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     }
   }
 
-  const surface = track(createSurface(data, terrain, opts.relief ?? null, { cliffs, spots, isCut: (x, z) => !!clear[Math.floor((z + hd) / MASK_M) * mCols + Math.floor((x + hw) / MASK_M)] }));
+  const surface = track(createSurface(data, terrain, { relief: images.relief, normals: shape && images.detail ? images.detail.normals : null }, { cliffs, spots, isCut: (x, z) => !!clear[Math.floor((z + hd) / MASK_M) * mCols + Math.floor((x + hw) / MASK_M)] }, shape && !opts.mobile ? 1024 : 640));
   const lit = <T extends THREE.Material>(mat: T, vary = false) => track(alpine(mat, surface.uniforms, { vary }));
   for (const mesh of runMeshes) alpine(mesh.material as THREE.MeshBasicMaterial, surface.uniforms, { ribbon: true });
   alpine(highlightMat, surface.uniforms, { ribbon: true });
-  const surfaceMesh = new THREE.Mesh(ground, track(groundMaterial(surface.uniforms)));
-  root.add(surfaceMesh);
+  const ground = track(
+    createGround(
+      data,
+      terrain,
+      shape,
+      { ground: track(groundMaterial(surface.uniforms)), detail: track(groundMaterial(surface.uniforms, true)) },
+      { stride: terrainStride, levels: opts.mobile ? MOBILE_LEVELS : DESKTOP_LEVELS },
+    ),
+  );
+  const { surfaceMesh } = ground;
+  root.add(ground.group);
 
   const treeMat = lit(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), true);
   const treeGeos: Record<TreeKind, [THREE.BufferGeometry, THREE.BufferGeometry]> = {
@@ -361,7 +388,6 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     aspen: [track(clump(() => winterAspen())), track(clump(() => winterAspen(true)))],
     scrub: [track(scrubThicket()), track(scrubThicket(true))],
   };
-  const chunkM = Math.max(900, Math.sqrt((widthM * depthM) / 70));
   const detail: LodProps[] = [];
   const addDetail = (d: LodProps) => {
     root.add(d.group);
@@ -380,7 +406,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
       return { x: t.x, z: t.z, matrix: new THREE.Matrix4().compose(posVec, q, scaleVec) };
     });
     const [near, far] = treeGeos[kind];
-    addDetail(createLodProps(`trees:${kind}`, placed, chunkM, { near, far, material: treeMat, nearM: opts.mobile ? 300 : 600, fullM: opts.mobile ? 1600 : 3000, minShare: opts.mobile ? 0.12 : 0.15 }, rand));
+    addDetail(createLodProps(`trees:${kind}`, placed, opts.mobile ? MOBILE_TREE_CHUNK_M : TREE_CHUNK_M, { near, far, material: treeMat, nearM: TREE_NEAR_M[opts.mobile ? "phone" : "computer"][kind], fullM: 1600, minShare: 0.12 }, rand));
   }
 
   // --- terrain parks (kickers, boxes, rails down the park line) and halfpipes (a U-channel swept down its line)
@@ -595,7 +621,9 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
   });
   const lines = skiLines(data, terrain, runPaths);
   const homeDirection = facing(terrain, runPaths);
-  const runStats = runPaths.map((p) => analyzePolylineTerrain(p, terrain));
+  // from the plain grid, like the run stats everywhere else in the app
+  const gridTerrain = shape ? createTerrain(data) : terrain;
+  const runStats = runPaths.map((p) => analyzePolylineTerrain(p, gridTerrain));
   const setTerrainLayer = (layer: TerrainLayer) => {
     surface.uniforms.uLayerMode.value = layer === "slope" ? 1 : layer === "aspect" ? 2 : 0;
   };
@@ -607,7 +635,10 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     lines,
     root,
     surface,
-    updateDetail: (camera) => detail.forEach((d) => d.update(camera)),
+    updateDetail: (camera) => {
+      ground.update(camera);
+      detail.forEach((d) => d.update(camera));
+    },
     surfaceMesh,
     setTerrainLayer,
     runStats,
@@ -624,7 +655,7 @@ export function buildMountainScene(data: MountainData, opts: SceneOptions = {}):
     parkFeatures,
     runRibbon: (i) => {
       const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(ribbon(runPaths[i], RUN_WIDTH * 1.6, runLift + 1), 3));
+      g.setAttribute("position", new THREE.Float32BufferAttribute(ribbon(runPaths[i], RUN_WIDTH * 1.6, runLift + 1).p, 3));
       return g;
     },
     dispose: () => disposables.forEach((d) => d.dispose()),
