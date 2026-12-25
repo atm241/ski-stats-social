@@ -33,7 +33,7 @@ export default function SupportPage() {
             <strong>Unblocking someone.</strong> Go to <Link href="/settings?section=privacy">Settings, under Privacy</Link>.
           </li>
           <li>
-            <strong>Taking my data out or deleting my account.</strong> Both are in <Link href="/settings?section=account">Settings, under Plan and data</Link>.
+            <strong>Taking my data out or deleting my account.</strong> Both are in <Link href="/settings?section=account">Settings, under Your data</Link>.
           </li>
         </ul>
       </Part>

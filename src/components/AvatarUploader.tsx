@@ -102,7 +102,7 @@ export function AvatarUploader({ user }: { user: { username: string; displayName
             </button>
           )}
         </div>
-        <p className="text-xs text-ink-faint">{error ? <span className="text-bad">{error}</span> : "Square-cropped to 256 × 256. Without a photo, your initials show."}</p>
+        <p className="text-xs text-ink-faint">{error ? <span className="text-bad">{error}</span> : "Without a photo, your initials show."}</p>
         <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onPick(e.target.files?.[0])} />
       </div>
     </div>

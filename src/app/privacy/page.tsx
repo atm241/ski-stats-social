@@ -128,7 +128,7 @@ export default function PrivacyPage() {
           We keep your data until you delete it. Deleting your account removes your profile, days, recordings, photos, comments and everything else tied to it straight away. Copies in our backups are gone within about 14 days. Stripe keeps payment records for as long as the law requires.
         </p>
         <p>
-          Delete your account in <Link href="/settings?section=account">Settings</Link>, under Plan and data, or on the You tab in the phone app.
+          Delete your account in <Link href="/settings?section=account">Settings</Link>, under Your data, or on the You tab in the phone app.
         </p>
       </Part>
 

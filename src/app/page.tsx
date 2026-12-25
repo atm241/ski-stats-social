@@ -1,4 +1,4 @@
-import { ExternalLink, Upload } from "lucide-react";
+import { ChevronRight, ExternalLink, Upload, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import type { DifficultyKey, FeedDayItem, FeedElevationSegment } from "@/components/FeedHeroCard";
@@ -80,11 +80,12 @@ const MAX_FAVORITES = 5;
 export default async function Home() {
   const [me, seasons, mountains] = await Promise.all([currentUser(), seasonsWithData(), listMountains()]);
   const season = seasons.includes(currentSeasonKey()) ? currentSeasonKey() : (seasons[0] ?? currentSeasonKey());
-  const [board, { days: feed, everyone }, myDays, plans] = await Promise.all([
+  const [board, { days: feed, everyone }, myDays, plans, anyDay] = await Promise.all([
     leaderboard(season, "vertical", "public", { limit: 5, me: me?.id }),
     feedDays(me, 12),
     me ? prisma.skiDay.findMany({ where: { userId: me.id, seasonKey: season, flagged: false } }) : Promise.resolve([]),
     me ? skiPlansOnly(me) : null,
+    me ? prisma.skiDay.findFirst({ where: { userId: me.id }, select: { id: true } }) : null,
   ]);
 
   const feedIds = feed.map((d) => d.id);
@@ -207,24 +208,23 @@ export default async function Home() {
       {!me && (
         <section className="border-b border-line pt-1 pb-7">
           <div className="max-w-2xl space-y-3">
-            <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Ski logbook &amp; mountain conditions</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Your crew&apos;s ski days in one place</h1>
             <p className="text-base leading-relaxed text-ink-soft">
-              Track resort laps and backcountry tours, check live avalanche bulletins and snowfall forecasts, and inspect 3D slope-angle terrain.
+              Bring in days from Slopes, Garmin, Strava or your watch. Replay them in 3D, compare with friends, and see where it&apos;s snowing next.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-2">
               <Link href="/login" className="btn-primary font-semibold">
-                Sign in
+                Sign in or create an account
               </Link>
               <Link href="/mountains" className="btn-ghost">
-                Mountains
-              </Link>
-              <Link href="/explore" className="btn-ghost">
-                Backcountry map
+                See the mountains
               </Link>
             </div>
           </div>
         </section>
       )}
+
+      {me && (!anyDay || everyone) && <FirstSteps hasDays={!!anyDay} hasFriends={!everyone} />}
 
       {/* Main Feed + Conditions & Standings Rail */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -234,25 +234,6 @@ export default async function Home() {
         </div>
 
         <aside className="flex flex-col gap-5 lg:col-span-4">
-          {/* Brand-new account onboarding prompt */}
-          {me && t.days === 0 && (
-            <section className="card space-y-3.5 p-5">
-              <div>
-                <h2 className="text-base font-semibold tracking-tight text-ink">Log your first ski day</h2>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Import GPX, Slopes, Garmin, or Strava files to see route maps, named runs, and vertical totals.
-                </p>
-              </div>
-              <Link href="/upload" className="btn-primary w-full py-2! font-semibold">
-                <Upload size={14} aria-hidden />
-                Upload a day
-              </Link>
-              <p className="text-xs leading-relaxed text-ink-faint">
-                On iPhone Slopes: Upload → Browse → iCloud Drive → Slopes → GPSLogs to batch-import your season.
-              </p>
-            </section>
-          )}
-
           {favorites.length > 0 && (
             <section className="card p-5">
               <header className="flex items-center justify-between gap-2">
@@ -524,5 +505,32 @@ export default async function Home() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Top of the feed for someone new: what's left to do. Goes away once they have a day and follow someone. */
+function FirstSteps({ hasDays, hasFriends }: { hasDays: boolean; hasFriends: boolean }) {
+  const steps = [
+    { done: hasDays, href: "/upload", icon: Upload, title: "Bring in your ski days", hint: "From Slopes, Garmin, Strava, Apple Health or a GPX file" },
+    { done: hasFriends, href: "/people", icon: UserPlus, title: "Add friends", hint: "See their days here, and send your invite link" },
+  ].filter((s) => !s.done);
+  return (
+    <section className="card overflow-hidden">
+      <h2 className="px-5 pt-4 pb-2 text-base font-semibold tracking-tight text-ink">{hasDays ? "Ski with friends" : "Get started"}</h2>
+      <ul className="divide-y divide-line">
+        {steps.map(({ href, icon: Icon, title, hint }) => (
+          <li key={href}>
+            <Link href={href} className="flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-raised">
+              <Icon size={18} className="shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">{title}</span>
+                <span className="block text-xs text-ink-soft">{hint}</span>
+              </span>
+              <ChevronRight size={16} className="shrink-0 text-ink-faint" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
