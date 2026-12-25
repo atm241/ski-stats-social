@@ -31,7 +31,7 @@ import { createParkTricks, type TrickFrame } from "@/lib/mountain/park";
 import { type Activity, buildTimeline, indexAt, type ReplayPoint } from "@/lib/mountain/replay";
 import { createSkier } from "@/lib/mountain/skier";
 import { createStage, isMobileGpu, MOOD_LIST, MOODS, type MountainMood } from "@/lib/mountain/stage";
-import { loadRelief } from "@/lib/mountain/surface";
+import { type GroundImages, loadGround, releaseGround } from "@/lib/mountain/surface";
 import type { MountainData } from "@/lib/mountain/types";
 import { useMapMode } from "@/lib/mapMode";
 import { MapModeToggle } from "./MapModePicker";
@@ -222,10 +222,10 @@ function ReplayViewer3D(props: ReplayViewerProps) {
       if (!r.ok) throw new Error(String(r.status));
       return r.json() as Promise<MountainData>;
     });
-    Promise.all([loaded, loadRelief(slug)])
-      .then(([data, relief]) => {
-        if (disposed) return relief?.dispose();
-        cleanup = mount(el, data, relief);
+    Promise.all([loaded, loadGround(slug)])
+      .then(([data, ground]) => {
+        if (disposed) return releaseGround(ground);
+        cleanup = mount(el, data, ground);
         setStatus("ready");
       })
       .catch((e) => {
@@ -233,9 +233,9 @@ function ReplayViewer3D(props: ReplayViewerProps) {
         if (!disposed) setStatus("error");
       });
 
-    function mount(el: HTMLDivElement, data: MountainData, relief: THREE.Texture | null) {
+    function mount(el: HTMLDivElement, data: MountainData, ground: GroundImages) {
       const mobile = isMobileGpu();
-      const built = buildMountainScene(data, { mobile, relief });
+      const built = buildMountainScene(data, { mobile, ground });
       const stage = createStage(el, built, {
         mobile,
         onContextLost: () => setContextLost(true),
