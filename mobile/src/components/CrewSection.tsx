@@ -11,10 +11,10 @@ type Item = { title: string; icon: ComponentProps<typeof Ionicons>["name"]; to: 
 const page = (path: string, title: string): Href => ({ pathname: "/web3d", params: { path, title } });
 
 const FIND_FRIENDS: Item = { title: "Find friends", icon: "person-add-outline", to: "/people" };
+const WHOS_SKIING: Item = { title: "Who’s skiing", icon: "calendar-outline", to: "/plans" };
 const ITEMS: Item[] = [
   { title: "Crew Radar", icon: "radio-outline", to: "/radar" },
   { title: "Challenges", icon: "trophy-outline", to: page("/challenges", "Challenges") },
-  { title: "Plan a trip", icon: "compass-outline", to: page("/trips/plan", "Plan a trip") },
 ];
 
 /** Everything you do with friends, grouped as on the website's Crew page. */
@@ -22,7 +22,7 @@ export function CrewSection() {
   const { token } = useAuth();
   const { colors: C } = useTheme();
   const s = useStyles();
-  const items = token ? [FIND_FRIENDS, ...ITEMS] : ITEMS;
+  const items = token ? [WHOS_SKIING, FIND_FRIENDS, ...ITEMS] : ITEMS;
   return (
     <Section title="Crew">
       <Card>

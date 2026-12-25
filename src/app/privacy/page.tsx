@@ -22,7 +22,7 @@ export default function PrivacyPage() {
             <strong>Your ski days:</strong> the GPS recording you make or import, with its times, heights and speeds, and the stats we work out from it, such as runs, lifts and vertical.
           </li>
           <li>
-            <strong>What you add:</strong> captions, photos, comments, likes, trips, gear, map notes, snow reports, lines, tours, challenges and trip plans.
+            <strong>What you add:</strong> captions, photos, comments, likes, trips, gear, map notes, snow reports, lines, tours, challenges, trip plans, and the days you say you&apos;re going skiing.
           </li>
           <li>
             <strong>People:</strong> who you follow, who follows you, who you&apos;ve blocked, and which friends you skied with.
@@ -62,6 +62,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Track ends are hidden.</strong> Other people don&apos;t see the first and last 400 metres of your tracks unless you turn that off in <Link href="/settings?section=privacy">Settings</Link>.
+          </li>
+          <li>
+            <strong>Days you say you&apos;re going skiing</strong> are shown to friends only, with the mountain, until the day is over.
           </li>
           <li>
             <strong>Comments</strong> can be read by anyone who can see that day.

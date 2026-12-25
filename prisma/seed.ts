@@ -249,6 +249,11 @@ async function main() {
   }
   await follow("rosie", "dana");
 
+  // Where they're skiing next
+  const soon = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const going: [string, number, string][] = [["alex", 1, "snowbird-alta"], ["priya", 1, "snowbird-alta"], ["alex", 2, "park-city"], ["priya", 6, "jackson-hole"]];
+  await prisma.skiPlan.createMany({ data: going.map(([u, n, mountainSlug]) => ({ userId: ids.get(u)!, date: soon(n), mountainSlug })) });
+
   // Friends comment on each other's days and like each other's runs; steep named lines get the most love.
   const social = rng(77);
   const friendsOf = (u: string) => FRIENDS.flatMap(([a, b]) => (a === u ? [b] : b === u ? [a] : []));

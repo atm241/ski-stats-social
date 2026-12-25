@@ -8,6 +8,7 @@ import { ActivityBell } from "@/components/ActivityBell";
 import { DayPhoto } from "@/components/DayPhoto";
 import { KudosButton } from "@/components/KudosButton";
 import { NotifyCard } from "@/components/NotifyCard";
+import { PlansStrip } from "@/components/PlansStrip";
 import { Avatar, Loading, useStyles } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { setIconBadge } from "@/lib/push";
@@ -63,6 +64,7 @@ export default function FeedScreen() {
           {!data.me && (
             <Text style={{ color: C.inkSoft, fontSize: 13, paddingHorizontal: 16, paddingBottom: 10 }}>Recent days from everyone. Sign in on the You tab to see your crew.</Text>
           )}
+          {data.me && <PlansStrip />}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 }}>
             {FILTERS.map((f) => {
               const active = f === filter;

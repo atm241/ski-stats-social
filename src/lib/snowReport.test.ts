@@ -90,6 +90,8 @@ describe("snowReport", () => {
     expect(whistler.past24In).toBeCloseTo(24 * 0.16, 1); // model estimate
     // 11 hours left of today's ski day (to 6am), then two full days
     expect(whistler.next72In).toBeCloseTo((11 + 48) * 0.16, 0);
+    expect(whistler.days?.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23", "2026-12-24"]);
+    expect(whistler.days![1].snowIn).toBeCloseTo(24 * 0.16, 1);
     expect(whistler.snowingNow).toBe(true);
     expect(report!.mountains.find((m) => m.slug === "taos")).toMatchObject({ next72In: 0, snowingNow: false });
   });

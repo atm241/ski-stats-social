@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "You can download a full archive at most 5 times per 15 minutes." }, { status: 429 });
   }
 
-  const [days, trips, gear] = await Promise.all([
+  const [days, trips, gear, skiPlans] = await Promise.all([
     prisma.skiDay.findMany({ where: { userId: me.id }, orderBy: [{ localDate: "asc" }, { startedAt: "asc" }], omit: WITH_TRACK }),
     prisma.trip.findMany({
       where: { userId: me.id },
@@ -35,6 +35,7 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "asc" },
       include: { logs: { orderBy: { date: "desc" } } },
     }),
+    prisma.skiPlan.findMany({ where: { userId: me.id }, orderBy: { date: "asc" }, select: { date: true, mountainSlug: true } }),
   ]);
 
   const files: Record<string, Uint8Array> = {};
@@ -96,6 +97,7 @@ export async function GET(req: Request) {
     days: daySummaries,
     trips,
     gear,
+    skiPlans,
   };
   files["gapr-archive.json"] = strToU8(JSON.stringify(archive, null, 2));
 

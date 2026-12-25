@@ -244,6 +244,35 @@ export interface ApiPeople {
   inviteUrl: string | null;
 }
 
+/** GET, POST and DELETE /api/plans: who's skiing where in the next two weeks. */
+export interface ApiSkiPlans {
+  /** the server's guess at today; devices go by their own clock */
+  today: string;
+  /** yours and your friends' */
+  plans: ApiSkiPlan[];
+  mountains: ApiPlanMountain[];
+  /** slugs of the mountains you ski most, to offer first */
+  usual: string[];
+  /** how many friends could see your plans */
+  friends: number;
+}
+
+export interface ApiSkiPlan {
+  /** YYYY-MM-DD */
+  date: string;
+  /** slug, one of `mountains` */
+  mountain: string;
+  user: ApiUser;
+  mine: boolean;
+}
+
+export interface ApiPlanMountain {
+  slug: string;
+  name: string;
+  /** inches from 6am that day to 6am the next, by YYYY-MM-DD; a missing day has no forecast */
+  snow: Record<string, number | null>;
+}
+
 /** POST /api/uploads: one entry per file sent. */
 export interface ApiUploadFile {
   fileName: string;
