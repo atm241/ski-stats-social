@@ -40,7 +40,7 @@ const SECTIONS = [
   { id: "import", label: "Adding days" },
   { id: "gear", label: "Gear" },
   { id: "display", label: "Look and maps" },
-  { id: "account", label: "Plan and data" },
+  { id: "account", label: "Your data" },
 ] as const;
 
 export const metadata = { title: "Settings" };
@@ -84,15 +84,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Link href="/upload" className="btn-primary">
             Add your first ski day →
           </Link>
-        )}
-        {!me.kit && (
-          <section id="fit">
-            <SectionTitle right="One-time setup (optional)">3D replay figure</SectionTitle>
-            <p className="mb-3 text-xs text-ink-soft">
-              Pick skier or snowboarder and your colors for 3D day replays. You can change it later under Settings, Gear.
-            </p>
-            <CharacterDesigner initialKit={kit} compact />
-          </section>
         )}
       </div>
     );

@@ -105,7 +105,7 @@ export function PlansBoard({ initial, mountain }: { initial: ApiSkiPlans; mounta
           </button>
         </div>
         <p className="text-sm text-ink-soft">
-          {chosen && (snow ? <span className="text-ink">{snow}. </span> : "No forecast that far ahead yet. ")}
+          {chosen && (snow ? <span className="text-ink">{snow}. </span> : "No snow forecast for that day yet. ")}
           {mineThen && !already && chosen ? `This replaces ${nameOf(mineThen.mountain)} that day.` : "Only your friends can see it."}
         </p>
         {error && (
