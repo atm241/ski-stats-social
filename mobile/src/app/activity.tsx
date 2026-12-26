@@ -7,12 +7,12 @@ import type { ApiActivity, ApiActivityItem } from "@shared/apiTypes";
 import { Avatar, Button, Loading, useStyles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { openForecast } from "@/lib/mountains";
+import { openForecast, openOpenings } from "@/lib/mountains";
 import { setIconBadge } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
-/** Friends' new days, comments and kudos on yours, new followers, and snow due at your favorite mountains. */
+/** Friends' new days, comments and kudos on yours, new followers, and snow and rope drops at your favorite mountains. */
 export default function ActivityScreen() {
   const { colors: C } = useTheme();
   const { token } = useAuth();
@@ -60,7 +60,7 @@ export default function ActivityScreen() {
 function ActivityRow({ item: n }: { item: ApiActivityItem }) {
   const { colors: C } = useTheme();
   const s = useStyles();
-  const open = () => (n.mountain ? openForecast(n.mountain, n.who) : n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
+  const open = () => (n.mountain ? (n.kind === "opening" ? openOpenings : openForecast)(n.mountain, n.who) : n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
   return (
     <Pressable
       onPress={open}

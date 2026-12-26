@@ -26,6 +26,8 @@ const COMMENT_QUIET_MS = 10 * 60_000;
 const KEEP_MS = 90 * 86_400_000;
 /** An old forecast isn't worth reading. */
 const POWDER_SHOWN_MS = 4 * 86_400_000;
+/** By then the runs that opened are tracked out. */
+const OPENING_SHOWN_MS = 2 * 86_400_000;
 const LIST_ROWS = 100;
 const MAX_PUSH_BODY = 160;
 
@@ -92,7 +94,7 @@ async function visible(me: Recipient): Promise<Prisma.NotificationWhereInput> {
     retracted: false,
     actorId: { notIn: [...hidden] },
     kind: { notIn: me.notifyOff },
-    OR: [{ kind: "follow" }, { kind: "powder", createdAt: { gt: new Date(Date.now() - POWDER_SHOWN_MS) } }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
+    OR: [{ kind: "follow" }, { kind: "powder", createdAt: { gt: new Date(Date.now() - POWDER_SHOWN_MS) } }, { kind: "opening", createdAt: { gt: new Date(Date.now() - OPENING_SHOWN_MS) } }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
   };
 }
 
@@ -125,6 +127,8 @@ function wording(n: Row, following: Set<string>): { action: string; detail: stri
       return { action: "gave you kudos", detail: `${n.day!.resortName ?? "Backcountry"}, ${prettyDate(n.day!.localDate, { month: "short", day: "numeric" })}` };
     case "powder":
       return { action: `is due about ${snowInches(n.snowIn)}″`, detail: `Over the next 3 days.${n.bestDate ? ` ${weekday(n.bestDate)} morning looks best.` : ""}` };
+    case "opening":
+      return { action: n.action ?? "opened new runs", detail: n.detail };
     default:
       return { action: "followed you", detail: following.has(n.actorId) ? "You're friends now." : "Follow back to become friends." };
   }
@@ -219,23 +223,50 @@ export async function announcePowder(userId: string, news: PowderNews[], today: 
     skipDuplicates: true,
     select: { id: true, mountain: true, snowIn: true },
   });
+  await pushMountain(userId, created, "powder", (m) => `/mountain/${m}`, async (rest) => {
+    const mountains = await listMountains();
+    return rest.map((n) => `${mountains.find((m) => m.slug === n.mountain)?.name ?? n.mountain} ${snowInches(n.snowIn)}″`);
+  });
+}
+
+export interface OpeningNews {
+  mountain: string;
+  /** the part of the mountain */
+  area: string;
+  snowIn: number;
+  action: string;
+  detail: string;
+}
+
+/** Tells someone what just opened at a favorite. Each part of a mountain is news once a day. */
+export async function announceOpenings(userId: string, news: OpeningNews[], today: string) {
+  const created = await prisma.notification.createManyAndReturn({
+    data: news.map(({ area, ...n }) => ({ userId, actorId: userId, kind: "opening", key: `opening:${n.mountain}:${area}:${today}`, ...n })),
+    skipDuplicates: true,
+    select: { id: true, mountain: true, snowIn: true, key: true },
+  });
+  const areas = new Map(news.map((n) => [`opening:${n.mountain}:${n.area}:${today}`, n.area]));
+  await pushMountain(userId, created, "opening", (m) => `/mountain/${m}/openings`, async (rest) => rest.map((n) => `${areas.get(n.key)} ${snowInches(n.snowIn)}″`));
+}
+
+/** One notification on the phone for entries made together: the snowiest, then a few more by name. */
+async function pushMountain<T extends { id: string; mountain: string | null; snowIn: number | null }>(userId: string, created: T[], thread: ActivityKind, url: (mountain: string) => string, also: (rest: T[]) => Promise<string[]>) {
   if (!created.length || !pushConfigured()) return;
   const [to, devices] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: RECIPIENT }),
     prisma.pushDevice.findMany({ where: { userId }, select: { token: true } }),
   ]);
   if (!devices.length) return;
-  created.sort((a, b) => b.snowIn! - a.snowIn!);
-  const [[top], badge, mountains] = await Promise.all([activity(to, { id: created[0].id }), unreadCount(to), listMountains()]);
+  const [first, ...rest] = [...created].sort((a, b) => b.snowIn! - a.snowIn!);
+  const [[top], badge, others] = await Promise.all([activity(to, { id: first.id }), unreadCount(to), also(rest.slice(0, 3))]);
   if (!top) return;
-  const also = created.slice(1, 4).map((n) => `${mountains.find((m) => m.slug === n.mountain)?.name ?? n.mountain} ${snowInches(n.snowIn)}″`);
   await deliver(userId, devices, {
     id: top.id,
     title: `${top.who} ${top.action}`,
-    body: `${top.detail}${also.length ? ` Also ${also.join(", ")}.` : ""}`,
+    body: `${top.detail}${others.length ? ` Also ${others.join(", ")}.` : ""}`,
     badge,
-    thread: "powder",
-    url: `/mountain/${top.mountain}`,
+    thread,
+    url: url(first.mountain!),
     sound: false,
     passive: false,
   });

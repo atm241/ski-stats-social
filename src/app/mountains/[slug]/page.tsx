@@ -10,6 +10,7 @@ import { LiftWaitPanel } from "@/components/LiftWaitPanel";
 import { MountainIntelPanel } from "@/components/MountainIntelPanel";
 import { MountainPlans } from "@/components/MountainPlans";
 import { MountainViewer, type MountainPin } from "@/components/MountainViewer";
+import { RunOpenings } from "@/components/RunOpenings";
 import { Difficulty, SectionTitle } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { totals } from "@/lib/days";
@@ -25,6 +26,7 @@ import { currentUser } from "@/lib/auth";
 import { fetchAvalancheBulletin } from "@/lib/avalanche";
 import { friendIds } from "@/lib/social";
 import { liftWaitForecast } from "@/lib/liftWaitsServer";
+import { runOpenings } from "@/lib/runOpenings";
 import { busiestTrails } from "@/lib/runs";
 import { mountainCompletions, trailStats } from "@/lib/stats";
 import { mountainStoryPins } from "@/lib/storyPins";
@@ -60,7 +62,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   const resorts = data.resorts ?? [data.name];
   const curSeason = currentSeasonKey();
   const [west, south, east, north] = data.bbox;
-  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche, favorites, plans] = await Promise.all([
+  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche, favorites, plans, openings] = await Promise.all([
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false, seasonKey: curSeason }, select: { id: true } }),
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], select: { seasonKey: true } }),
     prisma.skiDay.findMany({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], take: 8 }),
@@ -74,6 +76,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
     fetchAvalancheBulletin((south + north) / 2, (west + east) / 2),
     me ? favoriteMountains(me.id) : Promise.resolve<string[]>([]),
     me ? skiPlansOnly(me) : null,
+    runOpenings(slug),
   ]);
   const season = hasCurSeason ? curSeason : latestDay?.seasonKey;
 
@@ -180,6 +183,8 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
       </div>
 
       {plans && <MountainPlans slug={slug} data={plans} />}
+
+      {openings && <RunOpenings data={openings} />}
 
       <MountainIntelPanel slug={slug} canPost={!!me} zoneOptions={zoneOptions} weather={weather} avalanche={avalanche} pulses={pulses} lineCards={lineCards} storyPins={storyPins} />
 

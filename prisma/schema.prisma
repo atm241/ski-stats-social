@@ -97,7 +97,7 @@ model Notification {
   user      User     @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
   actorId   String
   actor     User     @relation("actor", fields: [actorId], references: [id], onDelete: Cascade)
-  /// "day" | "comment" | "kudos" | "follow" | "powder" (nobody did it: the actor is the recipient)
+  /// "day" | "comment" | "kudos" | "follow" | "powder" | "opening" (nobody did these: the actor is the recipient)
   kind      String
   /// What happened, e.g. "kudos:<actor>:<day>". Doing it again finds this row instead of notifying twice.
   key       String
@@ -110,6 +110,9 @@ model Notification {
   mountain  String?
   snowIn    Float?
   bestDate  String?
+  /// Openings: what it says, e.g. "opened runs in Copper Bowl", and the line under it.
+  action    String?
+  detail    String?
   /// Taken back (kudos removed, unfollowed): not shown, and not announced again if it's redone.
   retracted Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -132,6 +135,43 @@ model FavoriteMountain {
   createdAt DateTime @default(now())
 
   @@id([userId, mountain])
+}
+
+/// Whether each run is open, from the mountain's own trail report (src/lib/runOpenings.ts).
+model RunStatus {
+  /// Slug in public/mountains/index.json.
+  mountain   String
+  /// The report's part of the mountain, e.g. "Copper Bowl".
+  area       String
+  run        String
+  difficulty String?
+  open       Boolean
+  /// When it last opened or closed.
+  since      DateTime
+  /// False when it was already that way the first time we looked, so `since` is later than the truth.
+  sinceKnown Boolean
+  checkedAt  DateTime
+
+  @@id([mountain, area, run])
+}
+
+/// A run going from closed to open.
+model RunOpening {
+  id          String    @id @default(cuid())
+  mountain    String
+  area        String
+  run         String
+  difficulty  String?
+  closedAt    DateTime
+  /// False when it was closed before `closedAt` too.
+  closedKnown Boolean
+  openedAt    DateTime
+  /// Estimated snow that fell while it was closed, over its last week at most, inches. Null until worked out.
+  snowIn      Float?
+  /// When people were told, or it was decided not to.
+  handledAt   DateTime?
+
+  @@index([mountain, openedAt])
 }
 
 model PushDevice {
