@@ -75,7 +75,7 @@ export interface ApiActivityItem {
   detail: string | null;
   /** what a tap opens: this day, or the person when there's none */
   dayId: string | null;
-  /** a powder alert's mountain: `who` is its name, and a tap opens it */
+  /** the mountain of a powder alert or rope drop: `who` is its name, and a tap opens it */
   mountain: string | null;
   at: number;
   unread: boolean;
@@ -90,6 +90,8 @@ export interface ApiFavorites {
 /** GET and PATCH /api/me/notifications */
 export interface ApiNotificationSettings {
   off: string[];
+  /** the kinds this server knows; missing on servers older than the app */
+  kinds?: string[];
   /** the server can send to iPhones */
   push: boolean;
 }

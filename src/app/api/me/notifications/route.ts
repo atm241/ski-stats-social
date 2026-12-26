@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { setNotify } from "@/lib/activity";
-import { isActivityKind } from "@/lib/activityShared";
+import { ACTIVITY_KINDS, isActivityKind } from "@/lib/activityShared";
 import { caller } from "@/lib/api";
 import type { ApiNotificationSettings } from "@/lib/apiTypes";
 import { pushConfigured } from "@/lib/push";
 
-const settings = (off: string[]): ApiNotificationSettings => ({ off, push: pushConfigured() });
+const settings = (off: string[]): ApiNotificationSettings => ({ off, kinds: [...ACTIVITY_KINDS], push: pushConfigured() });
 
 export async function GET(req: Request) {
   const me = await caller(req);

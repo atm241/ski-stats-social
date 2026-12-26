@@ -17,7 +17,7 @@ export default function NotificationsScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingTop: 12, paddingBottom: 40, gap: 20 }}>
       {data.push && <ThisPhone />}
-      <Kinds initial={data.off} />
+      <Kinds initial={data.off} known={data.kinds} />
     </ScrollView>
   );
 }
@@ -40,10 +40,12 @@ function ThisPhone() {
   );
 }
 
-function Kinds({ initial }: { initial: string[] }) {
+/** `known` is what the site can switch. A site older than this app doesn't say, and doesn't have rope drops. */
+function Kinds({ initial, known }: { initial: string[]; known?: string[] }) {
   const { colors: C } = useTheme();
   const { token } = useAuth();
   const s = useStyles();
+  const kinds = ACTIVITY_KINDS.filter((k) => (known ? known.includes(k) : k !== "opening"));
   const [off, setOff] = useState(initial);
   const flip = (kind: ActivityKind, on: boolean) => {
     const set = (enabled: boolean) => setOff((list) => (enabled ? list.filter((k) => k !== kind) : [...list, kind]));
@@ -55,8 +57,8 @@ function Kinds({ initial }: { initial: string[] }) {
   };
   return (
     <Card>
-      {ACTIVITY_KINDS.map((kind, i) => (
-        <View key={kind} style={[s.row, i === ACTIVITY_KINDS.length - 1 && { borderBottomWidth: 0 }]}>
+      {kinds.map((kind, i) => (
+        <View key={kind} style={[s.row, i === kinds.length - 1 && { borderBottomWidth: 0 }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.title}>{ACTIVITY_LABEL[kind]}</Text>
             <Text style={s.sub}>{ACTIVITY_HINT[kind]}</Text>
