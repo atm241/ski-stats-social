@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activity, setNotify } from "./activity";
 import { prisma } from "./db";
 import { setFavorite } from "./favorites";
-import { checkRuns, parseCopper, runOpenings } from "./runOpenings";
+import { checkRuns, parseReport, runOpenings } from "./runOpenings";
 import { makeUser, resetDb } from "./test/db";
 
 const HOUR = 3_600_000;
@@ -29,6 +29,7 @@ function report(open: string[], fillerOpen = true) {
     ...FILLER.map((n) => row(n, "Center", fillerOpen, "more_difficult")),
     ...BOWL.map((n) => row(n, "Copper Bowl", open.includes(n))),
     row("Taco ", "Tucker Mountain", open.includes("Taco"), "extreme_terrain"),
+    row("Rattler", "Mineral Basin Trails", true), // a summer trail, in Snowbird's
     row("Black Mamba", "Mountain Biking", open.includes("Black Mamba"), "most_difficult", "Must detour to Soil Test\nTech Trail"),
     row("Rocky Mountain Coaster", "Center", open.includes("Coaster"), "N/A"),
   ].join("\n");
@@ -67,9 +68,9 @@ beforeEach(async () => {
 });
 afterEach(() => void vi.unstubAllGlobals());
 
-describe("Copper's report", () => {
+describe("trail reports", () => {
   it("gives ski runs, not bike trails or the coaster", () => {
-    const runs = parseCopper(report(["Taco"]));
+    const runs = parseReport(report(["Taco"]));
     expect(runs).toHaveLength(63);
     expect(runs.find((r) => r.run === "Taco")).toEqual({ area: "Tucker Mountain", run: "Taco", difficulty: "expert", open: true });
     expect(runs.find((r) => r.run === "Rattler")?.open).toBe(false);

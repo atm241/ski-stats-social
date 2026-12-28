@@ -11,7 +11,7 @@ export function RunOpenings({ data }: { data: RunOpeningsData }) {
       <SectionTitle
         right={
           <span className="num">
-            {data.open} of {data.total} runs open
+            {data.open} of {data.total} runs open{data.only && ` at ${data.only}`}
           </span>
         }
       >
@@ -44,7 +44,7 @@ export function RunOpenings({ data }: { data: RunOpeningsData }) {
             )}
           </div>
         ))}
-        {data.groups.length === 0 && <p className="px-4 py-3.5 text-sm text-ink-soft">No runs have opened with new snow in the past week.</p>}
+        {data.groups.length === 0 && <p className="px-4 py-3.5 text-sm text-ink-soft">No {data.only && `${data.only} `}runs have opened with new snow in the past week.</p>}
       </div>
       <p className="mt-2 text-xs text-ink-faint">
         From{" "}
