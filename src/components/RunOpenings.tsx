@@ -1,8 +1,7 @@
-import Link from "next/link";
 import type { RopeReportView } from "@/lib/ropeReports";
 import type { RunOpeningsData } from "@/lib/runOpenings";
 import { snowInches } from "@/lib/snowReportShared";
-import { RopeReportForm, UndoRopeReport } from "./RopeReportForm";
+import { RopeReports } from "./RopeReports";
 import { Difficulty, SectionTitle } from "./ui";
 
 const MAX_NAMES = 8;
@@ -26,26 +25,12 @@ export function RunOpenings({ slug, data, reports, runs }: { slug: string; data:
       >
         Recently opened
       </SectionTitle>
-      <div className="card divide-y divide-line overflow-hidden">
-        {reports.map((r) => (
-          <div key={`${r.run}-${r.when}`} className="flex items-start gap-4 px-4 py-3.5">
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="flex flex-wrap items-center gap-x-2 text-[15px]">
-                <Difficulty level={r.difficulty} size={10} />
-                <span className="font-semibold">{r.run}</span>
-                <span className="num text-sm whitespace-nowrap text-ink-soft">{r.when}</span>
-              </p>
-              <p className="text-sm text-ink-soft">
-                Reported by{" "}
-                <Link href={`/u/${r.by[0].username}`} className="hover:text-ink hover:underline">
-                  {r.by[0].displayName}
-                </Link>
-                {r.by.length > 1 && ` and ${r.by.length - 1} ${r.by.length === 2 ? "other" : "others"}`}
-              </p>
-            </div>
-            {r.mineId && <UndoRopeReport slug={slug} id={r.mineId} />}
-          </div>
-        ))}
+      <RopeReports
+        slug={slug}
+        initial={reports}
+        runs={runs}
+        empty={data ? (data.groups.length ? null : `No ${data.only ? `${data.only} ` : ""}runs have opened with new snow in the past week.`) : "Nobody has reported a rope drop here in the past two days."}
+      >
         {data?.groups.map((g) => (
           <div key={`${g.area}-${g.when}`} className="flex items-start gap-4 px-4 py-3.5">
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -72,15 +57,7 @@ export function RunOpenings({ slug, data, reports, runs }: { slug: string; data:
             )}
           </div>
         ))}
-        {!reports.length && !data?.groups.length && (
-          <p className="px-4 py-3.5 text-sm text-ink-soft">{data ? `No ${data.only ? `${data.only} ` : ""}runs have opened with new snow in the past week.` : "Nobody has reported a rope drop here in the past two days."}</p>
-        )}
-        {runs && (
-          <div className="px-4 py-3">
-            <RopeReportForm slug={slug} runs={runs} />
-          </div>
-        )}
-      </div>
+      </RopeReports>
       {data && (
         <p className="mt-2 text-xs text-ink-faint">
           Run status from{" "}
