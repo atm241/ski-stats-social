@@ -121,6 +121,20 @@ describe("app review sign-in", () => {
     vi.stubEnv("ADMIN_EMAILS", EMAIL);
     expect(await reviewSignIn(EMAIL, CODE)).toBeNull();
   });
+
+  it("copes with a reviewer typing the code in the email box", async () => {
+    vi.stubEnv("REVIEW_EMAIL", EMAIL);
+    vi.stubEnv("REVIEW_CODE", CODE);
+    for (const typed of [`reveiw@example.com${CODE}`, `${EMAIL} ${CODE}`, ` ${CODE.toUpperCase()}`, "Demo@example.com"]) {
+      expect(isReviewEmail(typed)).toBe(true);
+      expect(await reviewSignIn(typed, "wrong")).toBeNull();
+      expect(await reviewSignIn(typed, CODE)).toMatch(/^pp_/);
+    }
+    expect((await prisma.user.findMany()).map((u) => u.email)).toEqual([EMAIL]);
+    expect(isReviewEmail("someone@example.com")).toBe(false);
+    vi.stubEnv("REVIEW_CODE", "");
+    expect(isReviewEmail("demo@example.com")).toBe(false);
+  });
 });
 
 describe("people", () => {
