@@ -9,7 +9,7 @@ export const ACTIVITY_HINT: Record<ActivityKind, string> = {
   kudos: "When someone gives your day kudos",
   follow: "When someone follows you",
   powder: "When a favorite mountain is due 8″ or more in 3 days",
-  opening: "When a favorite mountain opens runs with 3″ or more of new snow. Copper only for now.",
+  opening: "When a friend reports one, or runs open at a favorite mountain",
 };
 
 export const isActivityKind = (v: unknown): v is ActivityKind => typeof v === "string" && (ACTIVITY_KINDS as readonly string[]).includes(v);

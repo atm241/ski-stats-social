@@ -22,17 +22,28 @@ interface Feed {
   /** The page people can check for themselves. */
   page: string;
   source: string;
+  /** When the report covers only one resort of a mountain that joins two. */
+  only?: string;
   timeZone: string;
   parse: (text: string) => ReportedRun[];
 }
 
+/** Only reports the resort offers to software. Alta, Brighton, Solitude and Deer Valley forbid automated reading in their terms (checked 2026-12-28). */
 const FEEDS: Record<string, Feed> = {
   copper: {
     url: "https://api.coppercolorado.com/api/v1/dor/agent-friendly/trails",
     page: "https://www.coppercolorado.com/the-mountain/trail-lift-info/winter-trail-report/",
     source: "Copper Mountain's trail report",
     timeZone: "America/Denver",
-    parse: parseCopper,
+    parse: parseReport,
+  },
+  "snowbird-alta": {
+    url: "https://api.snowbird.com/api/v1/dor/agent-friendly/trails",
+    page: "https://www.snowbird.com/the-mountain/mountain-report/lift-trail-report/",
+    source: "Snowbird's lift and trail report",
+    only: "Snowbird",
+    timeZone: "America/Denver",
+    parse: parseReport,
   },
 };
 
@@ -67,21 +78,21 @@ const TOGETHER_MS = 3 * HOUR_MS;
 
 // ── Reading reports ──
 
-/** Parts of Copper's report that aren't ski runs, or are features built on one. */
-const COPPER_SKIP = new Set(["Mountain Biking", "Cross Country Skiing", "Hiking", "Uphill Trails", "Woodward Mountain Park"]);
-const COPPER_DIFFICULTY: Record<string, string> = { easiest: "easy", more_difficult: "intermediate", most_difficult: "advanced", extreme: "expert", extreme_terrain: "expert" };
+/** Parts of a report that aren't ski runs, or are features built on one. Snowbird's summer trails are in "Mineral Basin Trails" and the like. */
+const SKIP_AREA = /^(Mountain Biking|Cross Country Skiing|Hiking|Woodward Mountain Park)$| Trails$/;
+const DIFFICULTY: Record<string, string> = { easiest: "easy", more_difficult: "intermediate", most_difficult: "advanced", extreme: "expert", extreme_terrain: "expert" };
 
-/** A Markdown table: Name | Sector | Status | Difficulty | … Notes in the last column may run over several lines. */
-export function parseCopper(text: string): ReportedRun[] {
+/** Copper and Snowbird share a format, a Markdown table: Name | Sector | Status | Difficulty | … Notes in the last column may run over several lines. */
+export function parseReport(text: string): ReportedRun[] {
   const runs = new Map<string, ReportedRun>();
   for (const line of text.split("\n")) {
     if (!line.startsWith("| ")) continue;
     const [, run, area, status, level] = line.split("|").map((c) => c.trim());
-    const difficulty = COPPER_DIFFICULTY[level];
-    if (!run || !area || !difficulty || COPPER_SKIP.has(area)) continue; // no difficulty: the header, or the coaster
+    const difficulty = DIFFICULTY[level];
+    if (!run || !area || !difficulty || SKIP_AREA.test(area)) continue; // no difficulty: the header, or the coaster
     runs.set(`${area}|${run}`, { area, run, difficulty, open: status.toLowerCase() === "open" });
   }
-  if (runs.size < 50) throw new Error(`Copper's trail report has changed: only ${runs.size} runs found`);
+  if (runs.size < 50) throw new Error(`the trail report has changed: only ${runs.size} runs found`);
   return [...runs.values()];
 }
 
@@ -226,6 +237,7 @@ export interface RunOpeningsData {
   checked: string;
   page: string;
   source: string;
+  only: string | null;
   groups: OpeningGroup[];
 }
 
@@ -257,6 +269,7 @@ export async function runOpenings(slug: string, now = Date.now()): Promise<RunOp
     checked: clock(checkedAt, now, feed.timeZone),
     page: feed.page,
     source: feed.source,
+    only: feed.only ?? null,
     groups: groups.slice(0, SHOWN_GROUPS).map((list) => {
       const most = list.reduce((a, b) => ((b.snowIn ?? -1) > (a.snowIn ?? -1) ? b : a));
       return {
@@ -270,7 +283,7 @@ export async function runOpenings(slug: string, now = Date.now()): Promise<RunOp
   };
 }
 
-function clock(t: number, now: number, timeZone: string) {
+export function clock(t: number, now: number, timeZone: string) {
   const day = (x: number) => new Date(x).toLocaleDateString("en-CA", { timeZone });
   const time = new Date(t).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
   return `${day(t) === day(now) ? "Today" : new Date(t).toLocaleDateString("en-US", { timeZone, weekday: "long" })} ${time}`;

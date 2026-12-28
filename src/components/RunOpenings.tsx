@@ -1,24 +1,37 @@
+import type { RopeReportView } from "@/lib/ropeReports";
 import type { RunOpeningsData } from "@/lib/runOpenings";
 import { snowInches } from "@/lib/snowReportShared";
+import { RopeReports } from "./RopeReports";
 import { Difficulty, SectionTitle } from "./ui";
 
 const MAX_NAMES = 8;
 
-/** On a mountain's page: runs that opened lately, and the snow that fell on them while they were closed. */
-export function RunOpenings({ data }: { data: RunOpeningsData }) {
+/**
+ * On a mountain's page: runs that opened lately. `data` comes from the resort's own report, with the snow that
+ * fell while they were closed, and is null where there's none. `reports` are from people there. `runs` are the
+ * ones you can report, null when signed out.
+ */
+export function RunOpenings({ slug, data, reports, runs }: { slug: string; data: RunOpeningsData | null; reports: RopeReportView[]; runs: { name: string; difficulty: string | null }[] | null }) {
   return (
     <section id="openings" className="scroll-mt-20">
       <SectionTitle
         right={
-          <span className="num">
-            {data.open} of {data.total} runs open
-          </span>
+          data && (
+            <span className="num">
+              {data.open} of {data.total} runs open{data.only && ` at ${data.only}`}
+            </span>
+          )
         }
       >
         Recently opened
       </SectionTitle>
-      <div className="card divide-y divide-line overflow-hidden">
-        {data.groups.map((g) => (
+      <RopeReports
+        slug={slug}
+        initial={reports}
+        runs={runs}
+        empty={data ? (data.groups.length ? null : `No ${data.only ? `${data.only} ` : ""}runs have opened with new snow in the past week.`) : "Nobody has reported a rope drop here in the past two days."}
+      >
+        {data?.groups.map((g) => (
           <div key={`${g.area}-${g.when}`} className="flex items-start gap-4 px-4 py-3.5">
             <div className="min-w-0 flex-1 space-y-1.5">
               <p className="text-[15px]">
@@ -44,15 +57,16 @@ export function RunOpenings({ data }: { data: RunOpeningsData }) {
             )}
           </div>
         ))}
-        {data.groups.length === 0 && <p className="px-4 py-3.5 text-sm text-ink-soft">No runs have opened with new snow in the past week.</p>}
-      </div>
-      <p className="mt-2 text-xs text-ink-faint">
-        From{" "}
-        <a href={data.page} target="_blank" rel="noreferrer" className="underline hover:text-ink-soft">
-          {data.source}
-        </a>
-        , checked {data.checked.replace(/^Today/, "today")}. Snow is a summit estimate for up to a week before opening.
-      </p>
+      </RopeReports>
+      {data && (
+        <p className="mt-2 text-xs text-ink-faint">
+          Run status from{" "}
+          <a href={data.page} target="_blank" rel="noreferrer" className="underline hover:text-ink-soft">
+            {data.source}
+          </a>
+          , checked {data.checked.replace(/^Today/, "today")}. Snow is a summit estimate for up to a week before opening.
+        </p>
+      )}
     </section>
   );
 }

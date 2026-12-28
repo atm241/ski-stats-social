@@ -26,6 +26,7 @@ import { currentUser } from "@/lib/auth";
 import { fetchAvalancheBulletin } from "@/lib/avalanche";
 import { friendIds } from "@/lib/social";
 import { liftWaitForecast } from "@/lib/liftWaitsServer";
+import { ropeReports } from "@/lib/ropeReports";
 import { runOpenings } from "@/lib/runOpenings";
 import { busiestTrails } from "@/lib/runs";
 import { mountainCompletions, trailStats } from "@/lib/stats";
@@ -62,7 +63,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
   const resorts = data.resorts ?? [data.name];
   const curSeason = currentSeasonKey();
   const [west, south, east, north] = data.bbox;
-  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche, favorites, plans, openings] = await Promise.all([
+  const [hasCurSeason, latestDay, shownDays, shownDaysCount, boards, liftWaits, pulses, lineCards, storyPins, weather, avalanche, favorites, plans, openings, reports] = await Promise.all([
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false, seasonKey: curSeason }, select: { id: true } }),
     prisma.skiDay.findFirst({ where: { resortName: { in: resorts }, flagged: false }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], select: { seasonKey: true } }),
     prisma.skiDay.findMany({ where: { AND: [{ resortName: { in: resorts }, flagged: false }, visible] }, include: { user: true }, orderBy: [{ localDate: "desc" }, { startedAt: "desc" }], take: 8 }),
@@ -77,6 +78,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
     me ? favoriteMountains(me.id) : Promise.resolve<string[]>([]),
     me ? skiPlansOnly(me) : null,
     runOpenings(slug),
+    ropeReports(slug, me),
   ]);
   const season = hasCurSeason ? curSeason : latestDay?.seasonKey;
 
@@ -184,7 +186,7 @@ export default async function MountainPage({ params }: { params: Promise<{ slug:
 
       {plans && <MountainPlans slug={slug} data={plans} />}
 
-      {openings && <RunOpenings data={openings} />}
+      {(openings || me) && <RunOpenings slug={slug} data={openings} reports={reports} runs={me ? [...catalog].map(([name, difficulty]) => ({ name, difficulty })) : null} />}
 
       <MountainIntelPanel slug={slug} canPost={!!me} zoneOptions={zoneOptions} weather={weather} avalanche={avalanche} pulses={pulses} lineCards={lineCards} storyPins={storyPins} />
 
