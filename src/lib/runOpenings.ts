@@ -283,7 +283,7 @@ export async function runOpenings(slug: string, now = Date.now()): Promise<RunOp
   };
 }
 
-function clock(t: number, now: number, timeZone: string) {
+export function clock(t: number, now: number, timeZone: string) {
   const day = (x: number) => new Date(x).toLocaleDateString("en-CA", { timeZone });
   const time = new Date(t).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
   return `${day(t) === day(now) ? "Today" : new Date(t).toLocaleDateString("en-US", { timeZone, weekday: "long" })} ${time}`;

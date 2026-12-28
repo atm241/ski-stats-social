@@ -33,12 +33,12 @@ const MAX_PUSH_BODY = 160;
 
 type Recipient = { id: string; notifyOff: string[]; activitySeenAt: Date };
 const RECIPIENT = { id: true, notifyOff: true, activitySeenAt: true } as const;
-type Event = { kind: ActivityKind; actorId: string; key: string; dayId?: string; commentId?: string };
+type Event = { kind: ActivityKind; actorId: string; key: string; dayId?: string; commentId?: string; mountain?: string; action?: string };
 
 /** Never throws: a problem here mustn't fail the upload, comment or follow it's about. */
 async function record(event: Event, recipientIds: string[]) {
   try {
-    const { kind, actorId, key, dayId, commentId } = event;
+    const { kind, actorId, key, dayId, commentId, mountain, action } = event;
     const hidden = await hiddenUserIds(actorId);
     if (hidden.has(actorId)) return; // suspended
     const to = await prisma.user.findMany({
@@ -48,7 +48,7 @@ async function record(event: Event, recipientIds: string[]) {
     if (!to.length) return;
     const userId = { in: to.map((u) => u.id) };
     const created = await prisma.notification.createManyAndReturn({
-      data: to.map((u) => ({ userId: u.id, kind, actorId, key, dayId, commentId })),
+      data: to.map((u) => ({ userId: u.id, kind, actorId, key, dayId, commentId, mountain, action })),
       skipDuplicates: true,
       select: { id: true, userId: true, createdAt: true },
     });
@@ -85,6 +85,14 @@ export const retractKudos = (actorId: string, dayId: string) => retract(actorId,
 
 export const announceFollow = (actorId: string, userId: string) => record({ kind: "follow", actorId, key: followKey(actorId) }, [userId]);
 export const retractFollow = (actorId: string, userId: string) => prisma.notification.updateMany({ where: { userId, actorId, key: followKey(actorId) }, data: { retracted: true } });
+
+const ropeKey = (mountain: string, run: string, date: string) => `rope:${mountain}:${run}:${date}`;
+/** Tells friends, and people who starred the mountain, that someone saw a run open. One run is news once a day, whoever reports it. */
+export async function announceRope(actorId: string, mountain: string, run: string, date: string) {
+  const [friends, fans] = await Promise.all([friendIds(actorId), prisma.favoriteMountain.findMany({ where: { mountain }, select: { userId: true } })]);
+  await record({ kind: "opening", actorId, key: ropeKey(mountain, run, date), mountain, action: `opened ${run}` }, [...new Set([...friends, ...fans.map((f) => f.userId)])]);
+}
+export const retractRope = (actorId: string, mountain: string, run: string, date: string) => retract(actorId, ropeKey(mountain, run, date));
 
 /** The notifications `me` may see right now. */
 async function visible(me: Recipient): Promise<Prisma.NotificationWhereInput> {
@@ -128,7 +136,7 @@ function wording(n: Row, following: Set<string>): { action: string; detail: stri
     case "powder":
       return { action: `is due about ${snowInches(n.snowIn)}″`, detail: `Over the next 3 days.${n.bestDate ? ` ${weekday(n.bestDate)} morning looks best.` : ""}` };
     case "opening":
-      return { action: n.action ?? "opened new runs", detail: n.detail };
+      return { action: n.action ?? "opened new runs", detail: n.detail ?? `${n.actor.displayName} reported it.` };
     default:
       return { action: "followed you", detail: following.has(n.actorId) ? "You're friends now." : "Follow back to become friends." };
   }
@@ -193,7 +201,7 @@ async function push(to: Recipient, id: string, event: Event, createdAt: Date) {
     body: item.detail,
     badge,
     thread: item.dayId ? `day:${item.dayId}` : item.kind,
-    url: item.dayId ? `/day/${item.dayId}` : `/u/${item.user.username}`,
+    url: item.mountain ? `/mountain/${item.mountain}/openings` : item.dayId ? `/day/${item.dayId}` : `/u/${item.user.username}`,
     sound: item.kind === "comment",
     passive: item.kind === "kudos",
   });

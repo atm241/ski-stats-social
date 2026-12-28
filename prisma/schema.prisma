@@ -86,6 +86,7 @@ model User {
   notifications    Notification[] @relation("recipient")
   notificationsBy  Notification[] @relation("actor")
   pushDevices      PushDevice[]
+  ropeReports RopeReport[]
   favoriteMountains FavoriteMountain[]
 }
 
@@ -172,6 +173,20 @@ model RunOpening {
   handledAt   DateTime?
 
   @@index([mountain, openedAt])
+}
+
+/// Someone on the mountain saying a rope just dropped, for mountains whose reports we can't read (and those we can).
+model RopeReport {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain  String
+  /// A named run on the mountain's trail map.
+  run       String
+  createdAt DateTime @default(now())
+
+  @@index([mountain, createdAt])
+  @@index([userId])
 }
 
 model PushDevice {
