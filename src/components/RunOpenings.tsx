@@ -1,5 +1,6 @@
 import type { RopeReportView } from "@/lib/ropeReports";
 import type { RunOpeningsData } from "@/lib/runOpenings";
+import Link from "next/link";
 import { snowInches } from "@/lib/snowReportShared";
 import { RopeReports } from "./RopeReports";
 import { Difficulty, SectionTitle } from "./ui";
@@ -58,6 +59,13 @@ export function RunOpenings({ slug, data, reports, runs }: { slug: string; data:
           </div>
         ))}
       </RopeReports>
+      {data && (
+        <p className="mt-3 text-sm">
+          <Link href="/mountains/rope-drops" className="tap font-medium text-accent hover:underline">
+            What may open next
+          </Link>
+        </p>
+      )}
       {data && (
         <p className="mt-2 text-xs text-ink-faint">
           Run status from{" "}

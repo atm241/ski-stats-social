@@ -3,7 +3,7 @@ import { announceOpenings, type OpeningNews } from "./activity";
 import { prisma } from "./db";
 import { listMountains } from "./mountain/registry";
 import { snowInches } from "./snowReportShared";
-import { modelsFor, parseLocation } from "./weather";
+import { summitHours } from "./weather";
 import { pastHoursMedian } from "./weatherShared";
 
 /**
@@ -16,6 +16,8 @@ interface ReportedRun {
   run: string;
   difficulty: string | null;
   open: boolean;
+  /** Not open, but the resort says it will be. */
+  expected: boolean;
 }
 interface Feed {
   url: string;
@@ -29,7 +31,7 @@ interface Feed {
 }
 
 /** Only reports the resort offers to software. Alta, Brighton, Solitude and Deer Valley forbid automated reading in their terms (checked 2026-12-28). */
-const FEEDS: Record<string, Feed> = {
+export const FEEDS: Record<string, Feed> = {
   copper: {
     url: "https://api.coppercolorado.com/api/v1/dor/agent-friendly/trails",
     page: "https://www.coppercolorado.com/the-mountain/trail-lift-info/winter-trail-report/",
@@ -58,7 +60,7 @@ const NIGHT_CHECK_MS = 55 * 60_000;
 const MAX_GAP_MS = 90 * 60_000;
 const TIMEOUT_MS = 15_000;
 /** Snow older than this has settled: it isn't counted as fresh. */
-const FRESH_DAYS = 7;
+export const FRESH_DAYS = 7;
 /** Keep trying to work out the snow for this long. */
 const SNOW_RETRY_MS = 3 * HOUR_MS;
 
@@ -90,13 +92,13 @@ export function parseReport(text: string): ReportedRun[] {
     const [, run, area, status, level] = line.split("|").map((c) => c.trim());
     const difficulty = DIFFICULTY[level];
     if (!run || !area || !difficulty || SKIP_AREA.test(area)) continue; // no difficulty: the header, or the coaster
-    runs.set(`${area}|${run}`, { area, run, difficulty, open: status.toLowerCase() === "open" });
+    runs.set(`${area}|${run}`, { area, run, difficulty, open: status.toLowerCase() === "open", expected: status.toLowerCase() === "expected" });
   }
   if (runs.size < 50) throw new Error(`the trail report has changed: only ${runs.size} runs found`);
   return [...runs.values()];
 }
 
-async function readReport(feed: Feed): Promise<ReportedRun[]> {
+export async function readReport(feed: Feed): Promise<ReportedRun[]> {
   const res = await fetch(feed.url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   if (!res.ok) throw new Error(`trail report ${res.status}`);
   return feed.parse(await res.text());
@@ -140,28 +142,14 @@ async function addSnow(slug: string, now: number) {
   if (!openings.length) return;
   const place = (await listMountains()).find((m) => m.slug === slug);
   if (place?.lat == null || place.lon == null || place.summitM == null) return;
-  const q = new URLSearchParams({
-    latitude: String(place.lat),
-    longitude: String(place.lon),
-    elevation: String(place.summitM),
-    hourly: "snowfall,precipitation,rain,temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m",
-    models: modelsFor(place.lat, place.lon).join(","),
-    past_days: String(FRESH_DAYS + 1),
-    forecast_days: "1",
-    timezone: "auto",
-    precipitation_unit: "inch",
-    wind_speed_unit: "mph",
-  });
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const { parsed, utcOffsetSec } = parseLocation(await res.json(), place.summitM);
+  const { models, utcOffsetSec } = await summitHours({ lat: place.lat, lon: place.lon, summitM: place.summitM }, FRESH_DAYS + 1, 1);
   // runs closed and opened together share an answer
   const groups = Map.groupBy(openings, (o) => `${o.closedAt.getTime()}:${o.openedAt.getTime()}`);
   for (const group of groups.values()) {
     const [{ closedAt, openedAt }] = group;
     const hours = Math.min(FRESH_DAYS * 24, Math.round((openedAt.getTime() - closedAt.getTime()) / HOUR_MS));
     const local = new Date(openedAt.getTime() + utcOffsetSec * 1000).toISOString().slice(0, 16);
-    const snow = hours ? pastHoursMedian(parsed.models, utcOffsetSec, hours, local) : 0;
+    const snow = hours ? pastHoursMedian(models, utcOffsetSec, hours, local) : 0;
     if (snow != null) await prisma.runOpening.updateMany({ where: { id: { in: group.map((o) => o.id) } }, data: { snowIn: Math.round(snow * 10) / 10 } });
   }
 }
@@ -200,7 +188,7 @@ async function tell(slug: string, now: number) {
 /** More fell than we counted: it was closed before we first looked, or for longer than snow stays fresh. */
 const isAtLeast = (o: { closedAt: Date; closedKnown: boolean; openedAt: Date }) => !o.closedKnown || o.openedAt.getTime() - o.closedAt.getTime() > FRESH_DAYS * DAY_MS;
 
-const localHour = (t: number, timeZone: string) => Number(new Date(t).toLocaleString("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }));
+export const localHour = (t: number, timeZone: string) => Number(new Date(t).toLocaleString("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }));
 
 const openRuns = async (slug: string) => new Set((await prisma.runStatus.findMany({ where: { mountain: slug, open: true }, select: { area: true, run: true } })).map((r) => `${r.area}|${r.run}`));
 

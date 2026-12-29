@@ -1,8 +1,8 @@
 /** Activity from other people and snow at your favorite mountains, and the kinds of it. Dependency-free: the phone app imports it as `@shared/activityShared`. */
-export const ACTIVITY_KINDS = ["day", "comment", "kudos", "follow", "powder", "opening"] as const;
+export const ACTIVITY_KINDS = ["day", "comment", "kudos", "follow", "powder", "opening", "call"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-export const ACTIVITY_LABEL: Record<ActivityKind, string> = { day: "Friends' ski days", comment: "Comments", kudos: "Kudos", follow: "New followers", powder: "Powder alerts", opening: "Rope drops" };
+export const ACTIVITY_LABEL: Record<ActivityKind, string> = { day: "Friends' ski days", comment: "Comments", kudos: "Kudos", follow: "New followers", powder: "Powder alerts", opening: "Rope drops", call: "Rope drop calls" };
 export const ACTIVITY_HINT: Record<ActivityKind, string> = {
   day: "When someone you're friends with adds a day",
   comment: "When someone comments on your day",
@@ -10,6 +10,7 @@ export const ACTIVITY_HINT: Record<ActivityKind, string> = {
   follow: "When someone follows you",
   powder: "When a favorite mountain is due 8″ or more in 3 days",
   opening: "When a friend reports one, or runs open at a favorite mountain",
+  call: "Sunday's best bet at your favorites, and when a run you watch looks ready",
 };
 
 export const isActivityKind = (v: unknown): v is ActivityKind => typeof v === "string" && (ACTIVITY_KINDS as readonly string[]).includes(v);

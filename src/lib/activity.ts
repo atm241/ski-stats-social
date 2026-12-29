@@ -102,7 +102,7 @@ async function visible(me: Recipient): Promise<Prisma.NotificationWhereInput> {
     retracted: false,
     actorId: { notIn: [...hidden] },
     kind: { notIn: me.notifyOff },
-    OR: [{ kind: "follow" }, { kind: "powder", createdAt: { gt: new Date(Date.now() - POWDER_SHOWN_MS) } }, { kind: "opening", createdAt: { gt: new Date(Date.now() - OPENING_SHOWN_MS) } }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
+    OR: [{ kind: "follow" }, { kind: "powder", createdAt: { gt: new Date(Date.now() - POWDER_SHOWN_MS) } }, { kind: { in: ["opening", "call"] }, createdAt: { gt: new Date(Date.now() - OPENING_SHOWN_MS) } }, { kind: { in: ["comment", "kudos"] }, day: { userId: me.id } }, { kind: "day", day: days }],
   };
 }
 
@@ -135,6 +135,8 @@ function wording(n: Row, following: Set<string>): { action: string; detail: stri
       return { action: "gave you kudos", detail: `${n.day!.resortName ?? "Backcountry"}, ${prettyDate(n.day!.localDate, { month: "short", day: "numeric" })}` };
     case "powder":
       return { action: `is due about ${snowInches(n.snowIn)}″`, detail: `Over the next 3 days.${n.bestDate ? ` ${weekday(n.bestDate)} morning looks best.` : ""}` };
+    case "call":
+      return { action: n.action ?? "may open new runs", detail: n.detail };
     case "opening":
       return { action: n.action ?? "opened new runs", detail: n.detail ?? `${n.actor.displayName} reported it.` };
     default:
@@ -255,6 +257,16 @@ export async function announceOpenings(userId: string, news: OpeningNews[], toda
   });
   const areas = new Map(news.map((n) => [`opening:${n.mountain}:${n.area}:${today}`, n.area]));
   await pushMountain(userId, created, "opening", (m) => `/mountain/${m}/openings`, async (rest) => rest.map((n) => `${areas.get(n.key)} ${snowInches(n.snowIn)}″`));
+}
+
+/** Tells someone what we think will open. `key` makes sure it's said once. */
+export async function announceCall(userId: string, call: { key: string; mountain: string; snowIn: number; action: string; detail: string }) {
+  const created = await prisma.notification.createManyAndReturn({
+    data: [{ userId, actorId: userId, kind: "call", ...call }],
+    skipDuplicates: true,
+    select: { id: true, mountain: true, snowIn: true },
+  });
+  await pushMountain(userId, created, "call", (m) => `/mountain/${m}/openings`, async () => []);
 }
 
 /** One notification on the phone for entries made together: the snowiest, then a few more by name. */

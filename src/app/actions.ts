@@ -15,6 +15,7 @@ import { addComment, deleteComment } from "@/lib/comments";
 import { saveNames } from "@/lib/profile";
 import { becomeFriends, inviterFor, setFollowing } from "@/lib/people";
 import { setRunLike } from "@/lib/runs";
+import { answerWatch, unwatchRun, watchRun, type WatchResult } from "@/lib/runWatches";
 import { APP_SCHEME } from "@/lib/brand";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { isModerator, resolveReport, restoreUser } from "@/lib/moderation";
@@ -221,6 +222,30 @@ export async function setNotifyAction(kind: string, on: boolean) {
   if (!isActivityKind(kind)) return;
   await setNotify(me, kind, on);
   revalidatePath("/", "layout");
+}
+
+const ROPE_DROPS = "/mountains/rope-drops";
+
+export async function watchRunAction(mountain: string, run: string, depthIn: number): Promise<WatchResult> {
+  const me = await currentUser();
+  if (!me) redirect("/login");
+  const res = await watchRun(me.id, String(mountain), String(run), Number(depthIn));
+  revalidatePath(ROPE_DROPS);
+  return res;
+}
+
+export async function unwatchRunAction(id: string) {
+  const me = await currentUser();
+  if (!me) redirect("/login");
+  await unwatchRun(me.id, String(id));
+  revalidatePath(ROPE_DROPS);
+}
+
+export async function answerWatchAction(callId: string, opened: boolean) {
+  const me = await currentUser();
+  if (!me) redirect("/login");
+  await answerWatch(me.id, String(callId), opened === true);
+  revalidatePath(ROPE_DROPS);
 }
 
 /** Undo a block, from Settings or their profile. */

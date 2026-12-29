@@ -5,5 +5,7 @@ export async function register() {
     startPowderAlerts();
     const { startRunChecks } = await import("./lib/runOpenings");
     startRunChecks();
+    const { startRopeCalls } = await import("./lib/ropeCalls");
+    startRopeCalls();
   }
 }

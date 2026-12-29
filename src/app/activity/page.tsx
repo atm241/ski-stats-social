@@ -26,7 +26,7 @@ export default async function ActivityPage() {
           <ul className="card divide-y divide-line overflow-hidden">
             {items.map((n) => (
               <li key={n.id}>
-                <Link href={n.mountain ? `/mountains/${n.mountain}#${n.kind === "opening" ? "openings" : "forecast"}` : n.dayId ? `/days/${n.dayId}` : `/u/${n.user.username}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-raised">
+                <Link href={n.mountain ? `/mountains/${n.mountain}#${n.kind === "powder" ? "forecast" : "openings"}` : n.dayId ? `/days/${n.dayId}` : `/u/${n.user.username}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-raised">
                   {n.mountain ? (
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-vert">
                       <Snowflake size={18} aria-hidden />
