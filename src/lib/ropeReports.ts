@@ -23,7 +23,7 @@ export interface RopeReportView {
   by: { username: string; displayName: string }[];
 }
 
-async function placeOf(slug: string) {
+export async function placeOf(slug: string) {
   const m = (await listMountains()).find((x) => x.slug === slug);
   if (!m) return null;
   return { timeZone: m.lat != null && m.lon != null ? tzlookup(m.lat, m.lon) : "America/Denver" };

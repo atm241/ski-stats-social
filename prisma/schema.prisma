@@ -88,6 +88,7 @@ model User {
   pushDevices      PushDevice[]
   ropeReports RopeReport[]
   favoriteMountains FavoriteMountain[]
+  runWatches        RunWatch[]
 }
 
 /// Something a friend did that `user` should hear about. Holds only references, never text, so what it
@@ -98,7 +99,7 @@ model Notification {
   user      User     @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
   actorId   String
   actor     User     @relation("actor", fields: [actorId], references: [id], onDelete: Cascade)
-  /// "day" | "comment" | "kudos" | "follow" | "powder" | "opening" (nobody did these: the actor is the recipient)
+  /// "day" | "comment" | "kudos" | "follow" | "powder" | "opening" | "call" (nobody did these three: the actor is the recipient)
   kind      String
   /// What happened, e.g. "kudos:<actor>:<day>". Doing it again finds this row instead of notifying twice.
   key       String
@@ -111,7 +112,7 @@ model Notification {
   mountain  String?
   snowIn    Float?
   bestDate  String?
-  /// Openings: what it says, e.g. "opened runs in Copper Bowl", and the line under it.
+  /// Openings and calls: what it says, e.g. "opened runs in Copper Bowl", and the line under it.
   action    String?
   detail    String?
   /// Taken back (kudos removed, unfollowed): not shown, and not announced again if it's redone.
@@ -187,6 +188,67 @@ model RopeReport {
 
   @@index([mountain, createdAt])
   @@index([userId])
+}
+
+/// A forecast that part of a mountain opens by 11am on `date`, made the evening of `madeOn` and never changed after (src/lib/ropeCalls.ts).
+model RopeCall {
+  id         String    @id @default(cuid())
+  mountain   String
+  /// The trail report's part of the mountain, as in RunStatus.
+  area       String
+  /// Dates by the mountain's clock, YYYY-MM-DD.
+  date       String
+  madeOn     String
+  /// What we said, 0 to 1, and what the rules gave before correcting for how earlier calls did.
+  chance     Float
+  rawChance  Float
+  /// Which version of the rules made it (MODEL in ropeCallsShared.ts).
+  model      Int
+  /// What it was based on: runs closed all day, how many the resort expects to open, snow on them by then, snow overnight, morning gusts.
+  closedRuns Int
+  expected   Int
+  snowIn     Float
+  stormIn    Float
+  gustMph    Float
+  /// Whether it opened. Null until settled, and for good when nobody was checking at the time.
+  opened     Boolean?
+  openedRuns Int?
+  settledAt  DateTime?
+
+  @@unique([mountain, area, date, madeOn])
+  @@index([mountain, madeOn])
+  @@index([settledAt])
+}
+
+/// A run someone wants to hear about when the weather looks right for it to open, where we can't read its status.
+model RunWatch {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mountain  String
+  /// A named run on the mountain's trail map.
+  run       String
+  /// Snow on the ground at the nearest station before it's covered, inches.
+  depthIn   Int
+  createdAt DateTime       @default(now())
+  calls     RunWatchCall[]
+
+  @@unique([userId, mountain, run])
+}
+
+/// Telling someone the run they watch looks ready for `date`.
+model RunWatchCall {
+  id      String   @id @default(cuid())
+  watchId String
+  watch   RunWatch @relation(fields: [watchId], references: [id], onDelete: Cascade)
+  date    String
+  depthIn Int
+  snowIn  Float
+  gustMph Float
+  /// Whether it opened, from the watcher or a rope drop report. Null until someone says.
+  opened  Boolean?
+
+  @@unique([watchId, date])
 }
 
 model PushDevice {

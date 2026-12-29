@@ -72,7 +72,7 @@ describe("trail reports", () => {
   it("gives ski runs, not bike trails or the coaster", () => {
     const runs = parseReport(report(["Taco"]));
     expect(runs).toHaveLength(63);
-    expect(runs.find((r) => r.run === "Taco")).toEqual({ area: "Tucker Mountain", run: "Taco", difficulty: "expert", open: true });
+    expect(runs.find((r) => r.run === "Taco")).toEqual({ area: "Tucker Mountain", run: "Taco", difficulty: "expert", open: true, expected: false });
     expect(runs.find((r) => r.run === "Rattler")?.open).toBe(false);
   });
 

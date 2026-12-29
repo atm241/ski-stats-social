@@ -60,7 +60,7 @@ export default function ActivityScreen() {
 function ActivityRow({ item: n }: { item: ApiActivityItem }) {
   const { colors: C } = useTheme();
   const s = useStyles();
-  const open = () => (n.mountain ? (n.kind === "opening" ? openOpenings : openForecast)(n.mountain, n.who) : n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
+  const open = () => (n.mountain ? (n.kind === "powder" ? openForecast : openOpenings)(n.mountain, n.who) : n.dayId ? router.push({ pathname: "/day/[id]", params: { id: n.dayId } }) : router.push({ pathname: "/u/[username]", params: { username: n.user.username } }));
   return (
     <Pressable
       onPress={open}

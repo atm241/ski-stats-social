@@ -31,6 +31,8 @@ const TTL_MS = 30 * 60_000;
 const MAX_STALE_MS = 12 * 3600_000;
 const M_TO_FT = 3.28084;
 const FETCH_TIMEOUT_MS = 3500;
+/** Nobody is waiting on a page for these. */
+const SUMMIT_TIMEOUT_MS = 15_000;
 /** Ski days in a mountain's own forecast. With the past day it stays under the two weeks Open-Meteo counts as one call. */
 const FORECAST_DAYS = 10;
 
@@ -161,6 +163,26 @@ async function fetchOpenMeteo(lat: number, lon: number, summitM?: number, baseM?
   return { utcOffsetSec: locs[0]?.utcOffsetSec ?? 0, summit: locs[0].parsed, base: (locs[1] ?? locs[0]).parsed };
 }
 
+/** Hourly weather at a summit from days ago to days ahead, for each model, with one request. */
+export async function summitHours({ lat, lon, summitM }: { lat: number; lon: number; summitM: number }, pastDays: number, forecastDays: number): Promise<{ models: PowModels; utcOffsetSec: number }> {
+  const q = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    elevation: String(summitM),
+    hourly: "snowfall,precipitation,rain,temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m",
+    models: modelsFor(lat, lon).join(","),
+    past_days: String(pastDays),
+    forecast_days: String(forecastDays),
+    timezone: "auto",
+    precipitation_unit: "inch",
+    wind_speed_unit: "mph",
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(SUMMIT_TIMEOUT_MS), cache: "no-store" });
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const { parsed, utcOffsetSec } = parseLocation(await res.json(), summitM);
+  return { models: parsed.models, utcOffsetSec };
+}
+
 export function parseLocation(loc: Record<string, unknown>, elevM?: number): { parsed: ParsedLocation; utcOffsetSec: number } {
   const h = (loc.hourly ?? {}) as Record<string, (number | null)[] | string[]>;
   const units = (loc.hourly_units ?? {}) as Record<string, string>;
@@ -220,7 +242,7 @@ function medianFreezeNow(models: PowModels, utcOffsetSec: number): number | null
 
 // ── SNOTEL ──
 
-async function fetchSnotel(triplet: string, station: { name: string; elevFt: number }): Promise<SnotelSnapshot | null> {
+export async function fetchSnotel(triplet: string, station: { name: string; elevFt: number }): Promise<SnotelSnapshot | null> {
   const end = new Date(Date.now() + 86400e3);
   const begin = new Date(Date.now() - 8 * 86400e3);
   const d = (x: Date) => x.toISOString().slice(0, 10);
