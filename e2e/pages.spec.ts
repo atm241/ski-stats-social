@@ -49,6 +49,23 @@ test("mountains are listed by region, and a star moves one to the top", async ({
   await expect(star).toHaveAttribute("aria-pressed", "false");
 });
 
+test("on a phone, the 2D map can go back to 3D", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.getItem("gapr-map-mode") ?? localStorage.setItem("gapr-map-mode", "lite"));
+  await page.goto("/mountains/deer-valley");
+  const map = page.getByRole("img", { name: /2D trail map/ });
+  await expect(map).toBeVisible({ timeout: 30_000 });
+  // both have to sit inside the frame of the map: it cuts off anything below
+  const frame = (await map.boundingBox())!;
+  const back = page.getByRole("group", { name: "Map mode" }).getByRole("button", { name: "3D" });
+  for (const button of [page.getByRole("button", { name: "Map controls" }), back]) {
+    const box = (await button.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan(frame.y + frame.height);
+  }
+  await back.click();
+  await expect(map).toBeHidden();
+});
+
 test("unknown pages get the 404", async ({ page }) => {
   const res = await page.goto("/u/nobody-at-all");
   expect(res?.status()).toBe(404);

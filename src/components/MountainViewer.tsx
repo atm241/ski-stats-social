@@ -150,14 +150,13 @@ function MountainViewerLite({ slug, skiedRuns, initialMine = false, pins }: Moun
           <span className="inline-block w-3 border-t-2 border-dashed" style={{ borderColor: "var(--color-lift)" }} aria-hidden /> Lifts
         </span>
       </div>
-      <button
-        type="button"
-        onClick={() => setMobileSheetOpen(true)}
-        aria-label="Map controls"
-        className={`${MOBILE_ICON_BTN} absolute top-3 left-3 z-20 md:hidden`}
-      >
-        <SlidersHorizontal size={18} aria-hidden />
-      </button>
+      {/* the way back to 3D stays on the map itself, not only inside the sheet */}
+      <div className="absolute top-3 left-3 z-20 flex items-center gap-2 md:hidden">
+        <button type="button" onClick={() => setMobileSheetOpen(true)} aria-label="Map controls" className={MOBILE_ICON_BTN}>
+          <SlidersHorizontal size={18} aria-hidden />
+        </button>
+        <MapModeToggle />
+      </div>
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 hidden flex-wrap items-center justify-end gap-1.5 md:flex">
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
           <MapModeToggle />
